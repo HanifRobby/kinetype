@@ -26,3 +26,7 @@
   flex-direction: column;
   gap: var(--space-6);
 }
+
+.wide {
+  max-width: 1240px;
+}

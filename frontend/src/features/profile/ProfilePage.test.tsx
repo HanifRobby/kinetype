@@ -1,0 +1,233 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import type {
+  AttemptResult,
+  AttemptSummary,
+  PairComparisonView,
+  ProfileSummary,
+} from '../../shared/api/types'
+import { SessionProvider } from '../../shared/session/SessionProvider'
+import { ProfilePage } from './ProfilePage'
+
+const dayMs = 24 * 60 * 60 * 1000
+
+function daysAgo(days: number) {
+  return new Date(Date.now() - days * dayMs).toISOString()
+}
+
+const profile: ProfileSummary = {
+  username: 'ana',
+  threshold: 0.712,
+  profile_pairs: 312,
+  enrolled_at: '2026-12-08T12:00:00Z',
+}
+
+const attempts: AttemptSummary[] = [
+  { id: 9, created_at: daysAgo(1), score: 0.82, accepted: true },
+  { id: 8, created_at: daysAgo(2), score: 0.43, accepted: false },
+  { id: 7, created_at: daysAgo(3), score: 0.77, accepted: true },
+  { id: 6, created_at: daysAgo(10), score: 0.79, accepted: true },
+]
+
+function pair(label: string, distance: number): PairComparisonView {
+  return { pair_code: label, label, you_ms: 120, usual_ms: 110, spread_ms: 10, distance }
+}
+
+function attemptResult(id: number, score: number, pairs: PairComparisonView[]): AttemptResult {
+  return {
+    id,
+    created_at: daysAgo(1),
+    score,
+    threshold: 0.71,
+    accepted: score >= 0.71,
+    shared_pairs: pairs.length,
+    pairs_within_range: pairs.filter((item) => item.distance <= 1).length,
+    pace_ratio: 1,
+    pairs,
+  }
+}
+
+const tenPairs = [
+  pair('t→h', 0.4),
+  pair('i→n', 1.6),
+  pair('o→n', 0.1),
+  pair('a→t', 2.5),
+  pair('h→e', 0.6),
+  pair('e→r', 0.3),
+  pair('a→n', 0.2),
+  pair('r→e', 0.9),
+  pair('s→t', 0.05),
+  pair('n→d', 0.01),
+]
+
+const details: Record<string, AttemptResult> = {
+  '/api/attempts/9': attemptResult(9, 0.82, tenPairs),
+  '/api/attempts/8': attemptResult(8, 0.43, [pair('q→u', 3)]),
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status })
+}
+
+type Setup = {
+  attemptList?: AttemptSummary[]
+  failMe?: number
+}
+
+function renderProfile({ attemptList = attempts, failMe = 0 }: Setup = {}) {
+  let meFailuresLeft = failMe
+
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/session') {
+      return jsonResponse({ stage: 'verified', username: 'ana', enrolled: true })
+    }
+
+    if (path === '/api/me') {
+      if (meFailuresLeft > 0) {
+        meFailuresLeft -= 1
+        return jsonResponse({ detail: 'Server error' }, 500)
+      }
+      return jsonResponse(profile)
+    }
+
+    if (path === '/api/attempts') {
+      return jsonResponse(attemptList)
+    }
+
+    if (path === '/api/enroll' && init?.method === 'DELETE') {
+      return new Response(null, { status: 204 })
+    }
+
+    return details[path] ? jsonResponse(details[path]) : jsonResponse({ detail: 'Not found' }, 404)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(
+    <MemoryRouter initialEntries={['/profile']}>
+      <SessionProvider>
+        <Routes>
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/enroll" element={<h1>Enroll</h1>} />
+        </Routes>
+      </SessionProvider>
+    </MemoryRouter>,
+  )
+
+  return fetchMock
+}
+
+function pairLabels() {
+  const table = screen.getByRole('table', { name: 'Key pairs in this check' })
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0].textContent)
+}
+
+describe('ProfilePage', () => {
+  it('shows the profile stats and the practice check link', async () => {
+    renderProfile()
+
+    expect(await screen.findByText('0.71')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
+    expect(screen.getByText(/Built from 5 sentences on 8 Dec 2026/)).toBeInTheDocument()
+    expect(screen.getByText('312')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Run a practice check' })).toHaveAttribute(
+      'href',
+      '/challenge',
+    )
+  })
+
+  it('counts verified checks from the last 7 days', async () => {
+    renderProfile()
+
+    const stat = await screen.findByText('Verified this week')
+
+    expect(stat.nextElementSibling).toHaveTextContent('2 of 3')
+  })
+
+  it('selected attempt row has aria-current', async () => {
+    const fetchMock = renderProfile()
+    const user = userEvent.setup()
+
+    const newest = await screen.findByRole('button', { name: /score 0\.82/ })
+    const older = screen.getByRole('button', { name: /score 0\.43/ })
+
+    expect(newest).toHaveAttribute('aria-current', 'true')
+    expect(older).not.toHaveAttribute('aria-current')
+    expect(
+      await screen.findByRole('heading', { name: 'Why this check scored 0.82' }),
+    ).toBeInTheDocument()
+
+    await user.click(older)
+
+    expect(older).toHaveAttribute('aria-current', 'true')
+    expect(newest).not.toHaveAttribute('aria-current')
+    expect(
+      await screen.findByRole('heading', { name: 'Why this check scored 0.43' }),
+    ).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/attempts/8', expect.anything())
+    expect(pairLabels()).toEqual(['q→u'])
+    expect(screen.getByText('far off')).toBeInTheDocument()
+  })
+
+  it('show all reveals every pair', async () => {
+    renderProfile()
+    const user = userEvent.setup()
+
+    await screen.findByRole('heading', { name: 'Why this check scored 0.82' })
+
+    expect(pairLabels()).toEqual(['a→t', 'i→n', 'r→e', 'h→e', 't→h', 'e→r', 'a→n', 'o→n'])
+    expect(screen.getByText(/Showing 8 of 10 key pairs/)).toBeInTheDocument()
+    expect(screen.getByText('far off')).toBeInTheDocument()
+    expect(screen.getByText('a bit off')).toBeInTheDocument()
+    expect(screen.getAllByText('normal')).toHaveLength(6)
+
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
+
+    expect(pairLabels()).toHaveLength(10)
+    expect(pairLabels().slice(-2)).toEqual(['s→t', 'n→d'])
+    expect(screen.getByText(/Showing 10 of 10 key pairs/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }))
+
+    expect(pairLabels()).toHaveLength(8)
+  })
+
+  it('shows the empty state when there are no checks', async () => {
+    renderProfile({ attemptList: [] })
+
+    expect(
+      await screen.findByText(
+        'No checks yet. Run a practice check to see how your typing compares.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('shows an error with retry when the profile cannot load', async () => {
+    renderProfile({ failMe: 1 })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('312')).toBeInTheDocument()
+  })
+
+  it('rebuild your profile deletes the profile and goes to enroll', async () => {
+    const fetchMock = renderProfile()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Rebuild your profile' }))
+
+    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/enroll',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
+  })
+})

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { apiRequest } from '../api/client'
+import { useRebuildProfile } from '../session/useRebuildProfile'
 import { useSession } from '../session/useSession'
 import styles from './AccountMenu.module.css'
 
@@ -17,7 +17,8 @@ const iconProps = {
 } as const
 
 export function AccountMenu() {
-  const { session, refresh, signOut } = useSession()
+  const { session, signOut } = useSession()
+  const rebuild = useRebuildProfile()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const focusLastOnOpen = useRef(false)
@@ -86,9 +87,7 @@ export function AccountMenu() {
 
   async function rebuildProfile() {
     setOpen(false)
-    await apiRequest('/api/enroll', { method: 'DELETE' })
-    await refresh()
-    navigate('/enroll')
+    await rebuild()
   }
 
   async function signOutAndLeave() {

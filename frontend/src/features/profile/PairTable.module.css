@@ -1,0 +1,116 @@
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.table thead tr {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.table th {
+  font-weight: 500;
+}
+
+.mono,
+.table .number {
+  font-family: var(--font-mono);
+}
+
+.table .number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.you {
+  color: var(--accent-ink);
+}
+
+.usual {
+  color: var(--profile);
+}
+
+.spread {
+  color: var(--ink-muted);
+}
+
+.distanceHead {
+  width: 36%;
+}
+
+.distance {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-full);
+}
+
+.fill {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--line-control);
+}
+
+.fill.off {
+  background: var(--accent-ink);
+}
+
+.tick {
+  position: absolute;
+  left: calc(100% / 3);
+  top: -3px;
+  width: 1px;
+  height: 14px;
+  background: var(--line-control);
+}
+
+.value {
+  width: 32px;
+  font: var(--meta);
+  text-align: right;
+}
+
+.word {
+  width: 64px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.offWord {
+  color: var(--accent-ink);
+}
+
+.footnote {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.toggle {
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-xs);
+  color: var(--accent-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
