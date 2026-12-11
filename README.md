@@ -2,9 +2,9 @@
 
 Keystroke-dynamics verification for free text. Log in with a password, then prove it's really you by typing a random challenge sentence — Kinetype compares your typing rhythm against your enrolled profile and shows *why* it accepted or rejected you.
 
-> Status: backend API works; frontend app is scaffolded (theme and routes), screens in progress.
+> Status: backend API and frontend app work.
 
-## Planned stack
+## Stack
 
 - Backend: Python, FastAPI, SQLite
 - Frontend: Vite, React, TypeScript
@@ -30,7 +30,7 @@ $env:KINETYPE_SECRET_KEY = "change-me"
 
 ## Frontend
 
-Start the backend on port 8000 first; the dev server proxies `/api` to it.
+Needs Node 22.12 or later. Start the backend on port 8000 first; the dev server proxies `/api` to it.
 
 ```bash
 cd frontend
