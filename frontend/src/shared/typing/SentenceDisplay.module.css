@@ -1,0 +1,44 @@
+.sentence {
+  font: var(--challenge);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.readerText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.typed {
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.wrong {
+  color: var(--danger);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.current {
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-radius: var(--radius-xs);
+  box-shadow: inset 2px 0 0 var(--accent-ink);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+.rest {
+  color: var(--ink-muted);
+}
+
+@keyframes caret-blink {
+  50% {
+    box-shadow: inset 2px 0 0 transparent;
+  }
+}
