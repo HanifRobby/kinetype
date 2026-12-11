@@ -1,3 +1,78 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { ApiError } from '../../shared/api/client'
+import { useSession } from '../../shared/session/useSession'
+import { Button } from '../../shared/ui/Button'
+import { TextField } from '../../shared/ui/TextField'
+import { login } from './authApi'
+import { AuthPanel } from './AuthPanel'
+
+const wrongCredentials = 'Wrong username or password'
+const genericError = 'Something went wrong. Try again.'
+
 export function SignInPage() {
-  return <h1>Sign in</h1>
+  const { refresh } = useSession()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const stateMessage = (location.state as { message?: string } | null)?.message
+
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [passwordError, setPasswordError] = useState<string>()
+  const [formError, setFormError] = useState<string>()
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setPasswordError(undefined)
+    setFormError(undefined)
+
+    try {
+      const result = await login({ username, password })
+      await refresh()
+      navigate(`/${result.next}`)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setPasswordError(wrongCredentials)
+      } else {
+        setFormError(genericError)
+      }
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthPanel
+      title="Sign in"
+      intro="After your password, you'll type one short sentence to confirm it's you."
+      alert={formError ?? stateMessage}
+      onSubmit={(event) => void handleSubmit(event)}
+      footer={
+        <>
+          New to KineType? <Link to="/register">Create an account</Link>
+        </>
+      }
+    >
+      <TextField
+        label="Username"
+        autoComplete="username"
+        required
+        value={username}
+        onChange={(event) => setUsername(event.target.value)}
+      />
+      <TextField
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        required
+        value={password}
+        error={passwordError}
+        onChange={(event) => setPassword(event.target.value)}
+      />
+      <Button type="submit" busy={busy}>
+        Continue
+      </Button>
+    </AuthPanel>
+  )
 }

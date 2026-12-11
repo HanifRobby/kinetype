@@ -1,0 +1,15 @@
+import { apiRequest } from '../../shared/api/client'
+import type { LoginResult } from '../../shared/api/types'
+
+type Credentials = {
+  username: string
+  password: string
+}
+
+export function login(credentials: Credentials) {
+  return apiRequest<LoginResult>('/api/login', { method: 'POST', body: credentials })
+}
+
+export function register(credentials: Credentials) {
+  return apiRequest<LoginResult>('/api/register', { method: 'POST', body: credentials })
+}

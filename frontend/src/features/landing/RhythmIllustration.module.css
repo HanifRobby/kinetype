@@ -1,0 +1,114 @@
+.figure {
+  flex: 1 1 520px;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: 28px;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.caption {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.board {
+  position: relative;
+  height: 196px;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+}
+
+.key {
+  position: absolute;
+  top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.letter {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 32px;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 40px;
+}
+
+.usual {
+  position: absolute;
+  top: 0;
+  height: 40px;
+  background: var(--profile-soft);
+  border: 1px solid var(--profile);
+  border-radius: var(--radius-xs);
+}
+
+.you {
+  position: absolute;
+  top: var(--space-3);
+  left: 0;
+  height: var(--space-4);
+  background: var(--accent-ink);
+  border-radius: var(--radius-xs);
+}
+
+.value {
+  font: var(--meta);
+  color: var(--accent-ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  font-size: 13px;
+}
+
+.legendYou,
+.legendUsual {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legendYou {
+  color: var(--accent-ink);
+}
+
+.legendUsual {
+  color: var(--profile);
+}
+
+.swatchYou,
+.swatchUsual {
+  width: var(--space-4);
+  border-radius: var(--radius-xs);
+}
+
+.swatchYou {
+  height: var(--space-2);
+  background: var(--accent-ink);
+}
+
+.swatchUsual {
+  height: 10px;
+  background: var(--profile-soft);
+  border: 1px solid var(--profile);
+}
