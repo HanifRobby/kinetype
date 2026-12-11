@@ -17,11 +17,7 @@ class DigraphTiming:
 
 
 def is_excluded_key(event: KeyEvent) -> bool:
-    return (
-        event.code == "Backspace"
-        or event.code == "CapsLock"
-        or event.code.startswith(MODIFIER_PREFIXES)
-    )
+    return event.code in ("Backspace", "CapsLock") or event.code.startswith(MODIFIER_PREFIXES)
 
 
 def key_label(event: KeyEvent) -> str:

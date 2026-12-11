@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from kinetype.modules.keystrokes.events import InvalidEventsError, KeyEvent, validate_events
 
@@ -67,3 +68,23 @@ def test_validate_events_accepts_duration_under_five_minutes() -> None:
     events = [key("KeyA", "a", 0, 299_999), key("KeyB", "b", 100, 200)]
 
     validate_events(events, typed_text="ab", sentence="ab")
+
+
+@pytest.mark.parametrize("bad_time", [float("nan"), float("inf"), float("-inf")])
+def test_key_event_rejects_non_finite_times(bad_time: float) -> None:
+    with pytest.raises(ValidationError):
+        key("KeyA", "a", bad_time, 50)
+    with pytest.raises(ValidationError):
+        key("KeyA", "a", 0, bad_time)
+
+
+def test_key_event_rejects_non_finite_times_from_json() -> None:
+    with pytest.raises(ValidationError):
+        KeyEvent.model_validate_json('{"code": "KeyA", "key": "a", "down": NaN, "up": 50}')
+
+
+def test_key_event_rejects_negative_times() -> None:
+    with pytest.raises(ValidationError):
+        key("KeyA", "a", -1, 50)
+    with pytest.raises(ValidationError):
+        key("KeyA", "a", 0, -1)

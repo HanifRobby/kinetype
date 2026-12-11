@@ -1,15 +1,17 @@
 from itertools import pairwise
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 MAX_DURATION_MS = 300_000
 
 
 class KeyEvent(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     code: str
     key: str
-    down: float
-    up: float
+    down: float = Field(ge=0)
+    up: float = Field(ge=0)
 
 
 class InvalidEventsError(Exception):
@@ -30,4 +32,4 @@ def validate_events(events: list[KeyEvent], typed_text: str, sentence: str) -> N
         raise InvalidEventsError(f"Event count must be between {len(typed_text)} and {max_events}.")
 
     if events and max(event.up for event in events) >= MAX_DURATION_MS:
-        raise InvalidEventsError("Typing must take less than 300000 ms.")
+        raise InvalidEventsError(f"Typing must take less than {MAX_DURATION_MS} ms.")
