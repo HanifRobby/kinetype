@@ -35,14 +35,8 @@
   color: var(--ink);
 }
 
-.secondary:hover:not(:disabled),
-.ghost:hover:not(:disabled) {
+.secondary:hover:not(:disabled) {
   background: var(--surface-sunken);
-}
-
-.ghost {
-  background: transparent;
-  color: var(--ink);
 }
 
 .button:disabled {

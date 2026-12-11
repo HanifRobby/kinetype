@@ -1,4 +1,5 @@
 import type { FormEventHandler, ReactNode } from 'react'
+import { Alert } from '../../shared/ui/Alert'
 import { Header } from '../../shared/ui/Header'
 import styles from './AuthPanel.module.css'
 
@@ -23,11 +24,7 @@ export function AuthPanel({ title, intro, alert, onSubmit, children, footer }: A
             <p className={styles.intro}>{intro}</p>
           </div>
 
-          {alert && (
-            <p role="alert" className={styles.alert}>
-              {alert}
-            </p>
-          )}
+          {alert && <Alert>{alert}</Alert>}
 
           {children}
 

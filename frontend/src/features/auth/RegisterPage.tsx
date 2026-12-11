@@ -3,12 +3,12 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
 import { Button } from '../../shared/ui/Button'
+import { genericErrorMessage } from '../../shared/ui/messages'
 import { TextField } from '../../shared/ui/TextField'
 import { register } from './authApi'
 import { AuthPanel } from './AuthPanel'
 
 const usernameTaken = 'Username is taken'
-const genericError = 'Something went wrong. Try again.'
 
 export function RegisterPage() {
   const { refresh } = useSession()
@@ -34,7 +34,7 @@ export function RegisterPage() {
       if (error instanceof ApiError && error.status === 409) {
         setUsernameError(usernameTaken)
       } else {
-        setFormError(genericError)
+        setFormError(genericErrorMessage)
       }
 
       setBusy(false)

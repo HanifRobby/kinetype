@@ -3,12 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
 import { Button } from '../../shared/ui/Button'
+import { genericErrorMessage } from '../../shared/ui/messages'
 import { TextField } from '../../shared/ui/TextField'
 import { login } from './authApi'
 import { AuthPanel } from './AuthPanel'
 
 const wrongCredentials = 'Wrong username or password'
-const genericError = 'Something went wrong. Try again.'
 
 export function SignInPage() {
   const { refresh } = useSession()
@@ -37,7 +37,7 @@ export function SignInPage() {
       if (error instanceof ApiError && error.status === 401) {
         setPasswordError(wrongCredentials)
       } else {
-        setFormError(genericError)
+        setFormError(genericErrorMessage)
       }
 
       setBusy(false)

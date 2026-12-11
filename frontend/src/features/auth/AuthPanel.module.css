@@ -35,13 +35,6 @@
   color: var(--ink-muted);
 }
 
-.alert {
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
 .divider {
   width: 100%;
   height: 1px;

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { fetchAttempt } from '../../shared/api/attemptsApi'
-import type { AttemptResult } from '../../shared/api/types'
+import { useLoad } from '../../shared/api/useLoad'
 import { useSession } from '../../shared/session/useSession'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { PageShell } from '../../shared/ui/PageShell'
@@ -23,26 +23,9 @@ export function ResultPage() {
   const { attemptId = '' } = useParams()
   const routedState = useLocation().state as ResultState | null
 
-  const [fetchedResult, setFetchedResult] = useState<AttemptResult | null>(null)
-  const [fetchFailed, setFetchFailed] = useState(false)
-
   const shouldFetch = !routedState?.result && session.stage === 'verified'
-
-  useEffect(() => {
-    if (!shouldFetch) {
-      return
-    }
-
-    let current = true
-    fetchAttempt(Number(attemptId)).then(
-      (attempt) => current && setFetchedResult(attempt),
-      () => current && setFetchFailed(true),
-    )
-
-    return () => {
-      current = false
-    }
-  }, [shouldFetch, attemptId])
+  const loadAttempt = useCallback(() => fetchAttempt(Number(attemptId)), [attemptId])
+  const { data: fetchedResult, failed: fetchFailed } = useLoad(loadAttempt, shouldFetch)
 
   const result = routedState?.result ?? fetchedResult
   const headerMode = session.stage === 'verified' ? 'app' : 'pending'

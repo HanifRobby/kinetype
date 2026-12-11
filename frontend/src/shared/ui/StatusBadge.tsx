@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import styles from './StatusBadge.module.css'
 
 type StatusBadgeProps = {
-  tone: 'success' | 'danger' | 'neutral'
+  tone: 'success' | 'danger'
   children: ReactNode
 }
 
