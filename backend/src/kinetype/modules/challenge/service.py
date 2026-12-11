@@ -91,8 +91,13 @@ def check_attempt(
 
 
 def list_attempts(db: Session, user_id: int, limit: int = 20) -> list[Attempt]:
-    query = select(Attempt).where(Attempt.user_id == user_id)
-    return list(db.exec(query.order_by(col(Attempt.id).desc()).limit(limit)).all())
+    query = (
+        select(Attempt)
+        .where(Attempt.user_id == user_id)
+        .order_by(col(Attempt.created_at).desc(), col(Attempt.id).desc())
+        .limit(limit)
+    )
+    return list(db.exec(query).all())
 
 
 def get_attempt(db: Session, user_id: int, attempt_id: int) -> Attempt | None:
