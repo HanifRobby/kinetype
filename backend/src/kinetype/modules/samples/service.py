@@ -8,7 +8,7 @@ from kinetype.modules.samples.models import Sample
 SamplePurpose = Literal["enroll", "challenge"]
 
 
-def save_sample(
+def add_sample(
     db: Session,
     user_id: int,
     sentence_id: int,
@@ -24,6 +24,18 @@ def save_sample(
         events=[event.model_dump() for event in events],
     )
     db.add(sample)
+    return sample
+
+
+def save_sample(
+    db: Session,
+    user_id: int,
+    sentence_id: int,
+    purpose: SamplePurpose,
+    typed_text: str,
+    events: list[KeyEvent],
+) -> Sample:
+    sample = add_sample(db, user_id, sentence_id, purpose, typed_text, events)
     db.commit()
     db.refresh(sample)
     return sample

@@ -140,6 +140,21 @@ def test_failed_threshold_does_not_store_fifth_sample(client, monkeypatch):
     assert enroll_one(client, REQUIRED)["profile_ready"] is True
 
 
+def test_failed_threshold_save_does_not_store_fifth_sample(client, monkeypatch):
+    register_and_login(client)
+    for seed in range(REQUIRED - 1):
+        enroll_one(client, seed)
+    monkeypatch.setattr(enrollment_service.identity_service, "set_threshold", fail_on_call)
+    step = client.get("/api/enroll/next").json()
+
+    with pytest.raises(RuntimeError):
+        client.post("/api/enroll", json=submission_for(step, REQUIRED))
+
+    monkeypatch.undo()
+    assert client.get("/api/enroll/next").json()["completed"] == REQUIRED - 1
+    assert enroll_one(client, REQUIRED)["profile_ready"] is True
+
+
 def test_failed_sample_delete_still_clears_enrollment(client, monkeypatch):
     register_and_login(client)
     for seed in range(REQUIRED):

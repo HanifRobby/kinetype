@@ -79,10 +79,12 @@ def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> En
     profile_ready = completed == REQUIRED_SAMPLES
     threshold = profile_threshold(db, user_id, submission) if profile_ready else None
 
-    samples_service.save_sample(
+    samples_service.add_sample(
         db, user_id, sentence.id, "enroll", submission.typed_text, submission.events
     )
-    if threshold is not None:
+    if threshold is None:
+        db.commit()
+    else:
         identity_service.set_threshold(db, user_id, threshold)
 
     return EnrollmentProgress(
