@@ -231,6 +231,27 @@ describe('ChallengePage', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
+  it('retry after a failed load starts with an empty input', async () => {
+    renderChallenge({
+      sentences: [
+        jsonResponse(sentence('the cat')),
+        jsonResponse({ detail: 'boom' }, 500),
+        jsonResponse(sentence('a dog')),
+      ],
+      submits: [jsonResponse(outcome('not_enough_data', 3, null))],
+    })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+    verify()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('a dog')).toBeInTheDocument()
+    expect(screen.getByLabelText('Type the sentence shown')).toHaveValue('')
+    expect(screen.getByText('Typos 0 of 5')).toBeInTheDocument()
+  })
+
   it('shows the generic error for an unexpected outcome', async () => {
     renderChallenge({
       sentences: [jsonResponse(sentence('the cat'))],

@@ -70,6 +70,7 @@ export function ChallengePage() {
 
   function retryLoad() {
     setLoadFailed(false)
+    reset()
     void loadChallenge()
   }
 
