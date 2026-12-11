@@ -67,9 +67,9 @@ def build_profile(samples: list[Sample]) -> Profile:
 
     profile: Profile = {}
     for pair_code, timings in timings_by_pair.items():
-        median_down_down, mad_down_down = median_and_mad([t.down_down for t in timings])
-        median_up_down, mad_up_down = median_and_mad([t.up_down for t in timings])
-        median_hold, mad_hold = median_and_mad([t.hold_first for t in timings])
+        median_down_down, mad_down_down = median_and_mad([timing.down_down for timing in timings])
+        median_up_down, mad_up_down = median_and_mad([timing.up_down for timing in timings])
+        median_hold, mad_hold = median_and_mad([timing.hold_first for timing in timings])
         profile[pair_code] = PairProfile(
             label=timings[0].label,
             median_down_down=median_down_down,
@@ -88,12 +88,20 @@ def pair_distance(
 ) -> float:
     features = (
         (
-            mean(t.down_down for t in timings),
+            mean(timing.down_down for timing in timings),
             pair_profile.median_down_down,
             pair_profile.mad_down_down,
         ),
-        (mean(t.up_down for t in timings), pair_profile.median_up_down, pair_profile.mad_up_down),
-        (mean(t.hold_first for t in timings), pair_profile.median_hold, pair_profile.mad_hold),
+        (
+            mean(timing.up_down for timing in timings),
+            pair_profile.median_up_down,
+            pair_profile.mad_up_down,
+        ),
+        (
+            mean(timing.hold_first for timing in timings),
+            pair_profile.median_hold,
+            pair_profile.mad_hold,
+        ),
     )
     return mean(
         min(abs(value - center) / (mad + settings.mad_epsilon_ms), settings.distance_clip)
@@ -119,7 +127,8 @@ def score_attempt(
         for pair_code in shared_codes
     }
     you_ms = {
-        pair_code: mean(t.down_down for t in attempt[pair_code]) for pair_code in shared_codes
+        pair_code: mean(timing.down_down for timing in attempt[pair_code])
+        for pair_code in shared_codes
     }
 
     comparisons = [
