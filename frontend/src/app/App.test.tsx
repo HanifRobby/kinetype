@@ -37,7 +37,7 @@ describe('AppRoutes', () => {
     ['/register', 'Create your account'],
     ['/enroll', 'Build your typing profile'],
     ['/challenge', "Confirm it's you"],
-    ['/result/7', 'Result'],
+    ['/result/7', "Confirm it's you"],
     ['/profile', 'Your typing profile'],
   ])('renders the page at %s for a verified user', async (path, heading) => {
     renderAt(path, 'verified')

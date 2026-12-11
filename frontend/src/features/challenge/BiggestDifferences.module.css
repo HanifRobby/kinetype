@@ -1,0 +1,112 @@
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.heading h2 {
+  font: var(--title-sm);
+}
+
+.pace {
+  font: var(--body);
+  color: var(--ink-muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 160px;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.pair {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+.track {
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-xs);
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--profile-soft);
+  border-left: 1px solid var(--profile);
+  border-right: 1px solid var(--profile);
+}
+
+.you {
+  position: absolute;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--accent-ink);
+}
+
+.timings {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.youText,
+.legendYou {
+  color: var(--accent-ink);
+}
+
+.usualText,
+.legendUsual {
+  color: var(--profile);
+}
+
+.legend {
+  display: flex;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.legendYou,
+.legendUsual {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-ink);
+}
+
+.swatch {
+  width: 16px;
+  height: 10px;
+  background: var(--profile-soft);
+  border-left: 1px solid var(--profile);
+  border-right: 1px solid var(--profile);
+}
+
+.legendNote {
+  color: var(--ink-muted);
+}
