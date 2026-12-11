@@ -85,3 +85,13 @@ def test_password_hash_is_never_plain_text(client):
     assert user.password_hash.startswith("$argon2")
     assert "correct horse" not in user.password_hash
     assert user.created_at.tzinfo is not None
+
+
+def test_session_of_deleted_user_becomes_anonymous(client):
+    register_and_login(client)
+    with Session(client.app.state.engine) as db:
+        db.delete(db.exec(select(User).where(User.username == "nadia")).one())
+        db.commit()
+
+    assert client.get("/api/session").json() == ANONYMOUS_SESSION
+    assert client.get("/api/session").json() == ANONYMOUS_SESSION

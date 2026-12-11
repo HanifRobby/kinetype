@@ -48,6 +48,10 @@ def get_user(db: Session, user_id: int) -> User:
     return db.get_one(User, user_id)
 
 
+def find_user(db: Session, user_id: int) -> User | None:
+    return db.get(User, user_id)
+
+
 def set_threshold(db: Session, user_id: int, threshold: float | None) -> None:
     user = get_user(db, user_id)
     user.threshold = threshold

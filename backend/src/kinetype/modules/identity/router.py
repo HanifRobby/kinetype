@@ -49,8 +49,13 @@ def logout(request: Request) -> None:
 @router.get("/session")
 def read_session(request: Request, db: DbSessionDep) -> SessionView:
     stage = current_stage(request)
-    if stage == SessionStage.ANONYMOUS:
-        return SessionView(stage=stage, username=None, enrolled=False)
+    user = (
+        None
+        if stage == SessionStage.ANONYMOUS
+        else service.find_user(db, request.session[USER_ID_KEY])
+    )
+    if user is None:
+        clear_session(request)
+        return SessionView(stage=SessionStage.ANONYMOUS, username=None, enrolled=False)
 
-    user = service.get_user(db, request.session[USER_ID_KEY])
     return SessionView(stage=stage, username=user.username, enrolled=service.is_enrolled(user))
