@@ -6,6 +6,7 @@ from sqlmodel import SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
+from kinetype.modules.identity.router import router as identity_router
 from kinetype.settings import Settings, get_settings
 
 MAX_BODY_SIZE = 1_000_000
@@ -24,6 +25,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="KineType", lifespan=lifespan, max_body_size=MAX_BODY_SIZE)
     app.state.engine = build_engine(settings.database_url)
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax")
+
+    app.include_router(identity_router)
 
     if settings.frontend_dist:
         app.frontend("/", directory=settings.frontend_dist)

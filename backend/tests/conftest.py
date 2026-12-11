@@ -12,3 +12,10 @@ def client() -> Iterator[TestClient]:
     app = create_app(Settings(secret_key="test", database_url="sqlite://"))
     with TestClient(app) as test_client:
         yield test_client
+
+
+def register_and_login(
+    client: TestClient, username: str = "nadia", password: str = "correct horse"
+) -> None:
+    response = client.post("/api/register", json={"username": username, "password": password})
+    assert response.status_code == 201
