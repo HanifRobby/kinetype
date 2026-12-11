@@ -6,6 +6,7 @@ from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
+from kinetype.modules.enrollment.router import router as enrollment_router
 from kinetype.modules.identity.router import router as identity_router
 from kinetype.modules.sentences import service as sentences_service
 from kinetype.settings import Settings, get_settings
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax")
 
     app.include_router(identity_router)
+    app.include_router(enrollment_router)
 
     if settings.frontend_dist:
         app.frontend("/", directory=settings.frontend_dist)

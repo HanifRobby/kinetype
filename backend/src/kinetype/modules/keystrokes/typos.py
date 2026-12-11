@@ -18,3 +18,6 @@ def count_typos(typed: str, expected: str) -> int:
 
 def max_typos_for(sentence: str, ratio: float) -> int:
     return max(1, round(len(sentence) * ratio))
+
+
+TYPO_RATIO = 0.10
