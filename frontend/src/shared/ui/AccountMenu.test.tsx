@@ -62,6 +62,23 @@ describe('AccountMenu', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('opens from the closed trigger with ArrowDown and ArrowUp', async () => {
+    stubResponses(sessionResponse('verified'))
+    const user = userEvent.setup()
+    renderMenu()
+    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
+
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+
+    expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    await user.keyboard('{ArrowUp}')
+
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
+  })
+
   it('closes on outside click and shows settings as disabled', async () => {
     stubResponses(sessionResponse('verified'))
     const user = userEvent.setup()

@@ -20,6 +20,7 @@ export function AccountMenu() {
   const { session, refresh, signOut } = useSession()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const focusLastOnOpen = useRef(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -30,7 +31,9 @@ export function AccountMenu() {
       return
     }
 
-    menuItems()[0]?.focus()
+    const items = menuItems()
+    items[focusLastOnOpen.current ? items.length - 1 : 0]?.focus()
+    focusLastOnOpen.current = false
 
     function closeOnOutsideClick(event: MouseEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
@@ -67,8 +70,17 @@ export function AccountMenu() {
     }
   }
 
+  function handleTriggerKeyDown(event: KeyboardEvent) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      focusLastOnOpen.current = event.key === 'ArrowUp'
+      setOpen(true)
+    }
+  }
+
   function goToProfile() {
     setOpen(false)
+    triggerRef.current?.focus()
     navigate('/profile')
   }
 
@@ -95,6 +107,7 @@ export function AccountMenu() {
         aria-expanded={open}
         aria-label={`Account menu for ${username}`}
         onClick={() => setOpen(!open)}
+        onKeyDown={handleTriggerKeyDown}
       >
         <span className={styles.avatar}>{username.charAt(0).toUpperCase()}</span>
         <svg {...iconProps} className={styles.chevron}>

@@ -34,7 +34,7 @@ export function Header({ mode }: HeaderProps) {
 
       {mode === 'pending' && (
         <div className={styles.pending}>
-          <span>Signing in as {session.username}</span>
+          {session.username && <span>Signing in as {session.username}</span>}
           <button type="button" className={styles.cancel} onClick={() => void cancelSignIn()}>
             Cancel
           </button>

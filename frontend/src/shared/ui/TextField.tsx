@@ -1,15 +1,22 @@
 import { useId, type ComponentProps } from 'react'
 import styles from './TextField.module.css'
 
-type TextFieldProps = ComponentProps<'input'> & {
+type TextFieldProps = Omit<ComponentProps<'input'>, 'className'> & {
   label: string
   error?: string
 }
 
-export function TextField({ label, error, id, ...rest }: TextFieldProps) {
+export function TextField({
+  label,
+  error,
+  id,
+  'aria-describedby': describedBy,
+  ...rest
+}: TextFieldProps) {
   const generatedId = useId()
   const inputId = id ?? generatedId
   const errorId = `${inputId}-error`
+  const describedByIds = [describedBy, error ? errorId : undefined].filter(Boolean).join(' ')
 
   return (
     <div className={styles.field}>
@@ -21,7 +28,7 @@ export function TextField({ label, error, id, ...rest }: TextFieldProps) {
         id={inputId}
         className={styles.input}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedByIds || undefined}
       />
       {error && (
         <p id={errorId} className={styles.error}>
