@@ -44,7 +44,7 @@ export function RhythmTrack({ events, visible }: RhythmTrackProps) {
         <div
           data-strip
           className={styles.strip}
-          style={{ width: stripWidth, left: `max(0px, calc(100% - ${stripWidth}px))` }}
+          style={{ width: stripWidth, left: `min(0px, calc(100% - ${stripWidth}px))` }}
         >
           {bars.map((bar, index) => (
             <div
