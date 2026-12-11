@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '../api/client'
 import { SessionProvider } from './SessionProvider'
@@ -8,6 +8,7 @@ import { useSession } from './useSession'
 function SessionStatus() {
   const { session, loading, signOut } = useSession()
   const location = useLocation()
+  const navigationType = useNavigationType()
 
   if (loading) {
     return null
@@ -17,6 +18,7 @@ function SessionStatus() {
     <>
       <p>Stage: {session.stage}</p>
       <p>Path: {location.pathname}</p>
+      <p>Navigation: {navigationType}</p>
       <button type="button" onClick={() => void signOut()}>
         Sign out
       </button>
@@ -75,6 +77,19 @@ describe('SessionProvider', () => {
     )
   })
 
+  it('clears the session even when logout fails', async () => {
+    stubResponses(
+      new Response(verifiedSession),
+      new Response(JSON.stringify({ detail: 'Server error' }), { status: 500 }),
+    )
+    renderWithSession()
+    await screen.findByText('Stage: verified')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByText('Stage: anonymous')).toBeInTheDocument()
+  })
+
   it('clears the session and goes to sign in on any 401', async () => {
     stubResponses(
       new Response(verifiedSession),
@@ -87,5 +102,6 @@ describe('SessionProvider', () => {
 
     expect(screen.getByText('Stage: anonymous')).toBeInTheDocument()
     expect(screen.getByText('Path: /sign-in')).toBeInTheDocument()
+    expect(screen.getByText('Navigation: REPLACE')).toBeInTheDocument()
   })
 })

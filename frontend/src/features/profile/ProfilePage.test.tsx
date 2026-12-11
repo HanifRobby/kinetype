@@ -236,6 +236,18 @@ describe('ProfilePage', () => {
     )
   })
 
+  it('shows an alert when the rebuild fails', async () => {
+    renderProfile({
+      deleteResponse: Promise.resolve(jsonResponse({ detail: 'Server error' }, 500)),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Rebuild your profile' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
+    expect(screen.getByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
+  })
+
   it('disables rebuild your profile while the rebuild is pending', async () => {
     let finishDelete: (response: Response) => void = () => undefined
     renderProfile({

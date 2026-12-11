@@ -86,6 +86,26 @@ describe('useKeystrokeCapture', () => {
     expect(input).toHaveAttribute('spellcheck', 'false')
   })
 
+  it('prevents the default drop action', () => {
+    const input = renderCapture()
+    const drop = createEvent.drop(input)
+
+    fireEvent(input, drop)
+
+    expect(drop.defaultPrevented).toBe(true)
+  })
+
+  it('ignores text longer than the sentence', () => {
+    const input = renderCapture()
+
+    for (const index of [...sentence].keys()) {
+      fireEvent.change(input, { target: { value: sentence.slice(0, index + 1) } })
+    }
+    fireEvent.change(input, { target: { value: `${sentence}x` } })
+
+    expect(capturedState().typedText).toBe(sentence)
+  })
+
   it('ignores a one-character paste', () => {
     const input = renderCapture()
 

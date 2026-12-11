@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import type { AttemptSummary } from '../../shared/api/types'
+import { useLoad } from '../../shared/api/useLoad'
 import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
+import { Alert } from '../../shared/ui/Alert'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { Card } from '../../shared/ui/Card'
 import { LoadError } from '../../shared/ui/LoadError'
+import { genericErrorMessage } from '../../shared/ui/messages'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { AttemptList } from './AttemptList'
@@ -11,7 +14,6 @@ import { CheckDetails } from './CheckDetails'
 import { formatDay } from './formatDate'
 import { fetchAttempts, fetchProfile } from './profileApi'
 import styles from './ProfilePage.module.css'
-import { useLoad } from './useLoad'
 
 const enrollmentSentences = 5
 const weekMs = 7 * 24 * 60 * 60 * 1000
@@ -28,7 +30,11 @@ function verifiedThisWeek(attempts: AttemptSummary[]) {
 }
 
 export function ProfilePage() {
-  const { rebuild: rebuildProfile, pending: rebuildPending } = useRebuildProfile()
+  const {
+    rebuild: rebuildProfile,
+    pending: rebuildPending,
+    failed: rebuildFailed,
+  } = useRebuildProfile()
   const { data, failed, retry } = useLoad(loadOverview)
   const [pickedId, setPickedId] = useState<number | null>(null)
 
@@ -60,7 +66,7 @@ export function ProfilePage() {
               type="button"
               className={styles.rebuild}
               disabled={rebuildPending}
-              onClick={() => void rebuildProfile().catch(() => undefined)}
+              onClick={() => void rebuildProfile()}
             >
               Rebuild your profile
             </button>
@@ -86,6 +92,8 @@ export function ProfilePage() {
           </ButtonLink>
         </div>
       </div>
+
+      {rebuildFailed && <Alert>{genericErrorMessage}</Alert>}
 
       {selectedId === undefined ? (
         <Card>

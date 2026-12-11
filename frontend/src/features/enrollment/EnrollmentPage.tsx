@@ -10,6 +10,7 @@ import { useKeystrokeCapture } from '../../shared/typing/useKeystrokeCapture'
 import { Button } from '../../shared/ui/Button'
 import { Alert } from '../../shared/ui/Alert'
 import { LoadError } from '../../shared/ui/LoadError'
+import { genericErrorMessage } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
 import { ProgressSegments } from '../../shared/ui/ProgressSegments'
@@ -18,8 +19,6 @@ import { fetchNextStep, submitSample } from './enrollmentApi'
 import styles from './EnrollmentPage.module.css'
 
 type ReadyStep = EnrollmentStep & { sentence_id: number; text: string }
-
-const genericError = 'Something went wrong. Try again.'
 
 export function EnrollmentPage() {
   const { refresh, signOut } = useSession()
@@ -72,7 +71,7 @@ export function EnrollmentPage() {
   }
 
   async function saveAndFinishLater() {
-    await signOut().catch(() => undefined)
+    await signOut()
     navigate('/')
   }
 
@@ -105,7 +104,7 @@ export function EnrollmentPage() {
         setAlertMessage(error.detail)
         redo()
       } else {
-        setAlertMessage(genericError)
+        setAlertMessage(genericErrorMessage)
       }
     }
 

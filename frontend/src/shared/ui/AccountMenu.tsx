@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { useRebuildProfile } from '../session/useRebuildProfile'
 import { useSession } from '../session/useSession'
 import styles from './AccountMenu.module.css'
+import { Alert } from './Alert'
+import { genericErrorMessage } from './messages'
 
 const iconProps = {
   width: 16,
@@ -18,7 +20,7 @@ const iconProps = {
 
 export function AccountMenu() {
   const { session, signOut } = useSession()
-  const { rebuild, pending: rebuildPending } = useRebuildProfile()
+  const { rebuild, pending: rebuildPending, failed: rebuildFailed } = useRebuildProfile()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const focusLastOnOpen = useRef(false)
@@ -26,6 +28,7 @@ export function AccountMenu() {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const username = session.username ?? ''
+  const verified = session.stage === 'verified'
 
   useEffect(() => {
     if (!open) {
@@ -85,14 +88,9 @@ export function AccountMenu() {
     navigate('/profile')
   }
 
-  async function rebuildProfile() {
-    setOpen(false)
-    await rebuild()
-  }
-
   async function signOutAndLeave() {
     setOpen(false)
-    await signOut().catch(() => undefined)
+    await signOut()
     navigate('/')
   }
 
@@ -126,28 +124,30 @@ export function AccountMenu() {
             <span className={styles.username}>{username}</span>
           </div>
 
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className={styles.item}
-            onClick={goToProfile}
-          >
-            <svg {...iconProps}>
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21a8 8 0 0 1 16 0" />
-            </svg>
-            Your profile
-          </button>
+          {verified && (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className={styles.item}
+              onClick={goToProfile}
+            >
+              <svg {...iconProps}>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+              Your profile
+            </button>
+          )}
 
-          {session.stage === 'verified' && (
+          {verified && (
             <button
               type="button"
               role="menuitem"
               tabIndex={-1}
               className={styles.item}
               disabled={rebuildPending}
-              onClick={() => void rebuildProfile().catch(() => undefined)}
+              onClick={() => void rebuild()}
             >
               <svg {...iconProps}>
                 <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
@@ -157,6 +157,12 @@ export function AccountMenu() {
               </svg>
               Rebuild typing profile
             </button>
+          )}
+
+          {rebuildFailed && (
+            <div role="none">
+              <Alert>{genericErrorMessage}</Alert>
+            </div>
           )}
 
           <button type="button" role="menuitem" tabIndex={-1} className={styles.item} disabled>

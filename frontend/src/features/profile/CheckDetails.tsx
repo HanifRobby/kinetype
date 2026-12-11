@@ -1,11 +1,11 @@
 import { useCallback } from 'react'
 import { fetchAttempt } from '../../shared/api/attemptsApi'
+import { useLoad } from '../../shared/api/useLoad'
 import { LoadError } from '../../shared/ui/LoadError'
 import { Spinner } from '../../shared/ui/Spinner'
 import styles from './CheckDetails.module.css'
 import { formatDateTime } from './formatDate'
 import { PairTable } from './PairTable'
-import { useLoad } from './useLoad'
 
 type CheckDetailsProps = {
   attemptId: number

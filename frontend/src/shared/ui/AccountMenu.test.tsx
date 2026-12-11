@@ -94,13 +94,14 @@ describe('AccountMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('hides rebuild typing profile before the session is verified', async () => {
+  it('hides your profile and rebuild typing profile before the session is verified', async () => {
     stubResponses(sessionResponse('password_ok'))
     const user = userEvent.setup()
     renderMenu()
 
     await user.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
 
+    expect(screen.queryByRole('menuitem', { name: 'Your profile' })).not.toBeInTheDocument()
     expect(
       screen.queryByRole('menuitem', { name: 'Rebuild typing profile' }),
     ).not.toBeInTheDocument()

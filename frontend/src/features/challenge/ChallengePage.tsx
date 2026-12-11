@@ -11,6 +11,7 @@ import { AttemptPips } from '../../shared/ui/AttemptPips'
 import { Button } from '../../shared/ui/Button'
 import { Alert } from '../../shared/ui/Alert'
 import { LoadError } from '../../shared/ui/LoadError'
+import { genericErrorMessage } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
@@ -19,14 +20,13 @@ import styles from './ChallengePage.module.css'
 import type { ResultState } from './resultState'
 
 const totalAttempts = 3
-const genericError = 'Something went wrong. Try again.'
 const tooManyTypos =
   'Too many typos to compare your rhythm. Start this sentence again. This does not count as an attempt.'
 const notEnoughData = 'Type a little more naturally and try again'
 const lockedOutMessage = 'Too many attempts. Sign in again.'
 
 export function ChallengePage() {
-  const { refresh } = useSession()
+  const { session, refresh } = useSession()
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -110,7 +110,7 @@ export function ChallengePage() {
       return
     }
 
-    setAlertMessage(genericError)
+    setAlertMessage(genericErrorMessage)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -135,7 +135,7 @@ export function ChallengePage() {
       if (error instanceof ApiError && error.status === 422) {
         restart(error.detail)
       } else {
-        setAlertMessage(genericError)
+        setAlertMessage(genericErrorMessage)
       }
     }
 
@@ -143,11 +143,12 @@ export function ChallengePage() {
   }
 
   const typos = countTypos(typedText, sentence.slice(0, typedText.length))
+  const practice = session.stage === 'verified'
 
   return (
-    <PageShell headerMode="pending" grid>
+    <PageShell headerMode={practice ? 'app' : 'pending'} grid>
       <PageHeading
-        eyebrow="Password accepted. Step 2 of 2"
+        eyebrow={practice ? undefined : 'Password accepted. Step 2 of 2'}
         title="Confirm it's you"
         intro="Type the sentence below the way you normally type. It is new each time, so there is nothing to memorise."
       />

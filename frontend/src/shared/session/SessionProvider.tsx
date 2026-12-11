@@ -18,11 +18,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    try {
-      await apiRequest('/api/logout', { method: 'POST' })
-    } finally {
-      setSession(anonymousSession)
-    }
+    await apiRequest('/api/logout', { method: 'POST' }).catch(() => undefined)
+    setSession(anonymousSession)
   }, [])
 
   useEffect(() => {
@@ -34,7 +31,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setSession(anonymousSession)
-      navigate('/sign-in')
+      navigate('/sign-in', { replace: true })
     })
     return () => setUnauthorizedHandler(null)
   }, [navigate])

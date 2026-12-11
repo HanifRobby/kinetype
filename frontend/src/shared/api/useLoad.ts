@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export function useLoad<T>(load: () => Promise<T>) {
+export function useLoad<T>(load: () => Promise<T>, enabled = true) {
   const [data, setData] = useState<T | null>(null)
   const [failed, setFailed] = useState(false)
   const [requestCount, setRequestCount] = useState(0)
 
   useEffect(() => {
+    if (!enabled) {
+      return
+    }
+
     let current = true
     load().then(
       (loaded) => current && setData(loaded),
@@ -15,7 +19,7 @@ export function useLoad<T>(load: () => Promise<T>) {
     return () => {
       current = false
     }
-  }, [load, requestCount])
+  }, [load, enabled, requestCount])
 
   const retry = useCallback(() => {
     setFailed(false)

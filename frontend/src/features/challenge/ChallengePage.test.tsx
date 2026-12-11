@@ -51,18 +51,20 @@ type Responses = {
   sentences: Response[]
   submits?: Response[]
   sessionAfterSubmit?: SessionView
+  initialSession?: SessionView
 }
 
 function renderChallenge({
   sentences,
   submits = [],
   sessionAfterSubmit = passwordSession,
+  initialSession = passwordSession,
 }: Responses) {
   let sessionRequests = 0
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/session') {
       sessionRequests += 1
-      return jsonResponse(sessionRequests === 1 ? passwordSession : sessionAfterSubmit)
+      return jsonResponse(sessionRequests === 1 ? initialSession : sessionAfterSubmit)
     }
 
     if (path === '/api/challenge' && init?.method === 'POST') {
@@ -120,6 +122,27 @@ describe('ChallengePage', () => {
 
     typeSentence(input, 'the cat')
     expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled()
+  })
+
+  it('shows the pending header and step eyebrow after the password', async () => {
+    renderChallenge({ sentences: [jsonResponse(sentence('the cat'))] })
+    await typingInput()
+
+    expect(await screen.findByText('Signing in as ana')).toBeInTheDocument()
+    expect(screen.getByText('Password accepted. Step 2 of 2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Account menu for ana' })).toBeNull()
+  })
+
+  it('uses the app header without the step eyebrow for a practice check', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat'))],
+      initialSession: verifiedSession,
+    })
+    await typingInput()
+
+    expect(await screen.findByRole('button', { name: 'Account menu for ana' })).toBeInTheDocument()
+    expect(screen.queryByText('Password accepted. Step 2 of 2')).toBeNull()
+    expect(screen.queryByText('Signing in as ana')).toBeNull()
   })
 
   it('verified refreshes the session and goes to the result', async () => {

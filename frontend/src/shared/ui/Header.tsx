@@ -13,7 +13,7 @@ export function Header({ mode }: HeaderProps) {
   const navigate = useNavigate()
 
   async function cancelSignIn() {
-    await signOut().catch(() => undefined)
+    await signOut()
     navigate('/')
   }
 

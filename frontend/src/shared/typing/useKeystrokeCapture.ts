@@ -49,7 +49,11 @@ export function useKeystrokeCapture(sentence: string) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const inputType = (event.nativeEvent as InputEvent).inputType ?? ''
     const nextText = event.target.value
-    if (inputType.startsWith('insertFrom') || nextText.length > typedText.length + 1) {
+    if (
+      inputType.startsWith('insertFrom') ||
+      nextText.length > typedText.length + 1 ||
+      nextText.length > sentence.length
+    ) {
       return
     }
 
