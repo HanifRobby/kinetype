@@ -78,6 +78,7 @@
 
 .stage:focus-within {
   border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 
 .input {
@@ -111,6 +112,11 @@
   color: var(--accent-ink);
   text-decoration: underline;
   cursor: pointer;
+}
+
+.link:disabled {
+  color: var(--ink-disabled);
+  cursor: not-allowed;
 }
 
 .muted {

@@ -25,7 +25,7 @@ export function EnrollmentPage() {
   const [step, setStep] = useState<ReadyStep | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [alert, setAlert] = useState<string>()
+  const [alertMessage, setAlertMessage] = useState<string>()
 
   const { typedText, events, isComplete, inputProps, reset } = useKeystrokeCapture(step?.text ?? '')
 
@@ -79,7 +79,7 @@ export function EnrollmentPage() {
     }
 
     setBusy(true)
-    setAlert(undefined)
+    setAlertMessage(undefined)
 
     try {
       const progress = await submitSample({
@@ -94,14 +94,14 @@ export function EnrollmentPage() {
         return
       }
 
-      reset()
       await loadStep()
+      reset()
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
-        setAlert(error.detail)
+        setAlertMessage(error.detail)
         redo()
       } else {
-        setAlert(genericError)
+        setAlertMessage(genericError)
       }
     }
 
@@ -144,9 +144,9 @@ export function EnrollmentPage() {
                 </span>
               </div>
 
-              {alert && (
+              {alertMessage && (
                 <p role="alert" className={styles.alert}>
-                  {alert}
+                  {alertMessage}
                 </p>
               )}
 
@@ -154,6 +154,7 @@ export function EnrollmentPage() {
                 <input
                   {...inputProps}
                   ref={inputRef}
+                  readOnly={busy}
                   aria-label="Type the sentence shown"
                   className={styles.input}
                 />
@@ -163,12 +164,13 @@ export function EnrollmentPage() {
 
               <div className={styles.actions}>
                 <div className={styles.links}>
-                  <button type="button" className={styles.link} onClick={redo}>
+                  <button type="button" className={styles.link} disabled={busy} onClick={redo}>
                     Redo this sentence
                   </button>
                   <button
                     type="button"
                     className={`${styles.link} ${styles.muted}`}
+                    disabled={busy}
                     onClick={() => void saveAndFinishLater()}
                   >
                     Save and finish later

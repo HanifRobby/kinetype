@@ -113,7 +113,7 @@ describe('EnrollmentPage', () => {
   })
 
   it('goes to profile after the last sample', async () => {
-    renderEnrollment({
+    const fetchMock = renderEnrollment({
       steps: [jsonResponse(step('the cat', 4))],
       submits: [jsonResponse({ completed: 5, required: 5, profile_ready: true })],
     })
@@ -123,6 +123,9 @@ describe('EnrollmentPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next sentence' }))
 
     expect(await screen.findByText('Now at /profile')).toBeInTheDocument()
+    const paths = fetchMock.mock.calls.map(([path]) => path)
+    expect(paths.filter((path) => path === '/api/session')).toHaveLength(2)
+    expect(paths.lastIndexOf('/api/session')).toBeGreaterThan(paths.indexOf('/api/enroll'))
   })
 
   it('goes to profile when enrollment is already complete', async () => {
