@@ -139,7 +139,11 @@ def score_attempt(
         shared_pairs=len(shared_codes),
         pairs_within_range=sum(distance <= 1 for distance in distances.values()),
         pace_ratio=round(
-            median(you_ms[code] / profile[code].median_down_down for code in shared_codes), 2
+            median(
+                you_ms[code] / max(profile[code].median_down_down, settings.mad_epsilon_ms)
+                for code in shared_codes
+            ),
+            2,
         ),
         comparisons=comparisons,
     )

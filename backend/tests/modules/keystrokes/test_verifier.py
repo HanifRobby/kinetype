@@ -87,3 +87,13 @@ def test_threshold_falls_back_when_samples_share_too_few_pairs() -> None:
     samples = [make_sample(few_pairs, 0) for _ in range(5)]
 
     assert compute_threshold(samples) == 0.6
+
+
+def test_zero_usual_pace_does_not_divide_by_zero() -> None:
+    pairs = {**BASE_PAIRS, "KeyA>KeyB": 0.0}
+    profile = build_profile([make_sample(pairs, 0) for _ in range(4)])
+
+    result = score_attempt(make_sample(pairs, 0), profile)
+
+    assert profile["KeyA>KeyB"].median_down_down == 0
+    assert result.pace_ratio == 1.0
