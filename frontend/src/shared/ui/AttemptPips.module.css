@@ -1,0 +1,30 @@
+.pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pip {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+}
+
+.used {
+  background: var(--danger);
+}
+
+.current {
+  background: var(--accent-ink);
+}
+
+.remaining {
+  border: 1px solid var(--line-control);
+}
+
+.label {
+  margin-left: var(--space-1);
+  font: var(--label);
+  font-weight: 400;
+  color: var(--ink);
+}

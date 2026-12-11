@@ -1,0 +1,22 @@
+.segments {
+  flex: 1;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.segment {
+  height: 6px;
+  border-radius: var(--radius-full);
+}
+
+.done {
+  background: var(--profile);
+}
+
+.current {
+  background: var(--accent-ink);
+}
+
+.remaining {
+  background: var(--line);
+}
