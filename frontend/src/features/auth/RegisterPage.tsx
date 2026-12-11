@@ -33,11 +33,10 @@ export function RegisterPage() {
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setUsernameError(usernameTaken)
-      } else if (error instanceof ApiError && error.status === 422) {
-        setFormError(error.detail)
       } else {
         setFormError(genericError)
       }
+
       setBusy(false)
     }
   }

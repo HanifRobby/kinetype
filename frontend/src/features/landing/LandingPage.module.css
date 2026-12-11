@@ -153,13 +153,29 @@
   color: var(--ink-muted);
 }
 
-.pairTable {
+.pairTableFrame {
   flex: 1 1 480px;
   min-width: 0;
-  border-collapse: collapse;
+  overflow: hidden;
   background: var(--surface-card);
   border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.pairTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   font: var(--numeric);
+}
+
+.pairColumn {
+  width: 22.7%;
+}
+
+.differenceColumn {
+  width: 31.8%;
 }
 
 .pairTable th {

@@ -112,10 +112,22 @@ describe('SignInPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Too many attempts. Sign in again.')
   })
 
+  it('clears the carried message on submit', async () => {
+    renderAuth(
+      { pathname: '/sign-in', state: { message: 'Too many attempts. Sign in again.' } },
+      jsonResponse({ detail: 'Wrong username or password' }, 401),
+    )
+
+    await fillAndSubmit('Continue', 'ana', 'wrong one')
+
+    expect(await screen.findByText('Wrong username or password')).toBeInTheDocument()
+    expect(screen.queryByText('Too many attempts. Sign in again.')).not.toBeInTheDocument()
+  })
+
   it('links to register', () => {
     renderAuth('/sign-in', jsonResponse({}))
 
-    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Build your typing profile' })).toHaveAttribute(
       'href',
       '/register',
     )
@@ -148,12 +160,12 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText('Username')).toHaveAccessibleDescription('Username is taken')
   })
 
-  it('shows the detail of a 422', async () => {
-    renderAuth('/register', jsonResponse({ detail: 'Password is too common' }, 422))
+  it('shows a generic message on a 422', async () => {
+    renderAuth('/register', jsonResponse({ detail: [{ msg: 'too short' }] }, 422))
 
     await fillAndSubmit('Create account', 'new_user', 'long enough pw')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Password is too common')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
   })
 
   it('links back to sign in', () => {

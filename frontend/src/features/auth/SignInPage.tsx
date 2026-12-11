@@ -27,6 +27,7 @@ export function SignInPage() {
     setBusy(true)
     setPasswordError(undefined)
     setFormError(undefined)
+    navigate('.', { replace: true, state: null })
 
     try {
       const result = await login({ username, password })
@@ -38,6 +39,7 @@ export function SignInPage() {
       } else {
         setFormError(genericError)
       }
+
       setBusy(false)
     }
   }
@@ -50,7 +52,7 @@ export function SignInPage() {
       onSubmit={(event) => void handleSubmit(event)}
       footer={
         <>
-          New to KineType? <Link to="/register">Create an account</Link>
+          New to KineType? <Link to="/register">Build your typing profile</Link>
         </>
       }
     >

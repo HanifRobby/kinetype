@@ -112,32 +112,40 @@ export function LandingPage() {
             </p>
           </div>
 
-          <table className={styles.pairTable}>
-            <thead>
-              <tr>
-                <th scope="col">Key pair</th>
-                <th scope="col" className={styles.numberColumn}>
-                  You
-                </th>
-                <th scope="col" className={styles.numberColumn}>
-                  Usual
-                </th>
-                <th scope="col">Difference</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pairs.map((pair) => (
-                <tr key={pair.pair}>
-                  <td>{pair.pair}</td>
-                  <td className={`${styles.numberColumn} ${styles.youValue}`}>{pair.youMs} ms</td>
-                  <td className={`${styles.numberColumn} ${styles.usualValue}`}>
-                    {pair.usualMs} ms
-                  </td>
-                  <td className={pair.slower ? styles.slower : styles.typical}>{pair.note}</td>
+          <div className={styles.pairTableFrame}>
+            <table className={styles.pairTable}>
+              <colgroup>
+                <col className={styles.pairColumn} />
+                <col className={styles.pairColumn} />
+                <col className={styles.pairColumn} />
+                <col className={styles.differenceColumn} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Key pair</th>
+                  <th scope="col" className={styles.numberColumn}>
+                    You
+                  </th>
+                  <th scope="col" className={styles.numberColumn}>
+                    Usual
+                  </th>
+                  <th scope="col">Difference</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pairs.map((pair) => (
+                  <tr key={pair.pair}>
+                    <td>{pair.pair}</td>
+                    <td className={`${styles.numberColumn} ${styles.youValue}`}>{pair.youMs} ms</td>
+                    <td className={`${styles.numberColumn} ${styles.usualValue}`}>
+                      {pair.usualMs} ms
+                    </td>
+                    <td className={pair.slower ? styles.slower : styles.typical}>{pair.note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section className={`${styles.wide} ${styles.facts}`}>
