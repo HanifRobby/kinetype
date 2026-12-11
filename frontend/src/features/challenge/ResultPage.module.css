@@ -1,24 +1,3 @@
-.page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.main {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  padding: 64px var(--space-6);
-}
-
-.content {
-  width: 100%;
-  max-width: var(--stage-width);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
 .verdict {
   display: flex;
   flex-direction: column;
@@ -103,27 +82,4 @@
   border-radius: var(--radius-xs);
   font-size: 14px;
   color: var(--accent-ink);
-}
-
-.primaryLink {
-  display: flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--on-accent);
-  font: var(--title-sm);
-  text-decoration: none;
-  transition:
-    background-color var(--duration-hover) var(--ease-out),
-    transform var(--duration-hover) var(--ease-out);
-}
-
-.primaryLink:hover {
-  background: var(--accent-hover);
-}
-
-.primaryLink:active {
-  transform: translateY(1px);
 }

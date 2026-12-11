@@ -5,9 +5,13 @@ import type { EnrollmentStep } from '../../shared/api/types'
 import { useSession } from '../../shared/session/useSession'
 import { RhythmTrack } from '../../shared/typing/RhythmTrack'
 import { SentenceDisplay } from '../../shared/typing/SentenceDisplay'
+import { TypingStage } from '../../shared/typing/TypingStage'
 import { useKeystrokeCapture } from '../../shared/typing/useKeystrokeCapture'
 import { Button } from '../../shared/ui/Button'
-import { Header } from '../../shared/ui/Header'
+import { Alert } from '../../shared/ui/Alert'
+import { LoadError } from '../../shared/ui/LoadError'
+import { PageHeading } from '../../shared/ui/PageHeading'
+import { PageShell } from '../../shared/ui/PageShell'
 import { ProgressSegments } from '../../shared/ui/ProgressSegments'
 import { Spinner } from '../../shared/ui/Spinner'
 import { fetchNextStep, submitSample } from './enrollmentApi'
@@ -109,60 +113,33 @@ export function EnrollmentPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <Header mode="app" />
+    <PageShell headerMode="app" grid>
+      <PageHeading
+        title="Build your typing profile"
+        intro="Type five short sentences the way you normally type. KineType learns your rhythm from them."
+      />
 
-      <main className={styles.main}>
-        <section className={styles.content}>
-          <div className={styles.heading}>
-            <h1>Build your typing profile</h1>
-            <p className={styles.intro}>
-              Type five short sentences the way you normally type. KineType learns your rhythm from
-              them.
-            </p>
+      {!step && !loadFailed && <Spinner label="Loading sentence" />}
+
+      {loadFailed && <LoadError message="Could not load the sentence." onRetry={retryLoad} />}
+
+      {step && (
+        <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
+          <div className={styles.progress}>
+            <ProgressSegments total={step.required} done={step.completed} />
+            <span className={styles.counter}>
+              Sentence {step.completed + 1} of {step.required}
+            </span>
           </div>
 
-          {!step && !loadFailed && <Spinner label="Loading sentence" />}
+          {alertMessage && <Alert>{alertMessage}</Alert>}
 
-          {loadFailed && (
-            <div className={styles.loadError}>
-              <p role="alert" className={styles.alert}>
-                Could not load the sentence.
-              </p>
-              <Button variant="secondary" onClick={retryLoad}>
-                Try again
-              </Button>
-            </div>
-          )}
-
-          {step && (
-            <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
-              <div className={styles.progress}>
-                <ProgressSegments total={step.required} done={step.completed} />
-                <span className={styles.counter}>
-                  Sentence {step.completed + 1} of {step.required}
-                </span>
-              </div>
-
-              {alertMessage && (
-                <p role="alert" className={styles.alert}>
-                  {alertMessage}
-                </p>
-              )}
-
-              <div className={styles.stage} onClick={() => inputRef.current?.focus()}>
-                <input
-                  {...inputProps}
-                  ref={inputRef}
-                  readOnly={busy}
-                  aria-label="Type the sentence shown"
-                  className={styles.input}
-                />
-                <SentenceDisplay sentence={step.text} typedText={typedText} />
-                <RhythmTrack events={events} visible />
-              </div>
-
-              <div className={styles.actions}>
+          <TypingStage
+            inputRef={inputRef}
+            inputProps={inputProps}
+            readOnly={busy}
+            actions={
+              <>
                 <div className={styles.links}>
                   <button type="button" className={styles.link} disabled={busy} onClick={redo}>
                     Redo this sentence
@@ -185,11 +162,14 @@ export function EnrollmentPage() {
                     Next sentence
                   </Button>
                 </div>
-              </div>
-            </form>
-          )}
-        </section>
-      </main>
-    </div>
+              </>
+            }
+          >
+            <SentenceDisplay sentence={step.text} typedText={typedText} />
+            <RhythmTrack events={events} visible />
+          </TypingStage>
+        </form>
+      )}
+    </PageShell>
   )
 }

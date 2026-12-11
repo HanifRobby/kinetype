@@ -109,7 +109,7 @@ describe('ResultPage', () => {
     expect(screen.getByText('31 of 38 key pairs were within your usual range.')).toBeInTheDocument()
     expect(screen.getByText('0.82')).toBeInTheDocument()
     expect(screen.getByText('0.11 above threshold')).toBeInTheDocument()
-    expect(screen.getByText('Threshold 0.71')).toBeInTheDocument()
+    expect(screen.getByText('threshold 0.71')).toBeInTheDocument()
     expect(screen.getByText('Your pace was close to usual.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Continue to your profile' })).toHaveAttribute(
       'href',

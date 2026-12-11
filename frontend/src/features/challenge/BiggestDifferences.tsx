@@ -42,7 +42,9 @@ export function BiggestDifferences({ pairs, paceText }: BiggestDifferencesProps)
                 className={styles.band}
                 style={{
                   left: position(pair.usual_ms - pair.spread_ms),
-                  width: position(pair.spread_ms * 2),
+                  width: position(
+                    pair.usual_ms + pair.spread_ms - Math.max(pair.usual_ms - pair.spread_ms, 0),
+                  ),
                 }}
               />
               <div

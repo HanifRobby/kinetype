@@ -8,6 +8,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font: var(--title-sm);
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--duration-hover) var(--ease-out),

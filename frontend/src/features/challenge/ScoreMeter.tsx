@@ -25,7 +25,7 @@ export function ScoreMeter({ score, threshold, accepted }: ScoreMeterProps) {
       <div className={styles.labels}>
         <span className={styles.start}>0</span>
         <span className={styles.threshold} style={{ left: percent(threshold) }}>
-          Threshold {threshold.toFixed(2)}
+          threshold {threshold.toFixed(2)}
         </span>
         <span className={styles.end}>1</span>
       </div>

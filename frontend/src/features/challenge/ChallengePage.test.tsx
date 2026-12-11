@@ -217,6 +217,33 @@ describe('ChallengePage', () => {
     expect(input).toHaveValue('')
   })
 
+  it('shows the load error when the new sentence fails to load', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat')), jsonResponse({ detail: 'boom' }, 500)],
+      submits: [jsonResponse(outcome('not_enough_data', 3, null))],
+    })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+    verify()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the sentence.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it('shows the generic error for an unexpected outcome', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat'))],
+      submits: [jsonResponse(outcome('verified', 3, null))],
+    })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+    verify()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
+  })
+
   it('shows a 422 detail as an alert and resets the input', async () => {
     renderChallenge({
       sentences: [jsonResponse(sentence('the cat'))],

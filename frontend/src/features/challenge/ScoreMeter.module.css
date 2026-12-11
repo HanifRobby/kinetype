@@ -40,7 +40,7 @@
   top: 4px;
   width: 2px;
   height: 28px;
-  background: var(--line-control);
+  background: var(--ink);
 }
 
 .labels {
