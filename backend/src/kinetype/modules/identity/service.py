@@ -1,0 +1,63 @@
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from kinetype.modules.identity.models import User
+
+password_hasher = PasswordHasher()
+
+
+class UsernameTakenError(Exception):
+    pass
+
+
+def register_user(db: Session, username: str, password: str) -> User:
+    user = User(username=username, password_hash=password_hasher.hash(password))
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise UsernameTakenError(username) from error
+
+    db.refresh(user)
+    return user
+
+
+def authenticate(db: Session, username: str, password: str) -> User | None:
+    user = db.exec(select(User).where(User.username == username)).first()
+    if user is None:
+        return None
+
+    try:
+        password_hasher.verify(user.password_hash, password)
+    except VerificationError:
+        return None
+
+    if password_hasher.check_needs_rehash(user.password_hash):
+        user.password_hash = password_hasher.hash(password)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    return user
+
+
+def get_user(db: Session, user_id: int) -> User:
+    return db.get_one(User, user_id)
+
+
+def find_user(db: Session, user_id: int) -> User | None:
+    return db.get(User, user_id)
+
+
+def set_threshold(db: Session, user_id: int, threshold: float | None) -> None:
+    user = get_user(db, user_id)
+    user.threshold = threshold
+    db.add(user)
+    db.commit()
+
+
+def is_enrolled(user: User) -> bool:
+    return user.threshold is not None

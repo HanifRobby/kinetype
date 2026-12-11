@@ -1,0 +1,32 @@
+[project]
+name = "kinetype"
+version = "0.1.0"
+description = "Keystroke-dynamics verification backend"
+requires-python = ">=3.12"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "fastapi[standard]>=0.167.0",
+    "itsdangerous>=2.2.0",
+    "pydantic-settings>=2.16.4",
+    "sqlmodel>=0.0.50",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.fastapi]
+entrypoint = "kinetype.main:app"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]

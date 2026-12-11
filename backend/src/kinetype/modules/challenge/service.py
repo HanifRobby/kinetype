@@ -1,0 +1,119 @@
+from dataclasses import asdict
+from typing import Literal
+
+from sqlmodel import Session, col, select
+
+from kinetype.modules.challenge.models import Attempt
+from kinetype.modules.challenge.schemas import AttemptResult, ChallengeSentence, PairComparisonView
+from kinetype.modules.enrollment import service as enrollment_service
+from kinetype.modules.enrollment.schemas import TypingSubmission
+from kinetype.modules.identity import service as identity_service
+from kinetype.modules.keystrokes.events import validate_events
+from kinetype.modules.keystrokes.features import extract_digraphs
+from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
+from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS, score_attempt
+from kinetype.modules.samples import service as samples_service
+from kinetype.modules.sentences import service as sentences_service
+
+MAX_FAILED_ATTEMPTS = 3
+
+Verdict = Literal["accepted", "rejected", "too_many_typos", "not_enough_data"]
+
+
+class NotEnrolledError(Exception):
+    pass
+
+
+class SentenceNotIssuedError(Exception):
+    pass
+
+
+def require_threshold(db: Session, user_id: int) -> float:
+    user = identity_service.get_user(db, user_id)
+    if not identity_service.is_enrolled(user):
+        raise NotEnrolledError
+
+    return user.threshold
+
+
+def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeSentence:
+    require_threshold(db, user_id)
+    enrollment_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
+    sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids)
+    return ChallengeSentence(
+        sentence_id=sentence.id,
+        text=sentence.text,
+        max_typos=max_typos_for(sentence.text, TYPO_RATIO),
+        attempts_left=attempts_left,
+    )
+
+
+def check_attempt(
+    db: Session, user_id: int, submission: TypingSubmission, issued_sentence_id: int | None
+) -> tuple[Verdict, AttemptResult | None]:
+    threshold = require_threshold(db, user_id)
+    if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
+        raise SentenceNotIssuedError
+
+    sentence = sentences_service.get_sentence(db, issued_sentence_id)
+    if sentence is None:
+        raise SentenceNotIssuedError
+
+    validate_events(submission.events, submission.typed_text, sentence.text)
+    if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
+        return "too_many_typos", None
+
+    digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
+    scored = score_attempt(digraphs, enrollment_service.load_profile(db, user_id))
+    sample = samples_service.save_sample(
+        db, user_id, sentence.id, "challenge", submission.typed_text, submission.events
+    )
+    if scored.score is None:
+        return "not_enough_data", None
+
+    attempt = Attempt(
+        user_id=user_id,
+        sample_id=sample.id,
+        score=scored.score,
+        threshold=threshold,
+        accepted=scored.score >= threshold,
+        details={
+            "shared_pairs": scored.shared_pairs,
+            "pairs_within_range": scored.pairs_within_range,
+            "pace_ratio": scored.pace_ratio,
+            "comparisons": [asdict(comparison) for comparison in scored.comparisons],
+        },
+    )
+    db.add(attempt)
+    db.commit()
+    db.refresh(attempt)
+    return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
+
+
+def list_attempts(db: Session, user_id: int, limit: int = 20) -> list[Attempt]:
+    query = (
+        select(Attempt)
+        .where(Attempt.user_id == user_id)
+        .order_by(col(Attempt.created_at).desc(), col(Attempt.id).desc())
+        .limit(limit)
+    )
+    return list(db.exec(query).all())
+
+
+def get_attempt(db: Session, user_id: int, attempt_id: int) -> Attempt | None:
+    attempt = db.get(Attempt, attempt_id)
+    return attempt if attempt is not None and attempt.user_id == user_id else None
+
+
+def to_result(attempt: Attempt) -> AttemptResult:
+    return AttemptResult(
+        id=attempt.id,
+        created_at=attempt.created_at,
+        score=attempt.score,
+        threshold=attempt.threshold,
+        accepted=attempt.accepted,
+        shared_pairs=attempt.details["shared_pairs"],
+        pairs_within_range=attempt.details["pairs_within_range"],
+        pace_ratio=attempt.details["pace_ratio"],
+        pairs=[PairComparisonView(**pair) for pair in attempt.details["comparisons"]],
+    )
