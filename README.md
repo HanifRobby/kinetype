@@ -13,6 +13,15 @@ Keystroke-dynamics verification for free text. Log in with a password, then prov
 
 Desktop browsers only.
 
+## Backend
+
+```bash
+cd backend
+export KINETYPE_SECRET_KEY="change-me"
+uv run fastapi dev
+uv run pytest -q
+```
+
 ## License
 
 [MIT](LICENSE)
