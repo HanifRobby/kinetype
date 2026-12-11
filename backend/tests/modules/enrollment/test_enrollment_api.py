@@ -1,4 +1,4 @@
-from conftest import register_and_login
+from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
 from typing_factory import typed_events_for
 
 from kinetype.modules.keystrokes.events import KeyEvent, validate_events
@@ -11,23 +11,7 @@ from kinetype.modules.keystrokes.verifier import (
 )
 from kinetype.modules.sentences.service import read_sentence_pool
 
-RHYTHM_MS = 150.0
 REQUIRED = DEFAULT_VERIFIER_SETTINGS.enrollment_samples
-
-
-def submission_for(step: dict, seed: int, rhythm_ms: float = RHYTHM_MS) -> dict:
-    return {
-        "sentence_id": step["sentence_id"],
-        "typed_text": step["text"],
-        "events": typed_events_for(step["text"], rhythm_ms, seed),
-    }
-
-
-def enroll_one(client, seed: int) -> dict:
-    step = client.get("/api/enroll/next").json()
-    response = client.post("/api/enroll", json=submission_for(step, seed))
-    assert response.status_code == 200
-    return response.json()
 
 
 def digraphs_for(text: str, rhythm_ms: float, seed: int):
