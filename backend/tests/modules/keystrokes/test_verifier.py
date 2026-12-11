@@ -1,0 +1,89 @@
+from kinetype.modules.keystrokes.features import DigraphTiming
+from kinetype.modules.keystrokes.verifier import (
+    build_profile,
+    compute_threshold,
+    score_attempt,
+)
+
+HOLD_MS = 80.0
+BASE_PAIRS = {
+    f"Key{chr(65 + index)}>Key{chr(66 + index)}": 120.0 + 10 * index for index in range(12)
+}
+
+
+def make_sample(pairs: dict[str, float], jitter: float) -> dict[str, list[DigraphTiming]]:
+    return {
+        pair_code: [
+            DigraphTiming(
+                pair_code=pair_code,
+                label=pair_code.replace("Key", "").replace(">", "→").lower(),
+                down_down=down_down + offset,
+                up_down=down_down + offset - HOLD_MS,
+                hold_first=HOLD_MS,
+            )
+            for offset in (-jitter, 0.0, jitter)
+        ]
+        for pair_code, down_down in pairs.items()
+    }
+
+
+def shifted(pairs: dict[str, float], shift_ms: float) -> dict[str, float]:
+    return {pair_code: down_down + shift_ms for pair_code, down_down in pairs.items()}
+
+
+def test_attempt_identical_to_profile_scores_one() -> None:
+    profile = build_profile([make_sample(BASE_PAIRS, jitter) for jitter in (0, 5, 10, 15, 20)])
+
+    result = score_attempt(make_sample(BASE_PAIRS, 0), profile)
+
+    assert result.score == 1.0
+    assert result.shared_pairs == 12
+    assert result.pairs_within_range == result.shared_pairs
+    assert result.pace_ratio == 1.0
+
+
+def test_attempt_twice_as_slow_scores_low_and_pace_ratio_is_two() -> None:
+    profile = build_profile([make_sample(BASE_PAIRS, jitter) for jitter in (0, 5, 10, 15, 20)])
+    slow_pairs = {pair_code: 2 * down_down for pair_code, down_down in BASE_PAIRS.items()}
+
+    result = score_attempt(make_sample(slow_pairs, 0), profile)
+
+    assert result.score is not None
+    assert result.score < 0.4
+    assert result.pace_ratio == 2.0
+    assert [comparison.distance for comparison in result.comparisons] == sorted(
+        (comparison.distance for comparison in result.comparisons), reverse=True
+    )
+
+
+def test_fewer_than_ten_shared_pairs_gives_no_score() -> None:
+    profile = build_profile([make_sample(BASE_PAIRS, 0)])
+    few_pairs = dict(list(BASE_PAIRS.items())[:9])
+
+    result = score_attempt(make_sample(few_pairs, 0), profile)
+
+    assert result.score is None
+    assert result.shared_pairs == 9
+
+
+def test_zero_spread_does_not_divide_by_zero() -> None:
+    profile = build_profile([make_sample(BASE_PAIRS, 0) for _ in range(4)])
+
+    result = score_attempt(make_sample(shifted(BASE_PAIRS, 1), 0), profile)
+
+    assert profile["KeyA>KeyB"].mad_down_down == 0
+    assert result.score == 0.96
+
+
+def test_threshold_is_lowest_leave_one_out_score_minus_margin() -> None:
+    samples = [make_sample(BASE_PAIRS, 0) for _ in range(4)]
+    samples.append(make_sample(shifted(BASE_PAIRS, 15), 0))
+
+    assert compute_threshold(samples) == 0.28
+
+
+def test_threshold_falls_back_when_samples_share_too_few_pairs() -> None:
+    few_pairs = dict(list(BASE_PAIRS.items())[:5])
+    samples = [make_sample(few_pairs, 0) for _ in range(5)]
+
+    assert compute_threshold(samples) == 0.6
