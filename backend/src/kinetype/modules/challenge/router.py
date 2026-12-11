@@ -17,7 +17,9 @@ from kinetype.web_session import (
 
 router = APIRouter(prefix="/api/challenge", tags=["challenge"])
 
-NOT_ENROLLED = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Enrollment is not done")
+
+def not_enrolled_error() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Enrollment is not done")
 
 
 def attempts_left(request: Request) -> int:
@@ -31,7 +33,7 @@ def read_challenge(
     try:
         challenge = service.issue_challenge(db, user_id, attempts_left(request))
     except service.NotEnrolledError as error:
-        raise NOT_ENROLLED from error
+        raise not_enrolled_error() from error
 
     remember_challenge_sentence(request, challenge.sentence_id)
     return challenge
@@ -46,7 +48,7 @@ def submit_challenge(
             db, user_id, submission, issued_challenge_sentence(request)
         )
     except service.NotEnrolledError as error:
-        raise NOT_ENROLLED from error
+        raise not_enrolled_error() from error
     except service.SentenceNotIssuedError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Sentence was not issued"
