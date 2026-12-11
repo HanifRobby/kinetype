@@ -7,7 +7,11 @@ import { AppRoutes } from './routes'
 function renderAt(path: string, stage: string) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({ stage, username: 'ana', enrolled: true }))),
+    vi.fn(async (requestPath: string) =>
+      requestPath === '/api/session'
+        ? new Response(JSON.stringify({ stage, username: 'ana', enrolled: true }))
+        : new Response(null, { status: 500 }),
+    ),
   )
 
   render(
