@@ -4,10 +4,10 @@ from kinetype.database import DbSessionDep
 from kinetype.modules.identity import service
 from kinetype.modules.identity.schemas import Credentials, LoginResult, SessionView
 from kinetype.web_session import (
-    USER_ID_KEY,
     SessionStage,
     clear_session,
     current_stage,
+    session_user_id,
     start_password_session,
 )
 
@@ -49,11 +49,8 @@ def logout(request: Request) -> None:
 @router.get("/session")
 def read_session(request: Request, db: DbSessionDep) -> SessionView:
     stage = current_stage(request)
-    user = (
-        None
-        if stage == SessionStage.ANONYMOUS
-        else service.find_user(db, request.session[USER_ID_KEY])
-    )
+    user_id = session_user_id(request)
+    user = None if user_id is None else service.find_user(db, user_id)
     if user is None:
         clear_session(request)
         return SessionView(stage=SessionStage.ANONYMOUS, username=None, enrolled=False)

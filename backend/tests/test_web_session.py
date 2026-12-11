@@ -10,6 +10,7 @@ from kinetype.web_session import (
     mark_verified,
     record_failed_attempt,
     remember_challenge_sentence,
+    session_user_id,
     start_password_session,
 )
 
@@ -41,6 +42,10 @@ def add_session_routes(client: TestClient) -> None:
     @app.get("/test/failures")
     def failures(request: Request) -> int:
         return failed_attempts(request)
+
+    @app.get("/test/user-id")
+    def user_id_route(request: Request) -> int | None:
+        return session_user_id(request)
 
     @app.get("/test/password")
     def password_route(user_id: PasswordUserIdDep) -> int:
@@ -99,3 +104,13 @@ def test_new_password_session_resets_previous_state(client):
 
     assert client.get("/test/failures").json() == 0
     assert client.get("/test/verified").status_code == 401
+
+
+def test_session_user_id_is_none_until_login(client):
+    add_session_routes(client)
+
+    assert client.get("/test/user-id").json() is None
+
+    client.post("/test/login")
+
+    assert client.get("/test/user-id").json() == 7

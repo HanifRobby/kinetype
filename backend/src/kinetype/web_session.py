@@ -25,6 +25,10 @@ def start_password_session(request: Request, user_id: int) -> None:
     request.session[USER_ID_KEY] = user_id
 
 
+def session_user_id(request: Request) -> int | None:
+    return request.session.get(USER_ID_KEY)
+
+
 def mark_verified(request: Request) -> None:
     request.session[STAGE_KEY] = SessionStage.VERIFIED.value
 
