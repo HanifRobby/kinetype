@@ -24,6 +24,7 @@ function layoutBars(events: KeyEvent[]) {
     const next = releasedEvents[index + 1]
     const flight = next ? Math.max(0, next.down - event.up) : 0
     left += width + Math.round(flight * pixelsPerMillisecond) + barSpacing
+
     return bar
   })
 }

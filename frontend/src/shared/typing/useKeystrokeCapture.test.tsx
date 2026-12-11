@@ -86,6 +86,24 @@ describe('useKeystrokeCapture', () => {
     expect(input).toHaveAttribute('spellcheck', 'false')
   })
 
+  it('ignores a one-character paste', () => {
+    const input = renderCapture()
+
+    fireEvent.input(input, { target: { value: 't' }, inputType: 'insertFromPaste' })
+
+    expect(capturedState().typedText).toBe('')
+  })
+
+  it('ignores a keyup with no matching keydown', () => {
+    const input = renderCapture()
+
+    fireKey(input, 'keyUp', 'KeyQ', 'q', 900)
+    fireKey(input, 'keyDown', 'KeyT', 't', 1000)
+    fireKey(input, 'keyUp', 'KeyH', 'h', 1050)
+
+    expect(capturedState().events).toEqual([{ code: 'KeyT', key: 't', down: 0, up: 0 }])
+  })
+
   it('closes open events on blur with up equal to down', () => {
     const input = renderCapture()
 
