@@ -1,22 +1,30 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { SessionProvider } from '../shared/session/SessionProvider'
 import { AppRoutes } from './routes'
 
-function renderAt(path: string) {
+function renderAt(path: string, stage: string) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ stage, username: 'ana', enrolled: true }))),
+  )
+
   render(
     <MemoryRouter initialEntries={[path]}>
-      <AppRoutes />
+      <SessionProvider>
+        <AppRoutes />
+      </SessionProvider>
     </MemoryRouter>,
   )
 }
 
 describe('AppRoutes', () => {
-  it('renders landing page at root', () => {
-    renderAt('/')
+  it('renders landing page at root', async () => {
+    renderAt('/', 'anonymous')
 
     expect(
-      screen.getByRole('heading', { name: 'Your password, plus the way you type.' }),
+      await screen.findByRole('heading', { name: 'Your password, plus the way you type.' }),
     ).toBeInTheDocument()
   })
 
@@ -27,9 +35,15 @@ describe('AppRoutes', () => {
     ['/challenge', "Confirm it's you"],
     ['/result/7', 'Result'],
     ['/profile', 'Your typing profile'],
-  ])('renders the page at %s', (path, heading) => {
-    renderAt(path)
+  ])('renders the page at %s for a verified user', async (path, heading) => {
+    renderAt(path, 'verified')
 
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+  })
+
+  it('sends an anonymous user from a guarded page to sign in', async () => {
+    renderAt('/profile', 'anonymous')
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 })

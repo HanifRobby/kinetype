@@ -1,0 +1,91 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import { apiRequest } from '../api/client'
+import { SessionProvider } from './SessionProvider'
+import { useSession } from './useSession'
+
+function SessionStatus() {
+  const { session, loading, signOut } = useSession()
+  const location = useLocation()
+
+  if (loading) {
+    return null
+  }
+
+  return (
+    <>
+      <p>Stage: {session.stage}</p>
+      <p>Path: {location.pathname}</p>
+      <button type="button" onClick={() => void signOut()}>
+        Sign out
+      </button>
+    </>
+  )
+}
+
+function renderWithSession() {
+  render(
+    <MemoryRouter initialEntries={['/home']}>
+      <SessionProvider>
+        <Routes>
+          <Route path="/home" element={<SessionStatus />} />
+          <Route path="/sign-in" element={<SessionStatus />} />
+        </Routes>
+      </SessionProvider>
+    </MemoryRouter>,
+  )
+}
+
+function stubResponses(...responses: Response[]) {
+  const fetchMock = vi.fn()
+  for (const response of responses) {
+    fetchMock.mockResolvedValueOnce(response)
+  }
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const verifiedSession = JSON.stringify({ stage: 'verified', username: 'ana', enrolled: true })
+
+describe('SessionProvider', () => {
+  it('loads the session on mount', async () => {
+    const fetchMock = stubResponses(new Response(verifiedSession))
+
+    renderWithSession()
+
+    expect(await screen.findByText('Stage: verified')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/session', expect.anything())
+  })
+
+  it('signs out by posting logout and clearing the session', async () => {
+    const fetchMock = stubResponses(
+      new Response(verifiedSession),
+      new Response(null, { status: 204 }),
+    )
+    renderWithSession()
+    await screen.findByText('Stage: verified')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByText('Stage: anonymous')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/logout',
+      expect.objectContaining({ method: 'POST' }),
+    )
+  })
+
+  it('clears the session and goes to sign in on any 401', async () => {
+    stubResponses(
+      new Response(verifiedSession),
+      new Response(JSON.stringify({ detail: 'Not signed in' }), { status: 401 }),
+    )
+    renderWithSession()
+    await screen.findByText('Stage: verified')
+
+    await act(() => apiRequest('/api/me').catch(() => undefined))
+
+    expect(screen.getByText('Stage: anonymous')).toBeInTheDocument()
+    expect(screen.getByText('Path: /sign-in')).toBeInTheDocument()
+  })
+})

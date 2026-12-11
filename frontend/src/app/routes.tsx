@@ -6,6 +6,7 @@ import { ResultPage } from '../features/challenge/ResultPage'
 import { EnrollmentPage } from '../features/enrollment/EnrollmentPage'
 import { LandingPage } from '../features/landing/LandingPage'
 import { ProfilePage } from '../features/profile/ProfilePage'
+import { RequireStage } from './RequireStage'
 
 export function AppRoutes() {
   return (
@@ -13,10 +14,16 @@ export function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/sign-in" element={<SignInPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route path="/enroll" element={<EnrollmentPage />} />
-      <Route path="/challenge" element={<ChallengePage />} />
-      <Route path="/result/:attemptId" element={<ResultPage />} />
-      <Route path="/profile" element={<ProfilePage />} />
+
+      <Route element={<RequireStage stage="password_ok" />}>
+        <Route path="/enroll" element={<EnrollmentPage />} />
+        <Route path="/challenge" element={<ChallengePage />} />
+        <Route path="/result/:attemptId" element={<ResultPage />} />
+      </Route>
+
+      <Route element={<RequireStage stage="verified" />}>
+        <Route path="/profile" element={<ProfilePage />} />
+      </Route>
     </Routes>
   )
 }
