@@ -74,9 +74,14 @@ function jsonResponse(body: unknown, status = 200) {
 type Setup = {
   attemptList?: AttemptSummary[]
   failMe?: number
+  deleteResponse?: Promise<Response>
 }
 
-function renderProfile({ attemptList = attempts, failMe = 0 }: Setup = {}) {
+function renderProfile({
+  attemptList = attempts,
+  failMe = 0,
+  deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
+}: Setup = {}) {
   let meFailuresLeft = failMe
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
@@ -97,7 +102,7 @@ function renderProfile({ attemptList = attempts, failMe = 0 }: Setup = {}) {
     }
 
     if (path === '/api/enroll' && init?.method === 'DELETE') {
-      return new Response(null, { status: 204 })
+      return deleteResponse
     }
 
     return details[path] ? jsonResponse(details[path]) : jsonResponse({ detail: 'Not found' }, 404)
@@ -229,5 +234,24 @@ describe('ProfilePage', () => {
       '/api/enroll',
       expect.objectContaining({ method: 'DELETE' }),
     )
+  })
+
+  it('disables rebuild your profile while the rebuild is pending', async () => {
+    let finishDelete: (response: Response) => void = () => undefined
+    renderProfile({
+      deleteResponse: new Promise((resolve) => {
+        finishDelete = resolve
+      }),
+    })
+    const user = userEvent.setup()
+    const rebuild = await screen.findByRole('button', { name: 'Rebuild your profile' })
+
+    await user.click(rebuild)
+
+    expect(rebuild).toBeDisabled()
+
+    finishDelete(new Response(null, { status: 204 }))
+
+    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
   })
 })

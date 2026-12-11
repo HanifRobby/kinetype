@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
+import { fetchAttempt } from '../../shared/api/attemptsApi'
 import type { AttemptResult } from '../../shared/api/types'
 import { useSession } from '../../shared/session/useSession'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
@@ -7,7 +8,6 @@ import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { BiggestDifferences } from './BiggestDifferences'
-import { fetchAttempt } from './challengeApi'
 import { paceSentence } from './paceSentence'
 import type { ResultState } from './resultState'
 import styles from './ResultPage.module.css'
@@ -34,7 +34,7 @@ export function ResultPage() {
     }
 
     let current = true
-    fetchAttempt(attemptId).then(
+    fetchAttempt(Number(attemptId)).then(
       (attempt) => current && setFetchedResult(attempt),
       () => current && setFetchFailed(true),
     )

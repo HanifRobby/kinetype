@@ -28,7 +28,7 @@ function verifiedThisWeek(attempts: AttemptSummary[]) {
 }
 
 export function ProfilePage() {
-  const rebuildProfile = useRebuildProfile()
+  const { rebuild: rebuildProfile, pending: rebuildPending } = useRebuildProfile()
   const { data, failed, retry } = useLoad(loadOverview)
   const [pickedId, setPickedId] = useState<number | null>(null)
 
@@ -59,6 +59,7 @@ export function ProfilePage() {
             <button
               type="button"
               className={styles.rebuild}
+              disabled={rebuildPending}
               onClick={() => void rebuildProfile().catch(() => undefined)}
             >
               Rebuild your profile

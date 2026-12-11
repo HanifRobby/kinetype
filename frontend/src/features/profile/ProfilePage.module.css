@@ -27,6 +27,11 @@
   cursor: pointer;
 }
 
+.rebuild:disabled {
+  color: var(--ink-disabled);
+  cursor: default;
+}
+
 .stats {
   display: flex;
   gap: var(--space-6);

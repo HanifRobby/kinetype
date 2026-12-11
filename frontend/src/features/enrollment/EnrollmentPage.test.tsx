@@ -79,7 +79,7 @@ describe('EnrollmentPage', () => {
     const input = await typingInput()
 
     expect(screen.getByText('Sentence 2 of 5')).toBeInTheDocument()
-    expect(input).toHaveFocus()
+    await waitFor(() => expect(input).toHaveFocus())
 
     const next = screen.getByRole('button', { name: 'Next sentence' })
     expect(next).toBeDisabled()
@@ -103,7 +103,7 @@ describe('EnrollmentPage', () => {
 
     expect(await screen.findByText('Sentence 2 of 5')).toBeInTheDocument()
     expect(screen.getByLabelText('Type the sentence shown')).toHaveValue('')
-    expect(screen.getByLabelText('Type the sentence shown')).toHaveFocus()
+    await waitFor(() => expect(screen.getByLabelText('Type the sentence shown')).toHaveFocus())
 
     const submitCall = fetchMock.mock.calls.find(([path]) => path === '/api/enroll')
     const body = JSON.parse(String(submitCall?.[1]?.body))

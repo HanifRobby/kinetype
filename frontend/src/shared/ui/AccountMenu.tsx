@@ -18,7 +18,7 @@ const iconProps = {
 
 export function AccountMenu() {
   const { session, signOut } = useSession()
-  const rebuild = useRebuildProfile()
+  const { rebuild, pending: rebuildPending } = useRebuildProfile()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const focusLastOnOpen = useRef(false)
@@ -146,6 +146,7 @@ export function AccountMenu() {
               role="menuitem"
               tabIndex={-1}
               className={styles.item}
+              disabled={rebuildPending}
               onClick={() => void rebuildProfile().catch(() => undefined)}
             >
               <svg {...iconProps}>
