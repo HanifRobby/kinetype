@@ -54,6 +54,13 @@ def next_step(db: Session, user_id: int) -> EnrollmentStep:
     )
 
 
+def profile_threshold(db: Session, user_id: int, submission: TypingSubmission) -> float:
+    submitted_digraphs = extract_digraphs(
+        submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms
+    )
+    return compute_threshold([*enrollment_digraphs(db, user_id), submitted_digraphs])
+
+
 def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> EnrollmentProgress:
     used_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     user = identity_service.get_user(db, user_id)
@@ -68,14 +75,14 @@ def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> En
     if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
         raise TooManyTyposError
 
+    completed = len(used_ids) + 1
+    profile_ready = completed == REQUIRED_SAMPLES
+    threshold = profile_threshold(db, user_id, submission) if profile_ready else None
+
     samples_service.save_sample(
         db, user_id, sentence.id, "enroll", submission.typed_text, submission.events
     )
-
-    completed = len(used_ids) + 1
-    profile_ready = completed == REQUIRED_SAMPLES
-    if profile_ready:
-        threshold = compute_threshold(enrollment_digraphs(db, user_id))
+    if threshold is not None:
         identity_service.set_threshold(db, user_id, threshold)
 
     return EnrollmentProgress(
@@ -84,8 +91,8 @@ def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> En
 
 
 def reset_enrollment(db: Session, user_id: int) -> None:
-    samples_service.delete_enrollment_samples(db, user_id)
     identity_service.set_threshold(db, user_id, None)
+    samples_service.delete_enrollment_samples(db, user_id)
 
 
 def load_profile(db: Session, user_id: int) -> Profile:

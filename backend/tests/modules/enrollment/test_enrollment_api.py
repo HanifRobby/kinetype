@@ -1,6 +1,8 @@
+import pytest
 from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
 from typing_factory import typed_events_for
 
+from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.keystrokes.events import KeyEvent, validate_events
 from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.verifier import (
@@ -117,6 +119,42 @@ def test_rebuild_profile_resets_enrollment(client):
     }
     assert client.get("/api/enroll/next").json()["completed"] == 0
     assert enroll_one(client, 9)["completed"] == 1
+
+
+def fail_on_call(*args, **kwargs):
+    raise RuntimeError("forced failure")
+
+
+def test_failed_threshold_does_not_store_fifth_sample(client, monkeypatch):
+    register_and_login(client)
+    for seed in range(REQUIRED - 1):
+        enroll_one(client, seed)
+    monkeypatch.setattr(enrollment_service, "compute_threshold", fail_on_call)
+    step = client.get("/api/enroll/next").json()
+
+    with pytest.raises(RuntimeError):
+        client.post("/api/enroll", json=submission_for(step, REQUIRED))
+
+    monkeypatch.undo()
+    assert client.get("/api/enroll/next").json()["completed"] == REQUIRED - 1
+    assert enroll_one(client, REQUIRED)["profile_ready"] is True
+
+
+def test_failed_sample_delete_still_clears_enrollment(client, monkeypatch):
+    register_and_login(client)
+    for seed in range(REQUIRED):
+        enroll_one(client, seed)
+    monkeypatch.setattr(
+        enrollment_service.samples_service, "delete_enrollment_samples", fail_on_call
+    )
+
+    with pytest.raises(RuntimeError):
+        client.delete("/api/enroll")
+
+    monkeypatch.undo()
+    assert client.get("/api/session").json()["enrolled"] is False
+    assert client.delete("/api/enroll").status_code == 204
+    assert client.get("/api/enroll/next").json()["completed"] == 0
 
 
 def test_typing_factory_events_pass_validation():
