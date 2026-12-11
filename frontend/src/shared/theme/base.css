@@ -1,6 +1,6 @@
 :root {
-  --font-sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: Consolas, 'Cascadia Mono', Menlo, 'Courier New', monospace;
+  --font-sans: 'Segoe UI', -apple-system, system-ui, sans-serif;
+  --font-mono: Consolas, 'Cascadia Mono', Menlo, monospace;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -85,7 +85,8 @@ a {
 }
 
 :focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: var(--focus-ring);
 }
 
