@@ -27,6 +27,11 @@
   gap: var(--space-6);
 }
 
+.mainWide {
+  padding: 0;
+}
+
 .wide {
   max-width: 1240px;
+  padding: 32px var(--space-5);
 }

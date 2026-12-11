@@ -15,6 +15,13 @@ describe('RhythmTrack', () => {
     expect(container.querySelectorAll('[data-bar]')).toHaveLength(2)
   })
 
+  it('sizes the strip to the laid-out bars plus padding', () => {
+    const { container } = render(<RhythmTrack events={events} visible />)
+    const strip = container.querySelector<HTMLElement>('[data-strip]')
+
+    expect(strip?.style.width).toBe('43px')
+  })
+
   it('renders nothing when hidden', () => {
     const { container } = render(<RhythmTrack events={events} visible={false} />)
 

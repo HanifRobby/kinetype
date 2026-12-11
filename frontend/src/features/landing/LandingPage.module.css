@@ -3,6 +3,7 @@
 }
 
 .wide {
+  box-sizing: content-box;
   max-width: 1200px;
   margin: 0 auto;
   padding: 64px var(--space-6);

@@ -12,6 +12,12 @@
   overflow: hidden;
 }
 
+.strip {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+
 .bar {
   position: absolute;
   top: 12px;

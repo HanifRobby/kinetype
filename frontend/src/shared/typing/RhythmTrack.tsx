@@ -34,17 +34,27 @@ export function RhythmTrack({ events, visible }: RhythmTrackProps) {
     return null
   }
 
+  const bars = layoutBars(events)
+  const lastBar = bars[bars.length - 1]
+  const stripWidth = lastBar ? lastBar.left + lastBar.width + trackPadding : 0
+
   return (
     <div className={styles.rhythm}>
       <div className={styles.track} aria-hidden="true">
-        {layoutBars(events).map((bar, index) => (
-          <div
-            key={index}
-            data-bar
-            className={styles.bar}
-            style={{ left: bar.left, width: bar.width }}
-          />
-        ))}
+        <div
+          data-strip
+          className={styles.strip}
+          style={{ width: stripWidth, left: `max(0px, calc(100% - ${stripWidth}px))` }}
+        >
+          {bars.map((bar, index) => (
+            <div
+              key={index}
+              data-bar
+              className={styles.bar}
+              style={{ left: bar.left, width: bar.width }}
+            />
+          ))}
+        </div>
       </div>
       <p className={styles.caption}>
         Each bar is one key. Its length is how long you held the key; the gap is the pause before

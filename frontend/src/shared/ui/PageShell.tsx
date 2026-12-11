@@ -14,7 +14,11 @@ export function PageShell({ headerMode, grid = false, wide = false, children }: 
     <div className={styles.page}>
       <Header mode={headerMode} />
 
-      <main className={grid ? `${styles.main} ${styles.grid}` : styles.main}>
+      <main
+        className={[styles.main, grid && styles.grid, wide && styles.mainWide]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <section className={wide ? `${styles.content} ${styles.wide}` : styles.content}>
           {children}
         </section>
