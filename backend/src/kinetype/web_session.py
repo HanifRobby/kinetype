@@ -31,6 +31,7 @@ def session_user_id(request: Request) -> int | None:
 
 def mark_verified(request: Request) -> None:
     request.session[STAGE_KEY] = SessionStage.VERIFIED.value
+    request.session.pop(FAILED_ATTEMPTS_KEY, None)
 
 
 def clear_session(request: Request) -> None:
@@ -39,6 +40,10 @@ def clear_session(request: Request) -> None:
 
 def remember_challenge_sentence(request: Request, sentence_id: int) -> None:
     request.session[CHALLENGE_SENTENCE_KEY] = sentence_id
+
+
+def forget_challenge_sentence(request: Request) -> None:
+    request.session.pop(CHALLENGE_SENTENCE_KEY, None)
 
 
 def issued_challenge_sentence(request: Request) -> int | None:

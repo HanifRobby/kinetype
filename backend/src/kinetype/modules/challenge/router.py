@@ -9,6 +9,7 @@ from kinetype.web_session import (
     PasswordUserIdDep,
     clear_session,
     failed_attempts,
+    forget_challenge_sentence,
     issued_challenge_sentence,
     mark_verified,
     record_failed_attempt,
@@ -57,6 +58,9 @@ def submit_challenge(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error.reason
         ) from error
+
+    if verdict != "too_many_typos":
+        forget_challenge_sentence(request)
 
     if verdict == "accepted":
         mark_verified(request)

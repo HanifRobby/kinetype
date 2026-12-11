@@ -17,9 +17,12 @@ def enroll_and_verify(client, username: str = "nadia") -> list[dict]:
     client.post("/api/logout")
     client.post("/api/login", json={"username": username, "password": PASSWORD})
 
-    challenge = client.get("/api/challenge").json()
-    rejected = client.post("/api/challenge", json=submission_for(challenge, 1, 2 * RHYTHM_MS))
-    verified = client.post("/api/challenge", json=submission_for(challenge, 2))
+    rejected_challenge = client.get("/api/challenge").json()
+    rejected = client.post(
+        "/api/challenge", json=submission_for(rejected_challenge, 1, 2 * RHYTHM_MS)
+    )
+    verified_challenge = client.get("/api/challenge").json()
+    verified = client.post("/api/challenge", json=submission_for(verified_challenge, 2))
     assert verified.json()["status"] == "verified"
     return [rejected.json()["result"], verified.json()["result"]]
 

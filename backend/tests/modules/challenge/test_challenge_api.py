@@ -32,6 +32,11 @@ def paused_events(text: str) -> list[dict]:
     ]
 
 
+def post_new_challenge(client, seed: int, rhythm_ms: float = RHYTHM_MS) -> dict:
+    challenge = client.get("/api/challenge").json()
+    return client.post("/api/challenge", json=submission_for(challenge, seed, rhythm_ms)).json()
+
+
 def test_challenge_sentence_is_not_an_enrollment_sentence(client):
     enroll_and_login_again(client)
     with Session(client.app.state.engine) as db:
@@ -88,18 +93,17 @@ def test_different_rhythm_is_rejected_with_attempts_left(client):
 
 def test_third_rejection_locks_out_and_clears_session(client):
     enroll_and_login_again(client)
-    challenge = client.get("/api/challenge").json()
-
     outcomes = [
-        client.post("/api/challenge", json=submission_for(challenge, seed, 2 * RHYTHM_MS)).json()
+        post_new_challenge(client, seed, 2 * RHYTHM_MS)
         for seed in range(challenge_service.MAX_FAILED_ATTEMPTS)
     ]
+    challenge = client.get("/api/challenge")
 
     assert [outcome["status"] for outcome in outcomes] == ["rejected", "rejected", "locked_out"]
     assert [outcome["attempts_left"] for outcome in outcomes] == [2, 1, 0]
     assert outcomes[-1]["result"]["accepted"] is False
     assert client.get("/api/session").json()["stage"] == "anonymous"
-    assert client.post("/api/challenge", json=submission_for(challenge, 9)).status_code == 401
+    assert challenge.status_code == 401
     assert len(stored_attempts(client)) == 3
 
 
@@ -187,19 +191,66 @@ def test_challenge_requires_password_session(client):
 
 def test_attempt_lookup_is_scoped_to_owner(client):
     enroll_and_login_again(client)
-    challenge = client.get("/api/challenge").json()
-    first = client.post("/api/challenge", json=submission_for(challenge, 1, 2 * RHYTHM_MS))
-    second = client.post("/api/challenge", json=submission_for(challenge, 2))
+    first = post_new_challenge(client, 1, 2 * RHYTHM_MS)
+    second = post_new_challenge(client, 2)
 
     with Session(client.app.state.engine) as db:
         attempts = challenge_service.list_attempts(db, USER_ID)
         found = challenge_service.get_attempt(db, USER_ID, attempts[0].id)
         assert [attempt.id for attempt in attempts] == [
-            second.json()["result"]["id"],
-            first.json()["result"]["id"],
+            second["result"]["id"],
+            first["result"]["id"],
         ]
-        assert (
-            challenge_service.to_result(found).model_dump(mode="json") == (second.json()["result"])
-        )
+        assert challenge_service.to_result(found).model_dump(mode="json") == (second["result"])
         assert challenge_service.get_attempt(db, USER_ID + 1, attempts[0].id) is None
         assert challenge_service.get_attempt(db, USER_ID, 999) is None
+
+
+def test_verified_challenge_resets_failed_attempts(client):
+    enroll_and_login_again(client)
+    post_new_challenge(client, 1, 2 * RHYTHM_MS)
+    post_new_challenge(client, 2, 2 * RHYTHM_MS)
+
+    verified = post_new_challenge(client, 3)
+    rejected = post_new_challenge(client, 4, 2 * RHYTHM_MS)
+
+    assert verified["status"] == "verified"
+    assert verified["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS
+    assert rejected["status"] == "rejected"
+    assert rejected["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS - 1
+
+
+def test_stored_outcome_cannot_be_submitted_twice(client):
+    enroll_and_login_again(client)
+    for rhythm_ms in (RHYTHM_MS, 2 * RHYTHM_MS):
+        challenge = client.get("/api/challenge").json()
+        submission = submission_for(challenge, 5, rhythm_ms)
+
+        assert client.post("/api/challenge", json=submission).status_code == 200
+        assert client.post("/api/challenge", json=submission).status_code == 400
+
+
+def test_not_enough_data_cannot_be_submitted_twice(client):
+    enroll_and_login_again(client)
+    challenge = client.get("/api/challenge").json()
+    submission = {
+        "sentence_id": challenge["sentence_id"],
+        "typed_text": challenge["text"],
+        "events": paused_events(challenge["text"]),
+    }
+
+    assert client.post("/api/challenge", json=submission).json()["status"] == "not_enough_data"
+    assert client.post("/api/challenge", json=submission).status_code == 400
+
+
+def test_too_many_typos_keeps_sentence_for_retyping(client):
+    enroll_and_login_again(client)
+    challenge = client.get("/api/challenge").json()
+    mistyped = submission_for(challenge, 6)
+    mistyped["typed_text"] = "x" * len(challenge["text"])
+
+    first = client.post("/api/challenge", json=mistyped).json()
+    retyped = client.post("/api/challenge", json=submission_for(challenge, 6)).json()
+
+    assert first["status"] == "too_many_typos"
+    assert retyped["status"] == "verified"
