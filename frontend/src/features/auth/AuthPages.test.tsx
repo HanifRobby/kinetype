@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation, type InitialEntry } from 'react-router'
+import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
@@ -13,8 +13,8 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
 
-function PathProbe() {
-  return <p>Now at {useLocation().pathname}</p>
+function sessionRequests(fetchMock: ReturnType<typeof renderAuth>) {
+  return fetchMock.mock.calls.filter(([path]) => path === '/api/session').length
 }
 
 function renderAuth(entry: InitialEntry, postResponse: Response, sessionAfter = anonymousSession) {
@@ -35,8 +35,6 @@ function renderAuth(entry: InitialEntry, postResponse: Response, sessionAfter = 
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/enroll" element={<PathProbe />} />
-          <Route path="/challenge" element={<PathProbe />} />
         </Routes>
       </SessionProvider>
     </MemoryRouter>,
@@ -53,7 +51,7 @@ async function fillAndSubmit(submitName: string, username: string, password: str
 }
 
 describe('SignInPage', () => {
-  it('sign in with next challenge navigates to challenge', async () => {
+  it('sign in posts the credentials and refreshes the session', async () => {
     const fetchMock = renderAuth('/sign-in', jsonResponse({ username: 'ana', next: 'challenge' }), {
       stage: 'password_ok',
       username: 'ana',
@@ -62,7 +60,7 @@ describe('SignInPage', () => {
 
     await fillAndSubmit('Continue', 'ana', 'correct horse')
 
-    expect(await screen.findByText('Now at /challenge')).toBeInTheDocument()
+    await vi.waitFor(() => expect(sessionRequests(fetchMock)).toBe(2))
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/login',
       expect.objectContaining({
@@ -70,18 +68,6 @@ describe('SignInPage', () => {
         body: JSON.stringify({ username: 'ana', password: 'correct horse' }),
       }),
     )
-  })
-
-  it('sign in with next enroll navigates to enroll', async () => {
-    renderAuth('/sign-in', jsonResponse({ username: 'ana', next: 'enroll' }), {
-      stage: 'password_ok',
-      username: 'ana',
-      enrolled: false,
-    })
-
-    await fillAndSubmit('Continue', 'ana', 'correct horse')
-
-    expect(await screen.findByText('Now at /enroll')).toBeInTheDocument()
   })
 
   it('shows wrong credentials under the password field on 401', async () => {
@@ -135,7 +121,7 @@ describe('SignInPage', () => {
 })
 
 describe('RegisterPage', () => {
-  it('registers and goes to enroll', async () => {
+  it('registers and refreshes the session', async () => {
     const fetchMock = renderAuth(
       '/register',
       jsonResponse({ username: 'new_user', next: 'enroll' }, 201),
@@ -144,7 +130,7 @@ describe('RegisterPage', () => {
 
     await fillAndSubmit('Create account', 'new_user', 'long enough pw')
 
-    expect(await screen.findByText('Now at /enroll')).toBeInTheDocument()
+    await vi.waitFor(() => expect(sessionRequests(fetchMock)).toBe(2))
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/register',
       expect.objectContaining({ method: 'POST' }),

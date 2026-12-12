@@ -1,15 +1,19 @@
 from datetime import timedelta
 
 from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlmodel import Session
 
 from kinetype.database import utc_now
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.models import Attempt
+from kinetype.modules.challenge.schemas import AttemptCounts
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
+from kinetype.modules.profile.service import RECENT_WINDOW
 from kinetype.modules.samples import service as samples_service
+from kinetype.modules.sentences import service as sentences_service
 
 PASSWORD = "correct horse"
 
@@ -37,10 +41,11 @@ def test_me_reports_threshold_and_profile_pairs(client):
     response = client.get("/api/me")
 
     assert response.status_code == 200
+    user_id = user_id_of(client)
     with Session(client.app.state.engine) as db:
-        user = identity_service.get_user(db, 1)
-        profile_pairs = len(enrollment_service.load_profile(db, 1))
-        enrolled_at = samples_service.enrollment_samples(db, 1)[-1].created_at
+        user = identity_service.get_user(db, user_id)
+        profile_pairs = len(enrollment_service.load_profile(db, user_id))
+        enrolled_at = samples_service.enrollment_samples(db, user_id)[-1].created_at
     assert response.json() == {
         "username": "nadia",
         "threshold": user.threshold,
@@ -53,14 +58,25 @@ def test_me_reports_threshold_and_profile_pairs(client):
     assert profile_pairs > 0
 
 
-def add_attempts(client, count: int, *, accepted: bool, age: timedelta) -> None:
+def user_id_of(client, username: str = "nadia") -> int:
     with Session(client.app.state.engine) as db:
-        first_sample_id = 1000 + db.exec(text("SELECT COUNT(*) FROM attempts")).one()[0]
-        for offset in range(count):
+        user = identity_service.find_user_by_username(db, username)
+
+    assert user is not None
+    return user.id
+
+
+def add_attempts(client, user_id: int, count: int, *, accepted: bool, age: timedelta) -> None:
+    with Session(client.app.state.engine) as db:
+        sentence = sentences_service.pick_sentence(db, excluded_ids=set())
+        for _ in range(count):
+            sample = samples_service.save_sample(
+                db, user_id, sentence.id, "challenge", sentence.text, []
+            )
             db.add(
                 Attempt(
-                    user_id=1,
-                    sample_id=first_sample_id + offset,
+                    user_id=user_id,
+                    sample_id=sample.id,
                     score=0.5,
                     threshold=0.4,
                     accepted=accepted,
@@ -73,8 +89,9 @@ def add_attempts(client, count: int, *, accepted: bool, age: timedelta) -> None:
 
 def test_me_counts_all_attempts_not_only_the_listed_ones(client):
     enroll_and_verify(client)
-    add_attempts(client, 15, accepted=True, age=timedelta(hours=1))
-    add_attempts(client, 10, accepted=True, age=timedelta(days=30))
+    user_id = user_id_of(client)
+    add_attempts(client, user_id, 15, accepted=True, age=timedelta(hours=1))
+    add_attempts(client, user_id, 10, accepted=True, age=timedelta(days=30))
 
     summary = client.get("/api/me").json()
 
@@ -82,6 +99,28 @@ def test_me_counts_all_attempts_not_only_the_listed_ones(client):
     assert summary["attempts_total"] == 27
     assert summary["week_checks"] == 17
     assert summary["week_verified"] == 16
+
+
+def test_attempt_counts_come_from_one_query(client):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+    add_attempts(client, user_id, 3, accepted=False, age=timedelta(hours=1))
+    add_attempts(client, user_id, 2, accepted=True, age=timedelta(days=30))
+    statements = []
+
+    def record_statement(connection, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    engine = client.app.state.engine
+    event.listen(engine, "before_cursor_execute", record_statement)
+    try:
+        with Session(engine) as db:
+            counts = challenge_service.attempt_counts(db, user_id, since=utc_now() - RECENT_WINDOW)
+    finally:
+        event.remove(engine, "before_cursor_execute", record_statement)
+
+    assert counts == AttemptCounts(total=7, recent=5, recent_accepted=1)
+    assert len(statements) == 1
 
 
 def test_attempts_are_newest_first(client):

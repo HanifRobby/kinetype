@@ -1,19 +1,61 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { LandingPage } from './LandingPage'
 
+function renderLanding(stage: string) {
+  stubApi(stage)
+
+  render(
+    <MemoryRouter>
+      <SessionProvider>
+        <LandingPage />
+      </SessionProvider>
+    </MemoryRouter>,
+  )
+}
+
 describe('LandingPage', () => {
-  it('links the main calls to action to register and sign in', () => {
+  it('links the main calls to action to register and sign in', async () => {
+    renderLanding('anonymous')
+    await screen.findByRole('link', { name: 'Get started' })
+
+    const main = within(screen.getByRole('main'))
+
+    expect(main.getByRole('link', { name: 'Build your typing profile' })).toHaveAttribute(
+      'href',
+      '/register',
+    )
+    expect(main.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in')
+    expect(main.getByRole('heading', { name: 'How it works' })).toBeInTheDocument()
+  })
+
+  it('shows the account menu and a profile call to action when the typing check is passed', async () => {
+    renderLanding('verified')
+
+    expect(
+      await screen.findByRole('button', { name: 'Account menu for nadia' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument()
+
+    const main = within(screen.getByRole('main'))
+
+    expect(main.getByRole('link', { name: 'Go to your profile' })).toHaveAttribute(
+      'href',
+      '/profile',
+    )
+    expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('shows no call to action while the session is loading', () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ stage: 'anonymous', username: null, enrolled: false })),
-      ),
+      vi.fn(() => new Promise<Response>(() => {})),
     )
-
     render(
       <MemoryRouter>
         <SessionProvider>
@@ -24,11 +66,23 @@ describe('LandingPage', () => {
 
     const main = within(screen.getByRole('main'))
 
-    expect(main.getByRole('link', { name: 'Build your typing profile' })).toHaveAttribute(
+    expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Go to your profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('offers to continue signing in while the typing check is pending', async () => {
+    renderLanding('password_ok')
+
+    expect(await screen.findByText('Signing in as nadia')).toBeInTheDocument()
+
+    const main = within(screen.getByRole('main'))
+
+    expect(main.getByRole('link', { name: 'Continue signing in' })).toHaveAttribute(
       'href',
-      '/register',
+      '/challenge',
     )
-    expect(main.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in')
-    expect(main.getByRole('heading', { name: 'How it works' })).toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 })

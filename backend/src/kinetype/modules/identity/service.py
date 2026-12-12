@@ -26,7 +26,7 @@ def register_user(db: Session, username: str, password: str) -> User:
 
 
 def authenticate(db: Session, username: str, password: str) -> User | None:
-    user = db.exec(select(User).where(User.username == username)).first()
+    user = find_user_by_username(db, username)
     if user is None:
         return None
 
@@ -42,6 +42,10 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
         db.refresh(user)
 
     return user
+
+
+def find_user_by_username(db: Session, username: str) -> User | None:
+    return db.exec(select(User).where(User.username == username)).first()
 
 
 def get_user(db: Session, user_id: int) -> User:

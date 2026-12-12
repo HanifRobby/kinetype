@@ -15,17 +15,15 @@ RECENT_WINDOW = timedelta(days=7)
 
 def profile_summary(db: Session, user_id: int) -> ProfileSummary:
     user = identity_service.get_user(db, user_id)
-    week_start = utc_now() - RECENT_WINDOW
+    counts = challenge_service.attempt_counts(db, user_id, since=utc_now() - RECENT_WINDOW)
     return ProfileSummary(
         username=user.username,
         threshold=user.threshold,
         profile_pairs=len(enrollment_service.load_profile(db, user_id)),
         enrolled_at=samples_service.enrollment_samples(db, user_id)[-1].created_at,
-        attempts_total=challenge_service.count_attempts(db, user_id),
-        week_checks=challenge_service.count_attempts(db, user_id, since=week_start),
-        week_verified=challenge_service.count_attempts(
-            db, user_id, since=week_start, accepted_only=True
-        ),
+        attempts_total=counts.total,
+        week_checks=counts.recent,
+        week_verified=counts.recent_accepted,
     )
 
 

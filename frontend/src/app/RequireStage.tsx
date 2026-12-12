@@ -7,18 +7,18 @@ type RequireStageProps = {
 }
 
 export function RequireStage({ stage }: RequireStageProps) {
-  const { session, loading } = useSession()
+  const { loading, pending, signedInPath } = useSession()
 
   if (loading) {
     return <Spinner label="Loading" />
   }
 
-  if (session.stage === 'anonymous') {
+  if (!signedInPath) {
     return <Navigate to="/sign-in" replace />
   }
 
-  if (stage === 'verified' && session.stage === 'password_ok') {
-    return <Navigate to={session.enrolled ? '/challenge' : '/enroll'} replace />
+  if (stage === 'verified' && pending) {
+    return <Navigate to={signedInPath} replace />
   }
 
   return <Outlet />

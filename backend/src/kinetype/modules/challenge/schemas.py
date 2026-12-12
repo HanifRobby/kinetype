@@ -36,3 +36,9 @@ class ChallengeOutcome(BaseModel):
     status: Literal["verified", "rejected", "locked_out", "too_many_typos", "not_enough_data"]
     attempts_left: int
     result: AttemptResult | None
+
+
+class AttemptCounts(BaseModel):
+    total: int
+    recent: int
+    recent_accepted: int

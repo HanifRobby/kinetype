@@ -40,6 +40,7 @@
 
 .actions {
   display: flex;
+  min-height: 48px;
   flex-wrap: wrap;
   gap: var(--space-3);
 }

@@ -19,16 +19,16 @@ function attemptsLeftText(attemptsLeft: number) {
 }
 
 export function ResultPage() {
-  const { session, loading } = useSession()
+  const { session, loading, verified } = useSession()
   const { attemptId = '' } = useParams()
   const routedState = useLocation().state as ResultState | null
 
-  const shouldFetch = !routedState?.result && session.stage === 'verified'
+  const shouldFetch = !routedState?.result && verified
   const loadAttempt = useCallback(() => fetchAttempt(Number(attemptId)), [attemptId])
   const { data: fetchedResult, failed: fetchFailed } = useLoad(loadAttempt, shouldFetch)
 
   const result = routedState?.result ?? fetchedResult
-  const headerMode = session.stage === 'verified' ? 'app' : 'pending'
+  const headerMode = verified ? 'app' : 'pending'
 
   if (!result) {
     if (loading || (shouldFetch && !fetchFailed)) {

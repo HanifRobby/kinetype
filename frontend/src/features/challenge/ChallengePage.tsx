@@ -26,7 +26,7 @@ const notEnoughData = 'Type a little more naturally and try again'
 const lockedOutMessage = 'Too many attempts. Sign in again.'
 
 export function ChallengePage() {
-  const { session, refresh } = useSession()
+  const { verified: practice, refresh } = useSession()
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -143,7 +143,6 @@ export function ChallengePage() {
   }
 
   const typos = countTypos(typedText, sentence.slice(0, typedText.length))
-  const practice = session.stage === 'verified'
 
   return (
     <PageShell headerMode={practice ? 'app' : 'pending'} grid>

@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { fetchProfile } from '../api/profileApi'
-import { useLoad } from '../api/useLoad'
-import { formatDay } from '../format/formatDate'
 import { useRebuildProfile } from '../session/useRebuildProfile'
 import { useSession } from '../session/useSession'
 import styles from './AccountMenu.module.css'
 import { AccountMenuItem } from './AccountMenuItem'
 import { Alert } from './Alert'
 import { genericErrorMessage } from './messages'
+import { ProfileBuiltOn } from './ProfileBuiltOn'
 
 const iconProps = {
   width: 16,
@@ -32,7 +30,7 @@ const focusTargets: Record<string, FocusTarget> = {
 }
 
 export function AccountMenu() {
-  const { session, signOut } = useSession()
+  const { session, verified, signOut } = useSession()
   const { rebuild, pending: rebuildPending, failed: rebuildFailed } = useRebuildProfile()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -43,8 +41,6 @@ export function AccountMenu() {
   const menuId = useId()
   const triggerId = useId()
   const username = session.username ?? ''
-  const verified = session.stage === 'verified'
-  const { data: profile } = useLoad(fetchProfile, open && verified)
 
   useEffect(() => {
     if (!open) {
@@ -102,6 +98,12 @@ export function AccountMenu() {
     }
   }
 
+  function rebuildUnlessPending() {
+    if (!rebuildPending) {
+      void rebuild()
+    }
+  }
+
   function goToProfile() {
     closeAndFocusTrigger()
     navigate('/profile')
@@ -137,9 +139,7 @@ export function AccountMenu() {
         <div className={styles.popover}>
           <div className={styles.identity}>
             <span className={styles.username}>{username}</span>
-            {profile && (
-              <span className={styles.builtOn}>Profile built {formatDay(profile.enrolled_at)}</span>
-            )}
+            {verified && <ProfileBuiltOn />}
           </div>
 
           <div
@@ -161,7 +161,7 @@ export function AccountMenu() {
             )}
 
             {verified && (
-              <AccountMenuItem disabled={rebuildPending} onClick={() => void rebuild()}>
+              <AccountMenuItem aria-disabled={rebuildPending} onClick={rebuildUnlessPending}>
                 <svg {...iconProps}>
                   <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
                   <path d="M21 3v5h-5" />

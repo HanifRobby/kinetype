@@ -2,35 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { profileResponse, stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { AccountMenu } from './AccountMenu'
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
-}
-
-function stubApi(stage: string, { profileStatus = 200 } = {}) {
-  let currentStage = stage
-
-  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/session') {
-      return jsonResponse({ stage: currentStage, username: 'nadia', enrolled: true })
-    }
-
-    if (path === '/api/me') {
-      return jsonResponse({ username: 'nadia', enrolled_at: '2026-12-08T12:00:00Z' }, profileStatus)
-    }
-
-    if (path === '/api/enroll' && init?.method === 'DELETE') {
-      currentStage = 'password_ok'
-    }
-
-    return new Response(null, { status: 204 })
-  })
-
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 function renderMenu() {
   render(
@@ -91,7 +65,7 @@ describe('AccountMenu', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('opens from the closed trigger with ArrowDown and ArrowUp', async () => {
+  it('opens from the closed trigger with ArrowDown and focuses the first item', async () => {
     stubApi('verified')
     const user = userEvent.setup()
     renderMenu()
@@ -100,11 +74,20 @@ describe('AccountMenu', () => {
     trigger.focus()
     await user.keyboard('{ArrowDown}')
 
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
+  })
 
-    await user.keyboard('{Escape}')
+  it('opens from the closed trigger with ArrowUp and focuses the last item', async () => {
+    stubApi('verified')
+    const user = userEvent.setup()
+    renderMenu()
+    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
+
+    trigger.focus()
     await user.keyboard('{ArrowUp}')
 
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
   })
 
@@ -252,5 +235,54 @@ describe('AccountMenu', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()))
 
     expect(screen.queryByText(/Profile built/)).not.toBeInTheDocument()
+  })
+
+  it('keeps focus in the menu while the profile rebuilds', async () => {
+    let finishDelete = () => {}
+    const deleteResponse = new Promise<Response>((resolve) => {
+      finishDelete = () => resolve(new Response(null, { status: 204 }))
+    })
+    const fetchMock = stubApi('verified', { deleteResponse })
+    const { user, trigger } = await openMenu()
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    const rebuild = screen.getByRole('menuitem', { name: 'Rebuild typing profile' })
+
+    expect(rebuild).toHaveAttribute('aria-disabled', 'true')
+    expect(rebuild).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    await user.keyboard('{ArrowDown}')
+
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}{Escape}')
+
+    expect(trigger).toHaveFocus()
+    expect(fetchMock.mock.calls.filter(([path]) => path === '/api/enroll')).toHaveLength(1)
+
+    finishDelete()
+    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
+  })
+
+  it('does not show an old profile date while the new one loads', async () => {
+    let finishSecondLoad = () => {}
+    const secondLoad = new Promise<Response>((resolve) => {
+      finishSecondLoad = () => resolve(profileResponse('2026-12-11T12:00:00Z'))
+    })
+    stubApi('verified', {
+      profileResponses: [Promise.resolve(profileResponse('2026-12-08T12:00:00Z')), secondLoad],
+    })
+    const { user } = await openMenu()
+
+    expect(await screen.findByText('Profile built 8 Dec 2026')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}{Enter}')
+
+    expect(screen.queryByText(/Profile built/)).not.toBeInTheDocument()
+
+    finishSecondLoad()
+
+    expect(await screen.findByText('Profile built 11 Dec 2026')).toBeInTheDocument()
   })
 })
