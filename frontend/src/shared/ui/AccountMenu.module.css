@@ -91,11 +91,12 @@
   transition: background-color var(--duration-hover) var(--ease-out);
 }
 
-.item:hover:not(:disabled) {
+.item:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--surface-card);
 }
 
-.item:disabled {
+.item:disabled,
+.item[aria-disabled='true'] {
   color: var(--ink-disabled);
   cursor: not-allowed;
 }

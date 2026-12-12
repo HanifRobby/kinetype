@@ -284,6 +284,34 @@ describe('AccountMenu', () => {
     expect(screen.queryByText(/Profile built/)).not.toBeInTheDocument()
   })
 
+  it('keeps focus in the menu while the profile rebuilds', async () => {
+    let finishDelete = () => {}
+    const deleteResponse = new Promise<Response>((resolve) => {
+      finishDelete = () => resolve(new Response(null, { status: 204 }))
+    })
+    const fetchMock = stubApi('verified', { deleteResponse })
+    const { user, trigger } = await openMenu()
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    const rebuild = screen.getByRole('menuitem', { name: 'Rebuild typing profile' })
+
+    expect(rebuild).toHaveAttribute('aria-disabled', 'true')
+    expect(rebuild).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    await user.keyboard('{ArrowDown}')
+
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}{Escape}')
+
+    expect(trigger).toHaveFocus()
+    expect(fetchMock.mock.calls.filter(([path]) => path === '/api/enroll')).toHaveLength(1)
+
+    finishDelete()
+    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
+  })
+
   it('does not show an old profile date while the new one loads', async () => {
     let finishSecondLoad = () => {}
     const secondLoad = new Promise<Response>((resolve) => {

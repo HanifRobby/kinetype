@@ -99,6 +99,12 @@ export function AccountMenu() {
     }
   }
 
+  function rebuildUnlessPending() {
+    if (!rebuildPending) {
+      void rebuild()
+    }
+  }
+
   function goToProfile() {
     closeAndFocusTrigger()
     navigate('/profile')
@@ -156,7 +162,7 @@ export function AccountMenu() {
             )}
 
             {verified && (
-              <AccountMenuItem disabled={rebuildPending} onClick={() => void rebuild()}>
+              <AccountMenuItem aria-disabled={rebuildPending} onClick={rebuildUnlessPending}>
                 <svg {...iconProps}>
                   <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
                   <path d="M21 3v5h-5" />
