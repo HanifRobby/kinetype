@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
 from sqlalchemy import event, text
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from kinetype.database import utc_now
 from kinetype.modules.challenge import service as challenge_service
@@ -10,8 +10,8 @@ from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import AttemptCounts
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.identity.models import User
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
+from kinetype.modules.profile.service import RECENT_WINDOW
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
@@ -60,7 +60,10 @@ def test_me_reports_threshold_and_profile_pairs(client):
 
 def user_id_of(client, username: str = "nadia") -> int:
     with Session(client.app.state.engine) as db:
-        return db.exec(select(User.id).where(User.username == username)).one()
+        user = identity_service.find_user_by_username(db, username)
+
+    assert user is not None
+    return user.id
 
 
 def add_attempts(client, user_id: int, count: int, *, accepted: bool, age: timedelta) -> None:
@@ -104,14 +107,17 @@ def test_attempt_counts_come_from_one_query(client):
     add_attempts(client, user_id, 3, accepted=False, age=timedelta(hours=1))
     add_attempts(client, user_id, 2, accepted=True, age=timedelta(days=30))
     statements = []
-    event.listen(
-        client.app.state.engine,
-        "before_cursor_execute",
-        lambda *args: statements.append(args[2]),
-    )
 
-    with Session(client.app.state.engine) as db:
-        counts = challenge_service.attempt_counts(db, user_id, since=utc_now() - timedelta(days=7))
+    def record_statement(connection, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    engine = client.app.state.engine
+    event.listen(engine, "before_cursor_execute", record_statement)
+    try:
+        with Session(engine) as db:
+            counts = challenge_service.attempt_counts(db, user_id, since=utc_now() - RECENT_WINDOW)
+    finally:
+        event.remove(engine, "before_cursor_execute", record_statement)
 
     assert counts == AttemptCounts(total=7, recent=5, recent_accepted=1)
     assert len(statements) == 1
