@@ -9,8 +9,26 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
 
-function stubApi(stage: string, { profileStatus = 200 } = {}) {
+type StubOptions = {
+  profileStatus?: number
+  profileResponses?: Array<Promise<Response>>
+  deleteResponse?: Promise<Response>
+}
+
+function profileResponse(enrolledAt: string, status = 200) {
+  return jsonResponse({ username: 'nadia', enrolled_at: enrolledAt }, status)
+}
+
+function stubApi(
+  stage: string,
+  {
+    profileStatus = 200,
+    profileResponses = [],
+    deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
+  }: StubOptions = {},
+) {
   let currentStage = stage
+  let profileCalls = 0
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/session') {
@@ -18,10 +36,13 @@ function stubApi(stage: string, { profileStatus = 200 } = {}) {
     }
 
     if (path === '/api/me') {
-      return jsonResponse({ username: 'nadia', enrolled_at: '2026-12-08T12:00:00Z' }, profileStatus)
+      const queued = profileResponses[profileCalls]
+      profileCalls += 1
+      return queued ?? profileResponse('2026-12-08T12:00:00Z', profileStatus)
     }
 
     if (path === '/api/enroll' && init?.method === 'DELETE') {
+      await deleteResponse
       currentStage = 'password_ok'
     }
 
@@ -261,5 +282,26 @@ describe('AccountMenu', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()))
 
     expect(screen.queryByText(/Profile built/)).not.toBeInTheDocument()
+  })
+
+  it('does not show an old profile date while the new one loads', async () => {
+    let finishSecondLoad = () => {}
+    const secondLoad = new Promise<Response>((resolve) => {
+      finishSecondLoad = () => resolve(profileResponse('2026-12-11T12:00:00Z'))
+    })
+    stubApi('verified', {
+      profileResponses: [Promise.resolve(profileResponse('2026-12-08T12:00:00Z')), secondLoad],
+    })
+    const { user } = await openMenu()
+
+    expect(await screen.findByText('Profile built 8 Dec 2026')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}{Enter}')
+
+    expect(screen.queryByText(/Profile built/)).not.toBeInTheDocument()
+
+    finishSecondLoad()
+
+    expect(await screen.findByText('Profile built 11 Dec 2026')).toBeInTheDocument()
   })
 })

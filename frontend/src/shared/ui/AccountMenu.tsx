@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { fetchProfile } from '../api/profileApi'
-import { useLoad } from '../api/useLoad'
-import { formatDay } from '../format/formatDate'
 import { useRebuildProfile } from '../session/useRebuildProfile'
 import { useSession } from '../session/useSession'
 import styles from './AccountMenu.module.css'
 import { AccountMenuItem } from './AccountMenuItem'
 import { Alert } from './Alert'
 import { genericErrorMessage } from './messages'
+import { ProfileBuiltOn } from './ProfileBuiltOn'
 
 const iconProps = {
   width: 16,
@@ -44,7 +42,6 @@ export function AccountMenu() {
   const triggerId = useId()
   const username = session.username ?? ''
   const verified = session.stage === 'verified'
-  const { data: profile } = useLoad(fetchProfile, open && verified)
 
   useEffect(() => {
     if (!open) {
@@ -137,9 +134,7 @@ export function AccountMenu() {
         <div className={styles.popover}>
           <div className={styles.identity}>
             <span className={styles.username}>{username}</span>
-            {profile && (
-              <span className={styles.builtOn}>Profile built {formatDay(profile.enrolled_at)}</span>
-            )}
+            {verified && <ProfileBuiltOn />}
           </div>
 
           <div
