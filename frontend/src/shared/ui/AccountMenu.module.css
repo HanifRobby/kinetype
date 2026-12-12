@@ -71,7 +71,7 @@
 }
 
 .builtOn {
-  font-size: 12px;
+  font: var(--meta);
   color: var(--ink-muted);
 }
 
