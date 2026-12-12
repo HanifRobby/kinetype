@@ -1,0 +1,85 @@
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: 32px;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.verdict.success {
+  border-color: var(--success);
+}
+
+.verdict.danger {
+  border-color: var(--danger);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.text {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.explain {
+  font: var(--body-lg);
+  color: var(--ink-muted);
+}
+
+.scoreBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.score {
+  font-family: var(--font-mono);
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.margin {
+  font-size: 13px;
+}
+
+.success .margin {
+  color: var(--success);
+}
+
+.danger .margin {
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.secondaryLink {
+  border-radius: var(--radius-xs);
+  font-size: 14px;
+  color: var(--accent-ink);
+}
