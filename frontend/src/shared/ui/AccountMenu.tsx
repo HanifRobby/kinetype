@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { fetchProfile } from '../api/profileApi'
+import { useLoad } from '../api/useLoad'
+import { formatDay } from '../format/formatDate'
 import { useRebuildProfile } from '../session/useRebuildProfile'
 import { useSession } from '../session/useSession'
 import styles from './AccountMenu.module.css'
+import { AccountMenuItem } from './AccountMenuItem'
 import { Alert } from './Alert'
 import { genericErrorMessage } from './messages'
 
@@ -18,6 +22,15 @@ const iconProps = {
   'aria-hidden': true,
 } as const
 
+type FocusTarget = (count: number, currentIndex: number) => number
+
+const focusTargets: Record<string, FocusTarget> = {
+  ArrowDown: (count, currentIndex) => (currentIndex + 1) % count,
+  ArrowUp: (count, currentIndex) => (currentIndex - 1 + count) % count,
+  Home: () => 0,
+  End: (count) => count - 1,
+}
+
 export function AccountMenu() {
   const { session, signOut } = useSession()
   const { rebuild, pending: rebuildPending, failed: rebuildFailed } = useRebuildProfile()
@@ -27,8 +40,11 @@ export function AccountMenu() {
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const menuId = useId()
+  const triggerId = useId()
   const username = session.username ?? ''
   const verified = session.stage === 'verified'
+  const { data: profile } = useLoad(fetchProfile, open && verified)
 
   useEffect(() => {
     if (!open) {
@@ -56,21 +72,25 @@ export function AccountMenu() {
     )
   }
 
-  function moveFocus(step: number) {
+  function focusItem(target: FocusTarget) {
     const items = menuItems()
     const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement)
-    items[(currentIndex + step + items.length) % items.length]?.focus()
+    items[target(items.length, currentIndex)]?.focus()
+  }
+
+  function closeAndFocusTrigger() {
+    setOpen(false)
+    triggerRef.current?.focus()
   }
 
   function handleMenuKeyDown(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const target = focusTargets[event.key]
+
+    if (target) {
       event.preventDefault()
-      moveFocus(event.key === 'ArrowDown' ? 1 : -1)
-    } else if (event.key === 'Escape') {
-      setOpen(false)
-      triggerRef.current?.focus()
-    } else if (event.key === 'Tab') {
-      setOpen(false)
+      focusItem(target)
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
+      closeAndFocusTrigger()
     }
   }
 
@@ -83,8 +103,7 @@ export function AccountMenu() {
   }
 
   function goToProfile() {
-    setOpen(false)
-    triggerRef.current?.focus()
+    closeAndFocusTrigger()
     navigate('/profile')
   }
 
@@ -98,10 +117,12 @@ export function AccountMenu() {
     <div ref={containerRef} className={styles.container}>
       <button
         ref={triggerRef}
+        id={triggerId}
         type="button"
         className={styles.trigger}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-label={`Account menu for ${username}`}
         onClick={() => setOpen(!open)}
         onKeyDown={handleTriggerKeyDown}
@@ -113,83 +134,66 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label="Account"
-          className={styles.menu}
-          onKeyDown={handleMenuKeyDown}
-        >
-          <div role="none" className={styles.identity}>
+        <div className={styles.popover}>
+          <div className={styles.identity}>
             <span className={styles.username}>{username}</span>
+            {profile && (
+              <span className={styles.builtOn}>Profile built {formatDay(profile.enrolled_at)}</span>
+            )}
           </div>
 
-          {verified && (
-            <button
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className={styles.item}
-              onClick={goToProfile}
-            >
-              <svg {...iconProps}>
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21a8 8 0 0 1 16 0" />
-              </svg>
-              Your profile
-            </button>
-          )}
-
-          {verified && (
-            <button
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className={styles.item}
-              disabled={rebuildPending}
-              onClick={() => void rebuild()}
-            >
-              <svg {...iconProps}>
-                <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-                <path d="M21 3v5h-5" />
-                <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-                <path d="M3 21v-5h5" />
-              </svg>
-              Rebuild typing profile
-            </button>
-          )}
-
-          {rebuildFailed && (
-            <div role="none">
-              <Alert>{genericErrorMessage}</Alert>
-            </div>
-          )}
-
-          <button type="button" role="menuitem" tabIndex={-1} className={styles.item} disabled>
-            <svg {...iconProps}>
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-            </svg>
-            Settings
-            <span className={styles.soon}>Soon</span>
-          </button>
-
-          <div role="separator" className={styles.separator} />
-
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className={styles.item}
-            onClick={() => void signOutAndLeave()}
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-labelledby={triggerId}
+            className={styles.menu}
+            onKeyDown={handleMenuKeyDown}
           >
-            <svg {...iconProps}>
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="m16 17 5-5-5-5" />
-              <path d="M21 12H9" />
-            </svg>
-            Sign out
-          </button>
+            {verified && (
+              <AccountMenuItem onClick={goToProfile}>
+                <svg {...iconProps}>
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21a8 8 0 0 1 16 0" />
+                </svg>
+                Your profile
+              </AccountMenuItem>
+            )}
+
+            {verified && (
+              <AccountMenuItem disabled={rebuildPending} onClick={() => void rebuild()}>
+                <svg {...iconProps}>
+                  <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                  <path d="M3 21v-5h5" />
+                </svg>
+                Rebuild typing profile
+              </AccountMenuItem>
+            )}
+
+            <AccountMenuItem disabled>
+              <svg {...iconProps}>
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg>
+              Settings
+              <span className={styles.soon}>Soon</span>
+            </AccountMenuItem>
+
+            <div role="separator" className={styles.separator} />
+
+            <AccountMenuItem onClick={() => void signOutAndLeave()}>
+              <svg {...iconProps}>
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <path d="m16 17 5-5-5-5" />
+                <path d="M21 12H9" />
+              </svg>
+              Sign out
+            </AccountMenuItem>
+          </div>
+
+          {rebuildFailed && <Alert>{genericErrorMessage}</Alert>}
         </div>
       )}
     </div>
