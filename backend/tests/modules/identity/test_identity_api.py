@@ -1,6 +1,7 @@
 from conftest import register_and_login
 from sqlmodel import Session, select
 
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.models import User
 
 ANONYMOUS_SESSION = {"stage": "anonymous", "username": None, "enrolled": False}
@@ -95,3 +96,15 @@ def test_session_of_deleted_user_becomes_anonymous(client):
 
     assert client.get("/api/session").json() == ANONYMOUS_SESSION
     assert client.get("/api/session").json() == ANONYMOUS_SESSION
+
+
+def test_find_user_by_username_returns_the_user_or_nothing(client):
+    register_and_login(client)
+
+    with Session(client.app.state.engine) as db:
+        found = identity_service.find_user_by_username(db, "nadia")
+        missing = identity_service.find_user_by_username(db, "omar")
+
+    assert found is not None
+    assert found.username == "nadia"
+    assert missing is None
