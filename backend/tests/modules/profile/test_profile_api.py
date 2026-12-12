@@ -1,11 +1,13 @@
 from datetime import timedelta
 
 from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlmodel import Session, select
 
 from kinetype.database import utc_now
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.models import Attempt
+from kinetype.modules.challenge.schemas import AttemptCounts
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.models import User
@@ -94,6 +96,25 @@ def test_me_counts_all_attempts_not_only_the_listed_ones(client):
     assert summary["attempts_total"] == 27
     assert summary["week_checks"] == 17
     assert summary["week_verified"] == 16
+
+
+def test_attempt_counts_come_from_one_query(client):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+    add_attempts(client, user_id, 3, accepted=False, age=timedelta(hours=1))
+    add_attempts(client, user_id, 2, accepted=True, age=timedelta(days=30))
+    statements = []
+    event.listen(
+        client.app.state.engine,
+        "before_cursor_execute",
+        lambda *args: statements.append(args[2]),
+    )
+
+    with Session(client.app.state.engine) as db:
+        counts = challenge_service.attempt_counts(db, user_id, since=utc_now() - timedelta(days=7))
+
+    assert counts == AttemptCounts(total=7, recent=5, recent_accepted=1)
+    assert len(statements) == 1
 
 
 def test_attempts_are_newest_first(client):
