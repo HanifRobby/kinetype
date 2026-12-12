@@ -8,8 +8,15 @@ type HeaderProps = {
   mode: 'public' | 'pending' | 'app'
 }
 
+const logoTargets = {
+  anonymous: '/',
+  password_ok: undefined,
+  verified: '/profile',
+} as const
+
 export function Header({ mode }: HeaderProps) {
-  const { session, signOut } = useSession()
+  const { session, loading, signOut } = useSession()
+  const visibleMode = mode === 'public' && session.stage === 'verified' ? 'app' : mode
   const navigate = useNavigate()
 
   async function cancelSignIn() {
@@ -19,9 +26,9 @@ export function Header({ mode }: HeaderProps) {
 
   return (
     <header className={styles.header}>
-      <Logo />
+      <Logo to={logoTargets[session.stage]} />
 
-      {mode === 'public' && (
+      {visibleMode === 'public' && !loading && (
         <nav className={styles.nav}>
           <Link to="/sign-in" className={styles.signIn}>
             Sign in
@@ -32,7 +39,7 @@ export function Header({ mode }: HeaderProps) {
         </nav>
       )}
 
-      {mode === 'pending' && (
+      {visibleMode === 'pending' && (
         <div className={styles.pending}>
           {session.username && <span>Signing in as {session.username}</span>}
           <button type="button" className={styles.cancel} onClick={() => void cancelSignIn()}>
@@ -41,7 +48,7 @@ export function Header({ mode }: HeaderProps) {
         </div>
       )}
 
-      {mode === 'app' && <AccountMenu />}
+      {visibleMode === 'app' && <AccountMenu />}
     </header>
   )
 }

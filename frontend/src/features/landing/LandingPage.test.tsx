@@ -4,23 +4,29 @@ import { describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { LandingPage } from './LandingPage'
 
-describe('LandingPage', () => {
-  it('links the main calls to action to register and sign in', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ stage: 'anonymous', username: null, enrolled: false })),
-      ),
-    )
+function renderLanding(stage: string) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) =>
+      path === '/api/session'
+        ? new Response(JSON.stringify({ stage, username: 'nadia', enrolled: true }))
+        : new Response(JSON.stringify({ username: 'nadia', enrolled_at: '2026-12-08T12:00:00Z' })),
+    ),
+  )
 
-    render(
-      <MemoryRouter>
-        <SessionProvider>
-          <LandingPage />
-        </SessionProvider>
-      </MemoryRouter>,
-    )
+  render(
+    <MemoryRouter>
+      <SessionProvider>
+        <LandingPage />
+      </SessionProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('LandingPage', () => {
+  it('links the main calls to action to register and sign in', async () => {
+    renderLanding('anonymous')
+    await screen.findByRole('link', { name: 'Get started' })
 
     const main = within(screen.getByRole('main'))
 
@@ -30,5 +36,24 @@ describe('LandingPage', () => {
     )
     expect(main.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in')
     expect(main.getByRole('heading', { name: 'How it works' })).toBeInTheDocument()
+  })
+
+  it('shows the account menu and a profile call to action when the typing check is passed', async () => {
+    renderLanding('verified')
+
+    expect(
+      await screen.findByRole('button', { name: 'Account menu for nadia' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument()
+
+    const main = within(screen.getByRole('main'))
+
+    expect(main.getByRole('link', { name: 'Go to your profile' })).toHaveAttribute(
+      'href',
+      '/profile',
+    )
+    expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 })

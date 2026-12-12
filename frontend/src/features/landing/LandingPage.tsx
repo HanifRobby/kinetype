@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useSession } from '../../shared/session/useSession'
 import { Header } from '../../shared/ui/Header'
 import styles from './LandingPage.module.css'
 import { RhythmIllustration } from './RhythmIllustration'
@@ -46,6 +47,9 @@ const pairs = [
 ]
 
 export function LandingPage() {
+  const { session } = useSession()
+  const verified = session.stage === 'verified'
+
   return (
     <div className={styles.page}>
       <Header mode="public" />
@@ -59,12 +63,20 @@ export function LandingPage() {
               rhythm with the profile you built, then shows you exactly why it said yes or no.
             </p>
             <div className={styles.actions}>
-              <Link to="/register" className={styles.primaryAction}>
-                Build your typing profile
-              </Link>
-              <Link to="/sign-in" className={styles.secondaryAction}>
-                Sign in
-              </Link>
+              {verified ? (
+                <Link to="/profile" className={styles.primaryAction}>
+                  Go to your profile
+                </Link>
+              ) : (
+                <>
+                  <Link to="/register" className={styles.primaryAction}>
+                    Build your typing profile
+                  </Link>
+                  <Link to="/sign-in" className={styles.secondaryAction}>
+                    Sign in
+                  </Link>
+                </>
+              )}
             </div>
             <p className={styles.note}>
               Takes about 3 minutes to set up. Works with any physical keyboard.

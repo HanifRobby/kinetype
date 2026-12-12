@@ -1,9 +1,13 @@
 import { Link } from 'react-router'
 import styles from './Logo.module.css'
 
-export function Logo() {
-  return (
-    <Link to="/" aria-label="KineType home" className={styles.logo}>
+type LogoProps = {
+  to?: string
+}
+
+export function Logo({ to }: LogoProps) {
+  const content = (
+    <>
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
         <rect width="28" height="28" rx="7" className={styles.mark} />
         <rect x="6" y="7" width="9" height="3" rx="1.5" className={styles.bar} />
@@ -13,6 +17,16 @@ export function Logo() {
         <rect x="6" y="18" width="12" height="3" rx="1.5" className={styles.bar} />
       </svg>
       <span className={styles.name}>KineType</span>
+    </>
+  )
+
+  if (!to) {
+    return <div className={styles.logo}>{content}</div>
+  }
+
+  return (
+    <Link to={to} aria-label="KineType home" className={styles.logo}>
+      {content}
     </Link>
   )
 }
