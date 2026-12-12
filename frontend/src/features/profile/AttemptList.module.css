@@ -50,3 +50,9 @@
   font: var(--meta);
   color: var(--ink-muted);
 }
+
+.count {
+  margin-top: var(--space-1);
+  font: var(--meta);
+  color: var(--ink-muted);
+}

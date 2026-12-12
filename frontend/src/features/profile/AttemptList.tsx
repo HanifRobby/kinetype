@@ -1,15 +1,16 @@
 import type { AttemptSummary } from '../../shared/api/types'
+import { formatDateTime } from '../../shared/format/formatDate'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import styles from './AttemptList.module.css'
-import { formatDateTime } from './formatDate'
 
 type AttemptListProps = {
   attempts: AttemptSummary[]
+  totalCount: number
   selectedId: number
   onSelect: (attemptId: number) => void
 }
 
-export function AttemptList({ attempts, selectedId, onSelect }: AttemptListProps) {
+export function AttemptList({ attempts, totalCount, selectedId, onSelect }: AttemptListProps) {
   return (
     <section className={styles.list}>
       <h2>Recent checks</h2>
@@ -32,6 +33,12 @@ export function AttemptList({ attempts, selectedId, onSelect }: AttemptListProps
           </StatusBadge>
         </button>
       ))}
+
+      {totalCount > attempts.length && (
+        <p className={styles.count}>
+          Showing the latest {attempts.length} of {totalCount} checks
+        </p>
+      )}
     </section>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { AttemptSummary } from '../../shared/api/types'
+import { fetchAttempts, fetchProfile } from '../../shared/api/profileApi'
 import { useLoad } from '../../shared/api/useLoad'
+import { formatDay } from '../../shared/format/formatDate'
 import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
 import { Alert } from '../../shared/ui/Alert'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
@@ -11,22 +12,12 @@ import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { AttemptList } from './AttemptList'
 import { CheckDetails } from './CheckDetails'
-import { formatDay } from './formatDate'
-import { fetchAttempts, fetchProfile } from './profileApi'
 import styles from './ProfilePage.module.css'
 
 const enrollmentSentences = 5
-const weekMs = 7 * 24 * 60 * 60 * 1000
 
 function loadOverview() {
   return Promise.all([fetchProfile(), fetchAttempts()])
-}
-
-function verifiedThisWeek(attempts: AttemptSummary[]) {
-  const since = Date.now() - weekMs
-  const recent = attempts.filter((attempt) => new Date(attempt.created_at).getTime() >= since)
-  const verified = recent.filter((attempt) => attempt.accepted)
-  return `${verified.length} of ${recent.length}`
 }
 
 export function ProfilePage() {
@@ -85,7 +76,9 @@ export function ProfilePage() {
           </div>
           <div className={styles.stat}>
             <span className={styles.statLabel}>Verified this week</span>
-            <span className={styles.statValue}>{verifiedThisWeek(attempts)}</span>
+            <span className={styles.statValue}>
+              {profile.week_verified} of {profile.week_checks}
+            </span>
           </div>
           <ButtonLink to="/challenge" className={styles.practice}>
             Run a practice check
@@ -103,7 +96,12 @@ export function ProfilePage() {
         </Card>
       ) : (
         <div className={styles.columns}>
-          <AttemptList attempts={attempts} selectedId={selectedId} onSelect={setPickedId} />
+          <AttemptList
+            attempts={attempts}
+            totalCount={profile.attempts_total}
+            selectedId={selectedId}
+            onSelect={setPickedId}
+          />
           <CheckDetails key={selectedId} attemptId={selectedId} />
         </div>
       )}
