@@ -1,7 +1,8 @@
 from dataclasses import asdict
+from datetime import datetime
 from typing import Literal
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import AttemptResult, ChallengeSentence, PairComparisonView
@@ -98,6 +99,19 @@ def list_attempts(db: Session, user_id: int, limit: int = 20) -> list[Attempt]:
         .limit(limit)
     )
     return list(db.exec(query).all())
+
+
+def count_attempts(
+    db: Session, user_id: int, since: datetime | None = None, accepted_only: bool = False
+) -> int:
+    query = select(func.count()).select_from(Attempt).where(Attempt.user_id == user_id)
+    if since is not None:
+        query = query.where(Attempt.created_at >= since)
+
+    if accepted_only:
+        query = query.where(col(Attempt.accepted).is_(True))
+
+    return db.exec(query).one()
 
 
 def get_attempt(db: Session, user_id: int, attempt_id: int) -> Attempt | None:

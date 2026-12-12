@@ -1,7 +1,11 @@
+from datetime import timedelta
+
 from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
 from sqlalchemy import text
 from sqlmodel import Session
 
+from kinetype.database import utc_now
+from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
@@ -42,8 +46,42 @@ def test_me_reports_threshold_and_profile_pairs(client):
         "threshold": user.threshold,
         "profile_pairs": profile_pairs,
         "enrolled_at": enrolled_at.isoformat().replace("+00:00", "Z"),
+        "attempts_total": 2,
+        "week_checks": 2,
+        "week_verified": 1,
     }
     assert profile_pairs > 0
+
+
+def add_attempts(client, count: int, *, accepted: bool, age: timedelta) -> None:
+    with Session(client.app.state.engine) as db:
+        first_sample_id = 1000 + db.exec(text("SELECT COUNT(*) FROM attempts")).one()[0]
+        for offset in range(count):
+            db.add(
+                Attempt(
+                    user_id=1,
+                    sample_id=first_sample_id + offset,
+                    score=0.5,
+                    threshold=0.4,
+                    accepted=accepted,
+                    details={},
+                    created_at=utc_now() - age,
+                )
+            )
+        db.commit()
+
+
+def test_me_counts_all_attempts_not_only_the_listed_ones(client):
+    enroll_and_verify(client)
+    add_attempts(client, 15, accepted=True, age=timedelta(hours=1))
+    add_attempts(client, 10, accepted=True, age=timedelta(days=30))
+
+    summary = client.get("/api/me").json()
+
+    assert len(client.get("/api/attempts").json()) == 20
+    assert summary["attempts_total"] == 27
+    assert summary["week_checks"] == 17
+    assert summary["week_verified"] == 16
 
 
 def test_attempts_are_newest_first(client):
