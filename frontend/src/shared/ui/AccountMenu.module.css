@@ -70,11 +70,6 @@
   font-weight: 600;
 }
 
-.builtOn {
-  font: var(--meta);
-  color: var(--ink-muted);
-}
-
 .item {
   display: flex;
   align-items: center;

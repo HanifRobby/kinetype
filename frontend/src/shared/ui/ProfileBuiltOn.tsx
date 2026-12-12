@@ -1,7 +1,7 @@
 import { fetchProfile } from '../api/profileApi'
 import { useLoad } from '../api/useLoad'
 import { formatDay } from '../format/formatDate'
-import styles from './AccountMenu.module.css'
+import styles from './ProfileBuiltOn.module.css'
 
 export function ProfileBuiltOn() {
   const { data: profile } = useLoad(fetchProfile)
