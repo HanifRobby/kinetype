@@ -76,6 +76,9 @@ export type ProfileSummary = {
   threshold: number
   profile_pairs: number
   enrolled_at: string
+  attempts_total: number
+  week_checks: number
+  week_verified: number
 }
 
 export type AttemptSummary = {

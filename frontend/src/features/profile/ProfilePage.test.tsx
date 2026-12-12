@@ -22,6 +22,9 @@ const profile: ProfileSummary = {
   threshold: 0.712,
   profile_pairs: 312,
   enrolled_at: '2026-12-08T12:00:00Z',
+  attempts_total: 4,
+  week_checks: 3,
+  week_verified: 2,
 }
 
 const attempts: AttemptSummary[] = [
@@ -67,22 +70,27 @@ const details: Record<string, AttemptResult> = {
   '/api/attempts/8': attemptResult(8, 0.43, [pair('q→u', 3)]),
 }
 
+let profileForTest = profile
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
 
 type Setup = {
   attemptList?: AttemptSummary[]
+  profileOverrides?: Partial<ProfileSummary>
   failMe?: number
   deleteResponse?: Promise<Response>
 }
 
 function renderProfile({
   attemptList = attempts,
+  profileOverrides = {},
   failMe = 0,
   deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
 }: Setup = {}) {
   let meFailuresLeft = failMe
+  profileForTest = { ...profile, ...profileOverrides }
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/session') {
@@ -94,7 +102,7 @@ function renderProfile({
         meFailuresLeft -= 1
         return jsonResponse({ detail: 'Server error' }, 500)
       }
-      return jsonResponse(profile)
+      return jsonResponse(profileForTest)
     }
 
     if (path === '/api/attempts') {
@@ -145,12 +153,26 @@ describe('ProfilePage', () => {
     )
   })
 
-  it('counts verified checks from the last 7 days', async () => {
-    renderProfile()
+  it('shows the weekly counts from the profile, not from the listed checks', async () => {
+    renderProfile({ profileOverrides: { week_checks: 40, week_verified: 31, attempts_total: 90 } })
 
     const stat = await screen.findByText('Verified this week')
 
-    expect(stat.nextElementSibling).toHaveTextContent('2 of 3')
+    expect(stat.nextElementSibling).toHaveTextContent('31 of 40')
+  })
+
+  it('says how many checks are listed when there are more', async () => {
+    renderProfile({ profileOverrides: { attempts_total: 57 } })
+
+    expect(await screen.findByText('Showing the latest 4 of 57 checks')).toBeInTheDocument()
+  })
+
+  it('does not say how many checks are listed when all are shown', async () => {
+    renderProfile()
+
+    await screen.findByText('Verified this week')
+
+    expect(screen.queryByText(/Showing the latest/)).not.toBeInTheDocument()
   })
 
   it('selected attempt row has aria-current', async () => {

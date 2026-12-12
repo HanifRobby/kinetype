@@ -1,5 +1,5 @@
-import { apiRequest } from '../../shared/api/client'
-import type { AttemptSummary, ProfileSummary } from '../../shared/api/types'
+import { apiRequest } from './client'
+import type { AttemptSummary, ProfileSummary } from './types'
 
 export function fetchProfile() {
   return apiRequest<ProfileSummary>('/api/me')
