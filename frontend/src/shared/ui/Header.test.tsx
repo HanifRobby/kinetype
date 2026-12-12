@@ -1,19 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { Header } from './Header'
 
-function renderHeader(stage: string, mode: 'public' | 'pending' | 'app') {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) =>
-      path === '/api/session'
-        ? new Response(JSON.stringify({ stage, username: 'nadia', enrolled: true }))
-        : new Response(JSON.stringify({ username: 'nadia', enrolled_at: '2026-12-08T12:00:00Z' })),
-    ),
-  )
+function renderHeader(stage: string, mode: 'public' | 'pending' | 'app', enrolled = true) {
+  stubApi(stage, { enrolled })
 
   render(
     <MemoryRouter initialEntries={['/start']}>

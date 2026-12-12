@@ -2,56 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { profileResponse, stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { AccountMenu } from './AccountMenu'
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
-}
-
-type StubOptions = {
-  profileStatus?: number
-  profileResponses?: Array<Promise<Response>>
-  deleteResponse?: Promise<Response>
-}
-
-function profileResponse(enrolledAt: string, status = 200) {
-  return jsonResponse({ username: 'nadia', enrolled_at: enrolledAt }, status)
-}
-
-function stubApi(
-  stage: string,
-  {
-    profileStatus = 200,
-    profileResponses = [],
-    deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
-  }: StubOptions = {},
-) {
-  let currentStage = stage
-  let profileCalls = 0
-
-  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === '/api/session') {
-      return jsonResponse({ stage: currentStage, username: 'nadia', enrolled: true })
-    }
-
-    if (path === '/api/me') {
-      const queued = profileResponses[profileCalls]
-      profileCalls += 1
-      return queued ?? profileResponse('2026-12-08T12:00:00Z', profileStatus)
-    }
-
-    if (path === '/api/enroll' && init?.method === 'DELETE') {
-      await deleteResponse
-      currentStage = 'password_ok'
-    }
-
-    return new Response(null, { status: 204 })
-  })
-
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
 
 function renderMenu() {
   render(
