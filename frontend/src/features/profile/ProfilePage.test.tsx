@@ -70,8 +70,6 @@ const details: Record<string, AttemptResult> = {
   '/api/attempts/8': attemptResult(8, 0.43, [pair('q→u', 3)]),
 }
 
-let profileForTest = profile
-
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
@@ -90,7 +88,7 @@ function renderProfile({
   deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
 }: Setup = {}) {
   let meFailuresLeft = failMe
-  profileForTest = { ...profile, ...profileOverrides }
+  const profileForTest = { ...profile, ...profileOverrides }
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/session') {
