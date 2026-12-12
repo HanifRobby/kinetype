@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { Header } from './Header'
@@ -41,19 +41,38 @@ describe('Header logo', () => {
     expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument()
   })
 
-  it('is not a link while the typing check is pending', async () => {
+  it('goes back to the challenge while the typing check is pending', async () => {
     renderHeader('password_ok', 'pending')
 
-    expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'KineType home' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'KineType home' })).toHaveAttribute(
+      'href',
+      '/challenge',
+    )
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
   })
 
-  it('is not a link while enrolling after the password step', async () => {
-    renderHeader('password_ok', 'app')
+  it('goes back to enrollment while the profile is not built', async () => {
+    renderHeader('password_ok', 'app', false)
 
-    expect(
-      await screen.findByRole('button', { name: 'Account menu for nadia' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'KineType home' })).toHaveAttribute(
+      'href',
+      '/enroll',
+    )
+  })
+
+  it('is not a link while the session is loading', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    )
+    render(
+      <MemoryRouter>
+        <SessionProvider>
+          <Header mode="public" />
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+
     expect(screen.queryByRole('link', { name: 'KineType home' })).not.toBeInTheDocument()
   })
 })
@@ -74,6 +93,14 @@ describe('Header on public pages', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument()
+  })
+
+  it('shows the pending header when the password is accepted', async () => {
+    renderHeader('password_ok', 'public')
+
+    expect(await screen.findByText('Signing in as nadia')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
   it('shows neither while the session is loading', () => {

@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { LandingPage } from './LandingPage'
@@ -46,6 +46,41 @@ describe('LandingPage', () => {
     expect(main.getByRole('link', { name: 'Go to your profile' })).toHaveAttribute(
       'href',
       '/profile',
+    )
+    expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('shows no call to action while the session is loading', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    )
+    render(
+      <MemoryRouter>
+        <SessionProvider>
+          <LandingPage />
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+
+    const main = within(screen.getByRole('main'))
+
+    expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Go to your profile' })).not.toBeInTheDocument()
+    expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('offers to continue signing in while the typing check is pending', async () => {
+    renderLanding('password_ok')
+
+    expect(await screen.findByText('Signing in as nadia')).toBeInTheDocument()
+
+    const main = within(screen.getByRole('main'))
+
+    expect(main.getByRole('link', { name: 'Continue signing in' })).toHaveAttribute(
+      'href',
+      '/challenge',
     )
     expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
     expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()

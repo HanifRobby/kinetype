@@ -12,10 +12,17 @@ export const anonymousSession: SessionView = { stage: 'anonymous', username: nul
 
 export const SessionContext = createContext<SessionContextValue | null>(null)
 
-export function useSession(): SessionContextValue {
+export function useSession() {
   const value = useContext(SessionContext)
   if (!value) {
     throw new Error('useSession must be used inside SessionProvider')
   }
-  return value
+
+  const { stage, enrolled } = value.session
+  const verified = stage === 'verified'
+  const pending = stage === 'password_ok'
+  const pendingPath = enrolled ? '/challenge' : '/enroll'
+  const signedInPath = verified ? '/profile' : pending ? pendingPath : undefined
+
+  return { ...value, verified, pending, signedInPath }
 }

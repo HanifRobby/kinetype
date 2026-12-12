@@ -30,7 +30,7 @@ const focusTargets: Record<string, FocusTarget> = {
 }
 
 export function AccountMenu() {
-  const { session, signOut } = useSession()
+  const { session, verified, signOut } = useSession()
   const { rebuild, pending: rebuildPending, failed: rebuildFailed } = useRebuildProfile()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -41,7 +41,6 @@ export function AccountMenu() {
   const menuId = useId()
   const triggerId = useId()
   const username = session.username ?? ''
-  const verified = session.stage === 'verified'
 
   useEffect(() => {
     if (!open) {

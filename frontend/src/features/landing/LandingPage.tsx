@@ -47,8 +47,7 @@ const pairs = [
 ]
 
 export function LandingPage() {
-  const { session } = useSession()
-  const verified = session.stage === 'verified'
+  const { loading, verified, signedInPath } = useSession()
 
   return (
     <div className={styles.page}>
@@ -63,11 +62,13 @@ export function LandingPage() {
               rhythm with the profile you built, then shows you exactly why it said yes or no.
             </p>
             <div className={styles.actions}>
-              {verified ? (
-                <Link to="/profile" className={styles.primaryAction}>
-                  Go to your profile
+              {!loading && signedInPath && (
+                <Link to={signedInPath} className={styles.primaryAction}>
+                  {verified ? 'Go to your profile' : 'Continue signing in'}
                 </Link>
-              ) : (
+              )}
+
+              {!loading && !signedInPath && (
                 <>
                   <Link to="/register" className={styles.primaryAction}>
                     Build your typing profile

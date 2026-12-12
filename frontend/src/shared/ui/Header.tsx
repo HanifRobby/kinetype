@@ -8,15 +8,18 @@ type HeaderProps = {
   mode: 'public' | 'pending' | 'app'
 }
 
-const logoTargets = {
-  anonymous: '/',
-  password_ok: undefined,
-  verified: '/profile',
-} as const
+function publicMode(verified: boolean, pending: boolean) {
+  if (verified) {
+    return 'app'
+  }
+
+  return pending ? 'pending' : 'public'
+}
 
 export function Header({ mode }: HeaderProps) {
-  const { session, loading, signOut } = useSession()
-  const visibleMode = mode === 'public' && session.stage === 'verified' ? 'app' : mode
+  const { session, loading, verified, pending, signedInPath, signOut } = useSession()
+  const visibleMode = mode === 'public' ? publicMode(verified, pending) : mode
+  const logoTarget = loading ? undefined : (signedInPath ?? '/')
   const navigate = useNavigate()
 
   async function cancelSignIn() {
@@ -26,7 +29,7 @@ export function Header({ mode }: HeaderProps) {
 
   return (
     <header className={styles.header}>
-      <Logo to={logoTargets[session.stage]} />
+      <Logo to={logoTarget} />
 
       {visibleMode === 'public' && !loading && (
         <nav className={styles.nav}>
