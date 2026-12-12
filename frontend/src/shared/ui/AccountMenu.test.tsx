@@ -91,7 +91,7 @@ describe('AccountMenu', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('opens from the closed trigger with ArrowDown and ArrowUp', async () => {
+  it('opens from the closed trigger with ArrowDown and focuses the first item', async () => {
     stubApi('verified')
     const user = userEvent.setup()
     renderMenu()
@@ -100,11 +100,20 @@ describe('AccountMenu', () => {
     trigger.focus()
     await user.keyboard('{ArrowDown}')
 
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
+  })
 
-    await user.keyboard('{Escape}')
+  it('opens from the closed trigger with ArrowUp and focuses the last item', async () => {
+    stubApi('verified')
+    const user = userEvent.setup()
+    renderMenu()
+    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
+
+    trigger.focus()
     await user.keyboard('{ArrowUp}')
 
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
   })
 
