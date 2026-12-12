@@ -30,9 +30,8 @@ export function SignInPage() {
     navigate('.', { replace: true, state: null })
 
     try {
-      const result = await login({ username, password })
+      await login({ username, password })
       await refresh()
-      navigate(`/${result.next}`)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setPasswordError(wrongCredentials)

@@ -56,7 +56,7 @@ export function stubApi(
       currentStage = 'password_ok'
     }
 
-    return new Response(null, { status: 204 })
+    return new Response(null, { status: init?.method && init.method !== 'GET' ? 204 : 500 })
   })
 
   vi.stubGlobal('fetch', fetchMock)

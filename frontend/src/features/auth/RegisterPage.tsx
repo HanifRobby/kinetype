@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
 import { Button } from '../../shared/ui/Button'
@@ -12,7 +12,6 @@ const usernameTaken = 'Username is taken'
 
 export function RegisterPage() {
   const { refresh } = useSession()
-  const navigate = useNavigate()
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -29,7 +28,6 @@ export function RegisterPage() {
     try {
       await register({ username, password })
       await refresh()
-      navigate('/enroll')
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setUsernameError(usernameTaken)
