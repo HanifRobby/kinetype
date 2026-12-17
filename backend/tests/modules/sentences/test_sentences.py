@@ -1,3 +1,4 @@
+import random
 import re
 from collections.abc import Iterator
 
@@ -17,6 +18,14 @@ def db() -> Iterator[Session]:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         yield session
+
+
+def test_pick_sentence_uses_the_given_random_generator(db):
+    service.seed_sentences(db)
+
+    picks = {service.pick_sentence(db, set(), random.Random(3)).id for _ in range(5)}
+
+    assert len(picks) == 1
 
 
 def test_pool_has_fifty_sentences_within_length_limits():

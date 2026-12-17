@@ -17,16 +17,23 @@ Desktop browsers only.
 
 ```bash
 cd backend
-export KINETYPE_SECRET_KEY="change-me"
+cp .env.example .env
 uv run fastapi dev
 uv run pytest -q
 ```
 
-On Windows PowerShell, set the key with:
+Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
-```powershell
-$env:KINETYPE_SECRET_KEY = "change-me"
+### Demo data
+
+Create a demo user with a built profile and a few verified and rejected checks over the last week:
+
+```bash
+cd backend
+uv run kinetype-seed
 ```
+
+Sign in as `demo` with password `demo-typing`. The command stops if the user exists. Run `uv run kinetype-seed --reset` to replace the demo user. Other users stay untouched.
 
 ## Frontend
 

@@ -5,8 +5,10 @@ import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { LandingPage } from './LandingPage'
 
-function renderLanding(stage: string) {
-  stubApi(stage)
+const setupNote = 'Takes about 3 minutes to set up. Works with any physical keyboard.'
+
+function renderLanding(stage: string, options?: Parameters<typeof stubApi>[1]) {
+  stubApi(stage, options)
 
   render(
     <MemoryRouter>
@@ -49,6 +51,37 @@ describe('LandingPage', () => {
     )
     expect(main.queryByRole('link', { name: 'Build your typing profile' })).not.toBeInTheDocument()
     expect(main.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('shows the setup note to signed-out visitors', async () => {
+    renderLanding('anonymous')
+    await screen.findByRole('link', { name: 'Get started' })
+
+    expect(screen.getByText(setupNote)).toBeInTheDocument()
+  })
+
+  it('shows no setup note once the typing check is passed', async () => {
+    renderLanding('verified')
+    await screen.findByRole('link', { name: 'Go to your profile' })
+
+    expect(screen.queryByText(/Takes about 3 minutes/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Works with any physical keyboard/)).not.toBeInTheDocument()
+  })
+
+  it('tells a pending user without a profile how long setup takes', async () => {
+    renderLanding('password_ok', { enrolled: false })
+
+    expect(await screen.findByText('Takes about 3 minutes to set up.')).toBeInTheDocument()
+    expect(screen.queryByText(/Works with any physical keyboard/)).not.toBeInTheDocument()
+  })
+
+  it('tells a pending user with a profile that one typing check is left', async () => {
+    renderLanding('password_ok')
+
+    expect(
+      await screen.findByText('One typing check left to finish signing in.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Takes about 3 minutes/)).not.toBeInTheDocument()
   })
 
   it('shows no call to action while the session is loading', () => {

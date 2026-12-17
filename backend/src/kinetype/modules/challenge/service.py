@@ -1,9 +1,11 @@
+import random
 from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
-from sqlmodel import Session, col, func, select
+from sqlmodel import Session, col, delete, func, select
 
+from kinetype.database import utc_now
 from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import (
     AttemptCounts,
@@ -42,10 +44,12 @@ def require_threshold(db: Session, user_id: int) -> float:
     return user.threshold
 
 
-def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeSentence:
+def issue_challenge(
+    db: Session, user_id: int, attempts_left: int, rng: random.Random | None = None
+) -> ChallengeSentence:
     require_threshold(db, user_id)
     enrollment_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
-    sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids)
+    sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids, rng=rng)
     return ChallengeSentence(
         sentence_id=sentence.id,
         text=sentence.text,
@@ -55,7 +59,11 @@ def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeS
 
 
 def check_attempt(
-    db: Session, user_id: int, submission: TypingSubmission, issued_sentence_id: int | None
+    db: Session,
+    user_id: int,
+    submission: TypingSubmission,
+    issued_sentence_id: int | None,
+    created_at: datetime | None = None,
 ) -> tuple[Verdict, AttemptResult | None]:
     threshold = require_threshold(db, user_id)
     if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
@@ -72,7 +80,7 @@ def check_attempt(
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, enrollment_service.load_profile(db, user_id))
     sample = samples_service.save_sample(
-        db, user_id, sentence.id, "challenge", submission.typed_text, submission.events
+        db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
     if scored.score is None:
         return "not_enough_data", None
@@ -83,6 +91,7 @@ def check_attempt(
         score=scored.score,
         threshold=threshold,
         accepted=scored.score >= threshold,
+        created_at=created_at or utc_now(),
         details={
             "shared_pairs": scored.shared_pairs,
             "pairs_within_range": scored.pairs_within_range,
@@ -104,6 +113,11 @@ def list_attempts(db: Session, user_id: int, limit: int = 20) -> list[Attempt]:
         .limit(limit)
     )
     return list(db.exec(query).all())
+
+
+def delete_attempts(db: Session, user_id: int) -> None:
+    db.exec(delete(Attempt).where(col(Attempt.user_id) == user_id))
+    db.commit()
 
 
 def attempt_counts(db: Session, user_id: int, since: datetime) -> AttemptCounts:

@@ -1,3 +1,6 @@
+import random
+from datetime import datetime
+
 from sqlmodel import Session
 
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
@@ -38,14 +41,14 @@ def enrollment_digraphs(db: Session, user_id: int) -> list[dict[str, list[Digrap
     ]
 
 
-def next_step(db: Session, user_id: int) -> EnrollmentStep:
+def next_step(db: Session, user_id: int, rng: random.Random | None = None) -> EnrollmentStep:
     used_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     if len(used_ids) >= REQUIRED_SAMPLES:
         return EnrollmentStep(
             sentence_id=None, text=None, completed=len(used_ids), required=REQUIRED_SAMPLES
         )
 
-    sentence = sentences_service.pick_sentence(db, excluded_ids=used_ids)
+    sentence = sentences_service.pick_sentence(db, excluded_ids=used_ids, rng=rng)
     return EnrollmentStep(
         sentence_id=sentence.id,
         text=sentence.text,
@@ -61,7 +64,9 @@ def profile_threshold(db: Session, user_id: int, submission: TypingSubmission) -
     return compute_threshold([*enrollment_digraphs(db, user_id), submitted_digraphs])
 
 
-def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> EnrollmentProgress:
+def submit_sample(
+    db: Session, user_id: int, submission: TypingSubmission, created_at: datetime | None = None
+) -> EnrollmentProgress:
     used_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     user = identity_service.get_user(db, user_id)
     if identity_service.is_enrolled(user) or len(used_ids) >= REQUIRED_SAMPLES:
@@ -80,7 +85,7 @@ def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> En
     threshold = profile_threshold(db, user_id, submission) if profile_ready else None
 
     samples_service.add_sample(
-        db, user_id, sentence.id, "enroll", submission.typed_text, submission.events
+        db, user_id, sentence.id, "enroll", submission.typed_text, submission.events, created_at
     )
     if threshold is None:
         db.commit()

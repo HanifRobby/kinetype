@@ -11,6 +11,9 @@ dependencies = [
     "sqlmodel>=0.0.50",
 ]
 
+[project.scripts]
+kinetype-seed = "kinetype.seed:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

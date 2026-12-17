@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -16,11 +17,15 @@ from kinetype.settings import Settings, get_settings
 MAX_BODY_SIZE = 1_000_000
 
 
+def prepare_database(engine: Engine) -> None:
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as db:
+        sentences_service.seed_sentences(db)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    SQLModel.metadata.create_all(app.state.engine)
-    with Session(app.state.engine) as db:
-        sentences_service.seed_sentences(db)
+    prepare_database(app.state.engine)
     yield
     app.state.engine.dispose()
 
