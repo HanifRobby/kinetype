@@ -1,3 +1,4 @@
+import random
 from datetime import UTC, datetime
 
 import pytest
@@ -36,6 +37,15 @@ def test_seeds_enrolled_user_with_verified_and_rejected_attempts_over_days(db):
     assert samples_service.enrollment_samples(db, user_id)[-1].created_at < min(
         attempt.created_at for attempt in attempts
     )
+
+
+def test_seeding_leaves_global_random_state_alone(db):
+    random.seed(5)
+    state_before = random.getstate()
+
+    demo_service.seed_demo_user(db, reset=False, now=NOW)
+
+    assert random.getstate() == state_before
 
 
 def test_profile_has_human_spread(db):

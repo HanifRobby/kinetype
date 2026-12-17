@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, delete, select
 
 from kinetype.database import utc_now
 from kinetype.modules.keystrokes.events import KeyEvent
@@ -62,8 +62,7 @@ def delete_enrollment_samples(db: Session, user_id: int) -> None:
 
 
 def delete_samples_of_user(db: Session, user_id: int) -> None:
-    for sample in db.exec(select(Sample).where(Sample.user_id == user_id)).all():
-        db.delete(sample)
+    db.exec(delete(Sample).where(col(Sample.user_id) == user_id))
     db.commit()
 
 

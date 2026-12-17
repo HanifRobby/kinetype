@@ -1,8 +1,9 @@
+import random
 from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
-from sqlmodel import Session, col, func, select
+from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
 from kinetype.modules.challenge.models import Attempt
@@ -43,10 +44,12 @@ def require_threshold(db: Session, user_id: int) -> float:
     return user.threshold
 
 
-def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeSentence:
+def issue_challenge(
+    db: Session, user_id: int, attempts_left: int, rng: random.Random | None = None
+) -> ChallengeSentence:
     require_threshold(db, user_id)
     enrollment_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
-    sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids)
+    sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids, rng=rng)
     return ChallengeSentence(
         sentence_id=sentence.id,
         text=sentence.text,
@@ -113,8 +116,7 @@ def list_attempts(db: Session, user_id: int, limit: int = 20) -> list[Attempt]:
 
 
 def delete_attempts(db: Session, user_id: int) -> None:
-    for attempt in db.exec(select(Attempt).where(Attempt.user_id == user_id)).all():
-        db.delete(attempt)
+    db.exec(delete(Attempt).where(col(Attempt.user_id) == user_id))
     db.commit()
 
 

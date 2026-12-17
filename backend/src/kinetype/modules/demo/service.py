@@ -17,7 +17,7 @@ DEMO_PASSWORD = "demo-typing"
 OWNER = "owner"
 STRANGER = "stranger"
 
-RANDOM_SEED = 2026
+RANDOM_SEED = 7
 BASE_INTERVAL_MS = 190
 BASE_HOLD_MS = 95
 KEY_JITTER = 0.08
@@ -83,7 +83,7 @@ def remove_demo_user(db: Session, user_id: int) -> None:
 
 def enroll(db: Session, user_id: int, started_at: datetime, rng: random.Random) -> None:
     for index in range(enrollment_service.REQUIRED_SAMPLES):
-        step = enrollment_service.next_step(db, user_id)
+        step = enrollment_service.next_step(db, user_id, rng)
         enrollment_service.submit_sample(
             db,
             user_id,
@@ -95,7 +95,7 @@ def enroll(db: Session, user_id: int, started_at: datetime, rng: random.Random) 
 def attempt_days(db: Session, user_id: int, now: datetime, rng: random.Random) -> None:
     for days_ago, typist in ATTEMPT_PLAN:
         challenge = challenge_service.issue_challenge(
-            db, user_id, challenge_service.MAX_FAILED_ATTEMPTS
+            db, user_id, challenge_service.MAX_FAILED_ATTEMPTS, rng
         )
         challenge_service.check_attempt(
             db,
@@ -115,7 +115,6 @@ def seed_demo_user(db: Session, reset: bool, now: datetime | None = None) -> int
 
         remove_demo_user(db, existing.id)
 
-    random.seed(RANDOM_SEED)
     rng = random.Random(RANDOM_SEED)
     user = identity_service.register_user(db, DEMO_USERNAME, DEMO_PASSWORD)
     enroll(db, user.id, now - timedelta(days=ENROLLMENT_DAYS_AGO), rng)

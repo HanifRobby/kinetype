@@ -1,3 +1,4 @@
+import random
 from datetime import datetime
 
 from sqlmodel import Session
@@ -40,14 +41,14 @@ def enrollment_digraphs(db: Session, user_id: int) -> list[dict[str, list[Digrap
     ]
 
 
-def next_step(db: Session, user_id: int) -> EnrollmentStep:
+def next_step(db: Session, user_id: int, rng: random.Random | None = None) -> EnrollmentStep:
     used_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     if len(used_ids) >= REQUIRED_SAMPLES:
         return EnrollmentStep(
             sentence_id=None, text=None, completed=len(used_ids), required=REQUIRED_SAMPLES
         )
 
-    sentence = sentences_service.pick_sentence(db, excluded_ids=used_ids)
+    sentence = sentences_service.pick_sentence(db, excluded_ids=used_ids, rng=rng)
     return EnrollmentStep(
         sentence_id=sentence.id,
         text=sentence.text,

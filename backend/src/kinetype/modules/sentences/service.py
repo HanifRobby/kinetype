@@ -29,9 +29,11 @@ def get_sentence(db: Session, sentence_id: int) -> Sentence | None:
     return db.get(Sentence, sentence_id)
 
 
-def pick_sentence(db: Session, excluded_ids: set[int]) -> Sentence:
+def pick_sentence(
+    db: Session, excluded_ids: set[int], rng: random.Random | None = None
+) -> Sentence:
     candidates = db.exec(select(Sentence).where(col(Sentence.id).not_in(excluded_ids))).all()
     if not candidates:
         raise NoSentenceLeftError
 
-    return random.choice(candidates)
+    return (rng or random).choice(candidates)
