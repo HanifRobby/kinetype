@@ -10,6 +10,7 @@ from kinetype.modules.keystrokes.verifier import (
     VerifierSettings,
     build_profile,
     group_timings,
+    leave_one_out,
     score_attempt,
 )
 
@@ -97,10 +98,11 @@ def score_scaled_manhattan(
         )
         for pair_code in shared_codes
     }
+
     return MethodScore(
         score=round(1 / (1 + mean(distances.values())), 2),
         shared_pairs=len(shared_codes),
-        pairs=details(attempt, distances),
+        pairs=pair_details(attempt, distances),
     )
 
 
@@ -120,7 +122,7 @@ def rank_of(shared: list[str], durations: dict[str, float]) -> dict[str, int]:
     return {pair_code: index for index, pair_code in enumerate(ordered)}
 
 
-def alike(first: float, second: float, tolerance: float) -> bool:
+def within_tolerance(first: float, second: float, tolerance: float) -> bool:
     return max(first, second) <= tolerance * min(first, second)
 
 
@@ -129,7 +131,7 @@ def a_measure(first: dict[str, float], second: dict[str, float], tolerance: floa
     if len(shared) < 2:
         return None
 
-    similar = sum(alike(first[code], second[code], tolerance) for code in shared)
+    similar = sum(within_tolerance(first[code], second[code], tolerance) for code in shared)
     return 1 - similar / len(shared)
 
 
@@ -160,22 +162,23 @@ def score_gunetti_picardi(
     if not sample_distances:
         return MethodScore(score=None, shared_pairs=len(shared_codes), pairs=[])
 
-    off_shares = {
+    off_share_by_pair = {
         code: mean(
-            not alike(durations[code], sample[code], settings.ratio_tolerance)
+            not within_tolerance(durations[code], sample[code], settings.ratio_tolerance)
             for sample in profile
             if code in sample
         )
         for code in shared_codes
     }
+
     return MethodScore(
         score=round(1 - mean(sample_distances), 2),
         shared_pairs=len(shared_codes),
-        pairs=details(attempt, off_shares),
+        pairs=pair_details(attempt, off_share_by_pair),
     )
 
 
-def details(attempt: Sample, values: dict[str, float]) -> list[PairDetail]:
+def pair_details(attempt: Sample, values: dict[str, float]) -> list[PairDetail]:
     return [
         PairDetail(pair_code, attempt[pair_code][0].label, round(values[pair_code], 2))
         for pair_code in sorted(values, key=values.__getitem__, reverse=True)
@@ -192,9 +195,7 @@ METHODS: dict[MethodName, Method] = {
 def method_leave_one_out_scores(
     method: Method, samples: list[Sample], settings: VerifierSettings
 ) -> list[float | None]:
-    return [
-        method.score(
-            sample, method.build(samples[:index] + samples[index + 1 :], settings), settings
-        ).score
-        for index, sample in enumerate(samples)
-    ]
+    return leave_one_out(
+        samples,
+        lambda sample, others: method.score(sample, method.build(others, settings), settings).score,
+    )

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from statistics import mean, median
 from typing import Literal
@@ -73,6 +74,7 @@ def group_timings(samples: list[Sample]) -> dict[str, list[DigraphTiming]]:
     for sample in samples:
         for pair_code, timings in sample.items():
             timings_by_pair[pair_code].extend(timings)
+
     return timings_by_pair
 
 
@@ -171,13 +173,21 @@ def score_attempt(
     )
 
 
+def leave_one_out(
+    samples: list[Sample], score_left_out: Callable[[Sample, list[Sample]], float | None]
+) -> list[float | None]:
+    return [
+        score_left_out(sample, samples[:index] + samples[index + 1 :])
+        for index, sample in enumerate(samples)
+    ]
+
+
 def leave_one_out_scores(
     samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> list[float | None]:
-    return [
-        score_attempt(sample, build_profile(samples[:index] + samples[index + 1 :]), settings).score
-        for index, sample in enumerate(samples)
-    ]
+    return leave_one_out(
+        samples, lambda sample, others: score_attempt(sample, build_profile(others), settings).score
+    )
 
 
 def threshold_from(scores: list[float | None], settings: VerifierSettings) -> float:

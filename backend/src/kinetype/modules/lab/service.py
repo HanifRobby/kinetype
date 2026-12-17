@@ -49,6 +49,7 @@ def method_threshold(
 ) -> MethodThreshold:
     scores = method_leave_one_out_scores(METHODS[name], enrollment, settings)
     usable_scores = [score for score in scores if score is not None]
+
     return MethodThreshold(
         value=threshold_from(scores, settings),
         method="leave_one_out" if len(usable_scores) >= 2 else "fallback",
@@ -70,6 +71,7 @@ def run_method(
         attempt_id: method.score(digraphs, profile, settings).score
         for attempt_id, digraphs in attempts.items()
     }
+
     return MethodReplay(
         name=name,
         threshold=threshold,
@@ -87,6 +89,7 @@ def run_method(
 
 def with_disagreements(run: MethodReplay, baseline: MethodReplay) -> MethodReplay:
     baseline_decisions = {attempt.id: attempt.accepted for attempt in baseline.attempts}
+
     return run.model_copy(
         update={
             "disagreements": [
