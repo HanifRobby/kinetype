@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, Request, status
 STAGE_KEY = "stage"
 USER_ID_KEY = "user_id"
 CHALLENGE_SENTENCE_KEY = "challenge_sentence_id"
+SOMEONE_ELSE_SENTENCE_KEY = "someone_else_sentence_id"
 FAILED_ATTEMPTS_KEY = "failed_attempts"
 
 
@@ -38,16 +39,18 @@ def clear_session(request: Request) -> None:
     request.session.clear()
 
 
-def remember_challenge_sentence(request: Request, sentence_id: int) -> None:
-    request.session[CHALLENGE_SENTENCE_KEY] = sentence_id
+def remember_challenge_sentence(
+    request: Request, sentence_id: int, key: str = CHALLENGE_SENTENCE_KEY
+) -> None:
+    request.session[key] = sentence_id
 
 
-def forget_challenge_sentence(request: Request) -> None:
-    request.session.pop(CHALLENGE_SENTENCE_KEY, None)
+def forget_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KEY) -> None:
+    request.session.pop(key, None)
 
 
-def issued_challenge_sentence(request: Request) -> int | None:
-    return request.session.get(CHALLENGE_SENTENCE_KEY)
+def issued_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KEY) -> int | None:
+    return request.session.get(key)
 
 
 def failed_attempts(request: Request) -> int:

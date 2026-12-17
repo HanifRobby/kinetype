@@ -16,6 +16,7 @@ from kinetype.modules.inspector.router import router as inspector_router
 from kinetype.modules.lab.router import router as lab_router
 from kinetype.modules.profile.router import router as profile_router
 from kinetype.modules.sentences import service as sentences_service
+from kinetype.modules.someone_else.router import router as someone_else_router
 from kinetype.settings import Settings, get_settings
 
 MAX_BODY_SIZE = 1_000_000
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(lab_router)
     app.include_router(inspector_router)
     app.include_router(export_router)
+    app.include_router(someone_else_router)
 
     if settings.frontend_dist:
         app.frontend("/", directory=settings.frontend_dist)
