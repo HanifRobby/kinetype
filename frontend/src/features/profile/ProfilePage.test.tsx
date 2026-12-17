@@ -7,6 +7,7 @@ import type {
   AttemptSummary,
   PairComparisonView,
   ProfileSummary,
+  SampleSummary,
 } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { ProfilePage } from './ProfilePage'
@@ -70,6 +71,11 @@ const details: Record<string, AttemptResult> = {
   '/api/attempts/8': attemptResult(8, 0.43, [pair('q→u', 3)]),
 }
 
+const samples: SampleSummary[] = [
+  { id: 31, created_at: '2026-12-08T11:50:00Z', sentence: 'The quick fox', key_count: 52 },
+  { id: 32, created_at: '2026-12-08T11:52:00Z', sentence: 'A calm river', key_count: 48 },
+]
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
@@ -101,6 +107,10 @@ function renderProfile({
         return jsonResponse({ detail: 'Server error' }, 500)
       }
       return jsonResponse(profileForTest)
+    }
+
+    if (path === '/api/inspect/samples') {
+      return jsonResponse(samples)
     }
 
     if (path === '/api/attempts') {
@@ -196,6 +206,29 @@ describe('ProfilePage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/attempts/8', expect.anything())
     expect(pairLabels()).toEqual(['q→u'])
     expect(screen.getByText('far off')).toBeInTheDocument()
+  })
+
+  it('links the selected check to its keystrokes', async () => {
+    renderProfile()
+
+    await screen.findByRole('heading', { name: 'Why this check scored 0.82' })
+
+    expect(screen.getByRole('link', { name: 'Inspect keystrokes' })).toHaveAttribute(
+      'href',
+      '/inspect/attempt/9',
+    )
+  })
+
+  it('lists the enrollment samples with links to their keystrokes', async () => {
+    renderProfile()
+
+    const list = await screen.findByRole('region', { name: 'Enrollment samples' })
+
+    expect(await within(list).findByText('The quick fox')).toBeInTheDocument()
+    expect(within(list).getByText(/52 keys/)).toBeInTheDocument()
+    expect(
+      within(list).getByRole('link', { name: 'Inspect keystrokes of sample 2' }),
+    ).toHaveAttribute('href', '/inspect/sample/32')
   })
 
   it('show all reveals every pair', async () => {

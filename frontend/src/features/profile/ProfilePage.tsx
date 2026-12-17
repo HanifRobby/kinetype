@@ -14,6 +14,7 @@ import { Spinner } from '../../shared/ui/Spinner'
 import { AttemptList } from './AttemptList'
 import { CheckDetails } from './CheckDetails'
 import styles from './ProfilePage.module.css'
+import { SampleList } from './SampleList'
 
 const enrollmentSentences = 5
 
@@ -110,6 +111,8 @@ export function ProfilePage() {
           <CheckDetails key={selectedId} attemptId={selectedId} />
         </div>
       )}
+
+      <SampleList />
     </PageShell>
   )
 }
