@@ -24,6 +24,17 @@ uv run pytest -q
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
+### Demo data
+
+Create a demo user with a built profile and a few verified and rejected checks over the last week:
+
+```bash
+cd backend
+uv run kinetype-seed
+```
+
+Sign in as `demo` with password `demo-typing`. The command stops if the user exists. Run `uv run kinetype-seed --reset` to replace the demo user. Other users stay untouched.
+
 ## Frontend
 
 Needs Node 22.12 or later. Start the backend on port 8000 first; the dev server proxies `/api` to it.

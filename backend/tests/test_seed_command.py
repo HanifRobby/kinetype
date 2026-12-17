@@ -1,0 +1,38 @@
+import pytest
+from sqlmodel import Session
+
+from kinetype.database import build_engine
+from kinetype.modules.demo import service as demo_service
+from kinetype.modules.identity import service as identity_service
+from kinetype.seed import main
+from kinetype.settings import get_settings
+
+
+@pytest.fixture
+def database_url(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path / 'seed.db'}"
+    monkeypatch.setenv("KINETYPE_SECRET_KEY", "test")
+    monkeypatch.setenv("KINETYPE_DATABASE_URL", url)
+    get_settings.cache_clear()
+    yield url
+    get_settings.cache_clear()
+
+
+def demo_user_exists(url: str) -> bool:
+    with Session(build_engine(url)) as db:
+        return identity_service.find_user_by_username(db, demo_service.DEMO_USERNAME) is not None
+
+
+def test_creates_demo_user_in_configured_database(database_url, capsys):
+    assert main([]) == 0
+
+    assert demo_user_exists(database_url)
+    assert demo_service.DEMO_USERNAME in capsys.readouterr().out
+
+
+def test_refuses_second_run_and_allows_reset(database_url, capsys):
+    main([])
+
+    assert main([]) == 1
+    assert "--reset" in capsys.readouterr().err
+    assert main(["--reset"]) == 0

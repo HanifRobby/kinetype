@@ -56,6 +56,11 @@ def find_user(db: Session, user_id: int) -> User | None:
     return db.get(User, user_id)
 
 
+def delete_user(db: Session, user_id: int) -> None:
+    db.delete(get_user(db, user_id))
+    db.commit()
+
+
 def set_threshold(db: Session, user_id: int, threshold: float | None) -> None:
     user = get_user(db, user_id)
     user.threshold = threshold

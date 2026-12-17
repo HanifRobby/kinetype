@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlmodel import Session
 
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
@@ -61,7 +63,9 @@ def profile_threshold(db: Session, user_id: int, submission: TypingSubmission) -
     return compute_threshold([*enrollment_digraphs(db, user_id), submitted_digraphs])
 
 
-def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> EnrollmentProgress:
+def submit_sample(
+    db: Session, user_id: int, submission: TypingSubmission, created_at: datetime | None = None
+) -> EnrollmentProgress:
     used_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     user = identity_service.get_user(db, user_id)
     if identity_service.is_enrolled(user) or len(used_ids) >= REQUIRED_SAMPLES:
@@ -80,7 +84,7 @@ def submit_sample(db: Session, user_id: int, submission: TypingSubmission) -> En
     threshold = profile_threshold(db, user_id, submission) if profile_ready else None
 
     samples_service.add_sample(
-        db, user_id, sentence.id, "enroll", submission.typed_text, submission.events
+        db, user_id, sentence.id, "enroll", submission.typed_text, submission.events, created_at
     )
     if threshold is None:
         db.commit()
