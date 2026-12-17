@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
-import type { ChallengeOutcome, ChallengeSentence } from '../../shared/api/types'
+import type { ChallengeOutcome } from '../../shared/api/types'
 import { useSession } from '../../shared/session/useSession'
-import { countTypos } from '../../shared/typing/countTypos'
 import { SentenceDisplay } from '../../shared/typing/SentenceDisplay'
 import { TypingStage } from '../../shared/typing/TypingStage'
-import { useKeystrokeCapture } from '../../shared/typing/useKeystrokeCapture'
 import { AttemptPips } from '../../shared/ui/AttemptPips'
 import { Button } from '../../shared/ui/Button'
 import { Alert } from '../../shared/ui/Alert'
@@ -19,6 +17,7 @@ import { fetchChallenge, submitChallenge } from './challengeApi'
 import styles from './ChallengePage.module.css'
 import type { ResultState } from './resultState'
 import { HiddenRhythmNote, TypoRules } from './TypingNotes'
+import { useTypingCheck } from './useTypingCheck'
 
 const totalAttempts = 3
 const tooManyTypos =
@@ -29,57 +28,33 @@ const lockedOutMessage = 'Too many attempts. Sign in again.'
 export function ChallengePage() {
   const { verified: practice, refresh } = useSession()
   const navigate = useNavigate()
-  const inputRef = useRef<HTMLInputElement>(null)
 
-  const [challenge, setChallenge] = useState<ChallengeSentence | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [alertMessage, setAlertMessage] = useState<string>()
-  const [typoLimitHit, setTypoLimitHit] = useState(false)
+  const goToEnrollment = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError && error.status === 409)) {
+        return false
+      }
 
-  const sentence = challenge?.text ?? ''
-  const { typedText, events, isComplete, inputProps, reset } = useKeystrokeCapture(sentence)
-
-  const loadChallenge = useCallback(
-    () =>
-      fetchChallenge().then(
-        (nextChallenge) => {
-          setChallenge(nextChallenge)
-          return true
-        },
-        (error: unknown) => {
-          if (error instanceof ApiError && error.status === 409) {
-            navigate('/enroll')
-          } else {
-            setChallenge(null)
-            setLoadFailed(true)
-          }
-
-          return false
-        },
-      ),
+      navigate('/enroll')
+      return true
+    },
     [navigate],
   )
 
-  useEffect(() => {
-    void loadChallenge()
-  }, [loadChallenge])
-
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [challenge])
-
-  function retryLoad() {
-    setLoadFailed(false)
-    reset()
-    void loadChallenge()
-  }
-
-  function restart(message: string) {
-    setAlertMessage(message)
-    reset()
-    inputRef.current?.focus()
-  }
+  const check = useTypingCheck(fetchChallenge, goToEnrollment)
+  const {
+    sentence: challenge,
+    loadFailed,
+    busy,
+    alertMessage,
+    typoLimitHit,
+    inputRef,
+    inputProps,
+    typedText,
+    isComplete,
+    typos,
+    retryLoad,
+  } = check
 
   async function handleOutcome(outcome: ChallengeOutcome) {
     if (outcome.status === 'locked_out') {
@@ -99,51 +74,22 @@ export function ChallengePage() {
     }
 
     if (outcome.status === 'too_many_typos') {
-      setTypoLimitHit(true)
-      restart(tooManyTypos)
+      check.rejectTypos(tooManyTypos)
       return
     }
 
     if (outcome.status === 'not_enough_data') {
-      if (await loadChallenge()) {
-        restart(notEnoughData)
-      }
+      await check.loadNewSentence(notEnoughData)
       return
     }
 
-    setAlertMessage(genericErrorMessage)
+    check.showAlert(genericErrorMessage)
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!challenge || !isComplete || busy) {
-      return
-    }
-
-    setBusy(true)
-    setAlertMessage(undefined)
-    setTypoLimitHit(false)
-
-    try {
-      await handleOutcome(
-        await submitChallenge({
-          sentence_id: challenge.sentence_id,
-          typed_text: typedText,
-          events,
-        }),
-      )
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 422) {
-        restart(error.detail)
-      } else {
-        setAlertMessage(genericErrorMessage)
-      }
-    }
-
-    setBusy(false)
+    void check.submit(async (submission) => handleOutcome(await submitChallenge(submission)))
   }
-
-  const typos = countTypos(typedText, sentence.slice(0, typedText.length))
 
   return (
     <PageShell headerMode={practice ? 'app' : 'pending'} grid>
@@ -158,7 +104,7 @@ export function ChallengePage() {
       {loadFailed && <LoadError message="Could not load the sentence." onRetry={retryLoad} />}
 
       {challenge && (
-        <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
+        <form className={styles.form} onSubmit={handleSubmit}>
           <TypingStage
             inputRef={inputRef}
             inputProps={inputProps}

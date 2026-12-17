@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { ApiError } from '../../shared/api/client'
-import type { SomeoneElseOutcome, SomeoneElseSentence } from '../../shared/api/types'
+import type { SomeoneElseOutcome } from '../../shared/api/types'
 import { useSession } from '../../shared/session/useSession'
-import { countTypos } from '../../shared/typing/countTypos'
 import { SentenceDisplay } from '../../shared/typing/SentenceDisplay'
 import { TypingStage } from '../../shared/typing/TypingStage'
-import { useKeystrokeCapture } from '../../shared/typing/useKeystrokeCapture'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { LoadError } from '../../shared/ui/LoadError'
-import { genericErrorMessage } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
@@ -18,6 +14,7 @@ import { fetchSomeoneElseSentence, submitSomeoneElse } from './challengeApi'
 import styles from './ChallengePage.module.css'
 import type { ResultState } from './resultState'
 import { HiddenRhythmNote, TypoRules } from './TypingNotes'
+import { useTypingCheck } from './useTypingCheck'
 
 const tooManyTypos =
   'Too many typos to compare the rhythm. Start this sentence again. Nothing was saved.'
@@ -26,52 +23,21 @@ const notEnoughData = 'Type a little more naturally and try again'
 export function SomeoneElsePage() {
   const { session } = useSession()
   const navigate = useNavigate()
-  const inputRef = useRef<HTMLInputElement>(null)
 
-  const [sentence, setSentence] = useState<SomeoneElseSentence | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [alertMessage, setAlertMessage] = useState<string>()
-  const [typoLimitHit, setTypoLimitHit] = useState(false)
-
-  const text = sentence?.text ?? ''
-  const { typedText, events, isComplete, inputProps, reset } = useKeystrokeCapture(text)
-
-  const loadSentence = useCallback(
-    () =>
-      fetchSomeoneElseSentence().then(
-        (nextSentence) => {
-          setSentence(nextSentence)
-          return true
-        },
-        () => {
-          setSentence(null)
-          setLoadFailed(true)
-          return false
-        },
-      ),
-    [],
-  )
-
-  useEffect(() => {
-    void loadSentence()
-  }, [loadSentence])
-
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [sentence])
-
-  function retryLoad() {
-    setLoadFailed(false)
-    reset()
-    void loadSentence()
-  }
-
-  function restart(message: string) {
-    setAlertMessage(message)
-    reset()
-    inputRef.current?.focus()
-  }
+  const check = useTypingCheck(fetchSomeoneElseSentence)
+  const {
+    sentence,
+    loadFailed,
+    busy,
+    alertMessage,
+    typoLimitHit,
+    inputRef,
+    inputProps,
+    typedText,
+    isComplete,
+    typos,
+    retryLoad,
+  } = check
 
   async function handleOutcome(outcome: SomeoneElseOutcome) {
     if (outcome.result) {
@@ -81,46 +47,17 @@ export function SomeoneElsePage() {
     }
 
     if (outcome.status === 'too_many_typos') {
-      setTypoLimitHit(true)
-      restart(tooManyTypos)
+      check.rejectTypos(tooManyTypos)
       return
     }
 
-    if (await loadSentence()) {
-      restart(notEnoughData)
-    }
+    await check.loadNewSentence(notEnoughData)
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!sentence || !isComplete || busy) {
-      return
-    }
-
-    setBusy(true)
-    setAlertMessage(undefined)
-    setTypoLimitHit(false)
-
-    try {
-      await handleOutcome(
-        await submitSomeoneElse({
-          sentence_id: sentence.sentence_id,
-          typed_text: typedText,
-          events,
-        }),
-      )
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 422) {
-        restart(error.detail)
-      } else {
-        setAlertMessage(genericErrorMessage)
-      }
-    }
-
-    setBusy(false)
+    void check.submit(async (submission) => handleOutcome(await submitSomeoneElse(submission)))
   }
-
-  const typos = countTypos(typedText, text.slice(0, typedText.length))
 
   return (
     <PageShell headerMode="app" grid>
@@ -134,7 +71,7 @@ export function SomeoneElsePage() {
       {loadFailed && <LoadError message="Could not load the sentence." onRetry={retryLoad} />}
 
       {sentence && (
-        <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
+        <form className={styles.form} onSubmit={handleSubmit}>
           <TypingStage
             inputRef={inputRef}
             inputProps={inputProps}
