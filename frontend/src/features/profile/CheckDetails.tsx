@@ -7,12 +7,15 @@ import { LoadError } from '../../shared/ui/LoadError'
 import { Spinner } from '../../shared/ui/Spinner'
 import styles from './CheckDetails.module.css'
 import { PairTable } from './PairTable'
+import { TagEditor } from './TagEditor'
 
 type CheckDetailsProps = {
   attemptId: number
+  tags: string[]
+  onTagsSaved: () => void
 }
 
-export function CheckDetails({ attemptId }: CheckDetailsProps) {
+export function CheckDetails({ attemptId, tags, onTagsSaved }: CheckDetailsProps) {
   const loadAttempt = useCallback(() => fetchAttempt(attemptId), [attemptId])
   const { data: attempt, failed, retry } = useLoad(loadAttempt)
 
@@ -51,6 +54,8 @@ export function CheckDetails({ attemptId }: CheckDetailsProps) {
       </p>
 
       <PairTable pairs={attempt.pairs} />
+
+      <TagEditor attemptId={attemptId} tags={tags} onSaved={onTagsSaved} />
     </section>
   )
 }

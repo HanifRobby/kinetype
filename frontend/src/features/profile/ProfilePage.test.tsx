@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -29,10 +29,10 @@ const profile: ProfileSummary = {
 }
 
 const attempts: AttemptSummary[] = [
-  { id: 9, created_at: daysAgo(1), score: 0.82, accepted: true },
-  { id: 8, created_at: daysAgo(2), score: 0.43, accepted: false },
-  { id: 7, created_at: daysAgo(3), score: 0.77, accepted: true },
-  { id: 6, created_at: daysAgo(10), score: 0.79, accepted: true },
+  { id: 9, created_at: daysAgo(1), score: 0.82, accepted: true, tags: [] },
+  { id: 8, created_at: daysAgo(2), score: 0.43, accepted: false, tags: ['tired'] },
+  { id: 7, created_at: daysAgo(3), score: 0.77, accepted: true, tags: [] },
+  { id: 6, created_at: daysAgo(10), score: 0.79, accepted: true, tags: ['tired', 'cold-hands'] },
 ]
 
 function pair(label: string, distance: number): PairComparisonView {
@@ -85,6 +85,8 @@ type Setup = {
   profileOverrides?: Partial<ProfileSummary>
   failMe?: number
   deleteResponse?: Promise<Response>
+  listLimit?: number
+  refuseTags?: string
 }
 
 function renderProfile({
@@ -92,8 +94,13 @@ function renderProfile({
   profileOverrides = {},
   failMe = 0,
   deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
+  listLimit,
+  refuseTags,
 }: Setup = {}) {
   let meFailuresLeft = failMe
+  const tagsById = new Map(attemptList.map((attempt) => [attempt.id, attempt.tags]))
+  const withTags = (list: AttemptSummary[]) =>
+    list.map((attempt) => ({ ...attempt, tags: tagsById.get(attempt.id) ?? [] }))
   const profileForTest = { ...profile, ...profileOverrides }
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
@@ -114,7 +121,27 @@ function renderProfile({
     }
 
     if (path === '/api/attempts') {
-      return jsonResponse(attemptList)
+      return jsonResponse(withTags(attemptList).slice(0, listLimit))
+    }
+
+    if (path.startsWith('/api/attempts?tag=')) {
+      const tag = new URLSearchParams(path.split('?')[1]).get('tag') ?? ''
+      const tagged = withTags(attemptList).filter((attempt) => attempt.tags.includes(tag))
+      return jsonResponse(tagged.slice(0, listLimit))
+    }
+
+    if (path === '/api/trend') {
+      return jsonResponse(withTags(attemptList).reverse())
+    }
+
+    const tagsPath = /^\/api\/attempts\/(\d+)\/tags$/.exec(path)
+    if (tagsPath && init?.method === 'PUT') {
+      if (refuseTags) {
+        return jsonResponse({ detail: refuseTags }, 422)
+      }
+      const { tags } = JSON.parse(String(init.body)) as { tags: string[] }
+      tagsById.set(Number(tagsPath[1]), tags)
+      return jsonResponse({ tags })
     }
 
     if (path === '/api/enroll' && init?.method === 'DELETE') {
@@ -173,6 +200,15 @@ describe('ProfilePage', () => {
     renderProfile({ profileOverrides: { attempts_total: 57 } })
 
     expect(await screen.findByText('Showing the latest 4 of 57 checks')).toBeInTheDocument()
+  })
+
+  it('says how many tagged checks are listed when the tag filter is capped', async () => {
+    renderProfile({ listLimit: 1 })
+    const user = userEvent.setup()
+
+    await user.selectOptions(await screen.findByLabelText('Filter by tag'), 'tired')
+
+    expect(await screen.findByText('Showing the latest 1 of 2 tagged checks')).toBeInTheDocument()
   })
 
   it('does not say how many checks are listed when all are shown', async () => {
@@ -318,5 +354,109 @@ describe('ProfilePage', () => {
     finishDelete(new Response(null, { status: 204 }))
 
     expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
+  })
+
+  it('links to the json and csv data downloads', async () => {
+    renderProfile()
+
+    const json = await screen.findByRole('link', { name: 'Download my data (JSON)' })
+    const csv = screen.getByRole('link', { name: 'Check summary (CSV)' })
+
+    expect(json).toHaveAttribute('href', '/api/export.json')
+    expect(json).toHaveAttribute('download')
+    expect(csv).toHaveAttribute('href', '/api/export.csv')
+  })
+
+  it('filters the recent checks by tag', async () => {
+    const fetchMock = renderProfile()
+    const user = userEvent.setup()
+
+    await user.selectOptions(await screen.findByLabelText('Filter by tag'), 'tired')
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/attempts?tag=tired', expect.anything())
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /score 0\.82/ })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('button', { name: /score 0\.43/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /score 0\.79/ })).toBeInTheDocument()
+  })
+
+  it('adds a lowercase tag to the selected check', async () => {
+    const fetchMock = renderProfile()
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Add a tag'), ' Laptop-Keyboard ')
+    await user.click(screen.getByRole('button', { name: 'Add tag' }))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/attempts/9/tags',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ tags: ['laptop-keyboard'] }),
+      }),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Remove tag laptop-keyboard' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Add a tag')).toHaveValue('')
+  })
+
+  it('removes a tag from the selected check', async () => {
+    const fetchMock = renderProfile()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /score 0\.43/ }))
+    await user.click(await screen.findByRole('button', { name: 'Remove tag tired' }))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/attempts/8/tags',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ tags: [] }) }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Remove tag tired' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('shows why the server refused a tag and keeps the draft', async () => {
+    renderProfile({ refuseTags: 'Each tag has up to 24 letters, numbers and dashes.' })
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByLabelText('Add a tag'), 'two words')
+    await user.click(screen.getByRole('button', { name: 'Add tag' }))
+
+    expect(
+      await screen.findByText('Each tag has up to 24 letters, numbers and dashes.'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Add a tag')).toHaveValue('two words')
+  })
+
+  it('lists every check of the trend in a table and selects one', async () => {
+    renderProfile()
+    const user = userEvent.setup()
+
+    const table = await screen.findByRole('table', { name: 'Score of each check over time' })
+    const rows = within(table).getAllByRole('row').slice(1)
+
+    expect(rows).toHaveLength(4)
+    expect(rows[2]).toHaveTextContent('0.43')
+    expect(rows[2]).toHaveTextContent('Not verified')
+    expect(rows[0]).toHaveTextContent('tired, cold-hands')
+
+    await user.click(within(rows[2]).getByRole('button'))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Why this check scored 0.43' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the active tag in the filter after its last check loses it', async () => {
+    renderProfile({ attemptList: attempts.slice(0, 2) })
+    const user = userEvent.setup()
+
+    await user.selectOptions(await screen.findByLabelText('Filter by tag'), 'tired')
+    await user.click(await screen.findByRole('button', { name: 'Remove tag tired' }))
+
+    expect(await screen.findByText('No checks have this tag.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter by tag')).toHaveValue('tired')
   })
 })

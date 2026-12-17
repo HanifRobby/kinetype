@@ -86,6 +86,7 @@ export type AttemptSummary = {
   created_at: string
   score: number
   accepted: boolean
+  tags: string[]
 }
 
 export type Feature = 'down_down' | 'up_down' | 'hold'

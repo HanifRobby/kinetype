@@ -32,6 +32,18 @@
   cursor: default;
 }
 
+.downloads {
+  display: flex;
+  gap: var(--space-4);
+  font-size: 13px;
+}
+
+.downloads a {
+  border-radius: var(--radius-xs);
+  color: var(--accent-ink);
+  text-underline-offset: 2px;
+}
+
 .stats {
   display: flex;
   gap: var(--space-6);
