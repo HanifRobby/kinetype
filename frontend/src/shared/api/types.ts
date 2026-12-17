@@ -122,4 +122,5 @@ export type LabReplay = {
   threshold: ThresholdReplay
   attempts: AttemptReplay[]
   older_attempts: number
+  missing_samples: number
 }

@@ -42,8 +42,11 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
     current_attempts = [
         attempt for attempt in stored_attempts if attempt.created_at > profile_built_at
     ]
+    replayable_attempts = [
+        attempt for attempt in current_attempts if attempt.sample_id in challenge_samples
+    ]
     attempts = []
-    for attempt in current_attempts:
+    for attempt in replayable_attempts:
         digraphs = extract_digraphs(
             samples_service.events_of(challenge_samples[attempt.sample_id]),
             settings.outlier_gap_ms,
@@ -72,4 +75,5 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
         ),
         attempts=attempts,
         older_attempts=len(stored_attempts) - len(current_attempts),
+        missing_samples=len(current_attempts) - len(replayable_attempts),
     )

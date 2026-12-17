@@ -44,3 +44,4 @@ class LabReplay(BaseModel):
     threshold: ThresholdReplay
     attempts: list[AttemptReplay]
     older_attempts: int
+    missing_samples: int

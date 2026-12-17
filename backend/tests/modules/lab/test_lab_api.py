@@ -5,6 +5,8 @@ from conftest import (
     register_and_login,
     submission_for,
 )
+from sqlalchemy import text
+from sqlmodel import Session
 
 DEFAULT_PARAMETERS = {
     "min_shared_pairs": 10,
@@ -113,3 +115,16 @@ def test_checks_from_a_previous_profile_are_left_out(client):
     assert len(result["attempts"]) == 1
     assert result["older_attempts"] == 2
     assert result["attempts"][0]["changed"] is False
+
+
+def test_check_without_its_sample_is_left_out(client):
+    enroll_and_check_twice(client)
+    with Session(client.app.state.engine) as db:
+        db.exec(text("DELETE FROM samples WHERE id = (SELECT MIN(sample_id) FROM attempts)"))
+        db.commit()
+
+    result = replay(client)
+
+    assert len(result["attempts"]) == 1
+    assert result["missing_samples"] == 1
+    assert result["older_attempts"] == 0

@@ -8,6 +8,7 @@ import { LoadError } from '../../shared/ui/LoadError'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { ChangedDecisions } from './ChangedDecisions'
+import { LeftOutNotes } from './LeftOutNotes'
 import { fetchLabDefaults, replayAttempts } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
@@ -133,13 +134,7 @@ function Lab({ defaults }: { defaults: LabParameters }) {
       </Card>
 
       <div className={styles.results} aria-busy={pending}>
-        {replay !== null && replay.older_attempts > 0 && (
-          <p className={styles.note}>
-            {replay.older_attempts === 1
-              ? '1 older check was made with a previous profile and is left out.'
-              : `${replay.older_attempts} older checks were made with a previous profile and are left out.`}
-          </p>
-        )}
+        {replay !== null && <LeftOutNotes replay={replay} />}
 
         <Results replay={replay} failed={failed} pending={pending} onRetry={retry} />
       </div>

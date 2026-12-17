@@ -40,6 +40,7 @@ const replay: LabReplay = {
   },
   attempts: [attempt(3, 0.82, 0.85), attempt(2, 0.63, 0.64), attempt(1, 0.3, null)],
   older_attempts: 0,
+  missing_samples: 0,
 }
 
 function renderLab(replayed: LabReplay = replay) {
@@ -164,6 +165,14 @@ describe('LabPage', () => {
 
     expect(
       await screen.findByText('4 older checks were made with a previous profile and are left out.'),
+    ).toBeInTheDocument()
+  })
+
+  it('notes checks whose keystrokes are missing', async () => {
+    renderLab({ ...replay, missing_samples: 2 })
+
+    expect(
+      await screen.findByText('2 checks have no stored keystrokes and are left out.'),
     ).toBeInTheDocument()
   })
 
