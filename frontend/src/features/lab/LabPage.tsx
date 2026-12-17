@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Feature, LabDefaults, LabParameters, LabReplay } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
 import { Button } from '../../shared/ui/Button'
@@ -9,15 +9,15 @@ import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { ChangedDecisions } from './ChangedDecisions'
 import { LeftOutNotes } from './LeftOutNotes'
-import { fetchLabDefaults, replayAttempts } from './labApi'
+import { fetchLabDefaults } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
 import { featureFields, parameterFields } from './parameterFields'
 import { ScoreStrip } from './ScoreStrip'
 import { ThresholdSummary } from './ThresholdSummary'
+import { useReplay } from './useReplay'
 
 export const minimumAttempts = 3
-export const replayDelayMs = 300
 
 export function LabPage() {
   const { data: defaults, failed, retry } = useLoad(fetchLabDefaults)
@@ -46,44 +46,8 @@ type LabProps = {
 
 function Lab({ defaults, bounds }: LabProps) {
   const [parameters, setParameters] = useState(defaults)
-  const [replay, setReplay] = useState<LabReplay | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [settledFor, setSettledFor] = useState<LabParameters | null>(null)
-  const [requestCount, setRequestCount] = useState(0)
-  const pending = settledFor !== parameters
+  const { replay, failed, pending, retry } = useReplay(parameters)
   const isDefault = JSON.stringify(parameters) === JSON.stringify(defaults)
-
-  useEffect(() => {
-    let current = true
-    const timer = setTimeout(() => {
-      replayAttempts(parameters).then(
-        (replayed) => {
-          if (current) {
-            setReplay(replayed)
-            setFailed(false)
-            setSettledFor(parameters)
-          }
-        },
-        () => {
-          if (current) {
-            setFailed(true)
-            setSettledFor(parameters)
-          }
-        },
-      )
-    }, replayDelayMs)
-
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [parameters, requestCount])
-
-  function retry() {
-    setFailed(false)
-    setSettledFor(null)
-    setRequestCount((count) => count + 1)
-  }
 
   function toggleFeature(feature: Feature) {
     const isOn = (item: Feature) =>
