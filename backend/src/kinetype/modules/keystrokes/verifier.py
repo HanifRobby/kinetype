@@ -1,10 +1,15 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from statistics import mean, median
+from typing import Literal
 
 from kinetype.modules.keystrokes.features import DigraphTiming
 
 Sample = dict[str, list[DigraphTiming]]
+
+Feature = Literal["down_down", "up_down", "hold"]
+
+ALL_FEATURES: frozenset[Feature] = frozenset({"down_down", "up_down", "hold"})
 
 
 @dataclass(frozen=True)
@@ -16,6 +21,7 @@ class VerifierSettings:
     threshold_margin: float = 0.05
     fallback_threshold: float = 0.6
     outlier_gap_ms: float = 1500
+    features: frozenset[Feature] = ALL_FEATURES
 
 
 DEFAULT_VERIFIER_SETTINGS = VerifierSettings()
@@ -86,26 +92,27 @@ def build_profile(samples: list[Sample]) -> Profile:
 def pair_distance(
     timings: list[DigraphTiming], pair_profile: PairProfile, settings: VerifierSettings
 ) -> float:
-    features = (
-        (
+    features = {
+        "down_down": (
             mean(timing.down_down for timing in timings),
             pair_profile.median_down_down,
             pair_profile.mad_down_down,
         ),
-        (
+        "up_down": (
             mean(timing.up_down for timing in timings),
             pair_profile.median_up_down,
             pair_profile.mad_up_down,
         ),
-        (
+        "hold": (
             mean(timing.hold_first for timing in timings),
             pair_profile.median_hold,
             pair_profile.mad_hold,
         ),
-    )
+    }
     return mean(
         min(abs(value - center) / (mad + settings.mad_epsilon_ms), settings.distance_clip)
-        for value, center, mad in features
+        for feature, (value, center, mad) in features.items()
+        if feature in settings.features
     )
 
 
@@ -158,16 +165,19 @@ def score_attempt(
     )
 
 
+def leave_one_out_scores(
+    samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
+) -> list[float | None]:
+    return [
+        score_attempt(sample, build_profile(samples[:index] + samples[index + 1 :]), settings).score
+        for index, sample in enumerate(samples)
+    ]
+
+
 def compute_threshold(
     samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> float:
-    scores = []
-    for index, sample in enumerate(samples):
-        other_samples = samples[:index] + samples[index + 1 :]
-        score = score_attempt(sample, build_profile(other_samples), settings).score
-        if score is not None:
-            scores.append(score)
-
+    scores = [score for score in leave_one_out_scores(samples, settings) if score is not None]
     if len(scores) < 2:
         return settings.fallback_threshold
 
