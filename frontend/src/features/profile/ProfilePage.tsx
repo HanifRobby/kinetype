@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { fetchAttempts, fetchProfile } from '../../shared/api/profileApi'
 import { useLoad } from '../../shared/api/useLoad'
 import { formatDay } from '../../shared/format/formatDate'
@@ -62,6 +63,10 @@ export function ProfilePage() {
               Rebuild your profile
             </button>
             .
+          </p>
+          <p className={styles.subtitle}>
+            Curious how other verifier settings would decide your checks? Open the{' '}
+            <Link to="/lab">verifier lab</Link>.
           </p>
         </div>
 

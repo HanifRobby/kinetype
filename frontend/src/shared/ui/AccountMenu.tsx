@@ -104,9 +104,9 @@ export function AccountMenu() {
     }
   }
 
-  function goToProfile() {
+  function goTo(path: string) {
     closeAndFocusTrigger()
-    navigate('/profile')
+    navigate(path)
   }
 
   async function signOutAndLeave() {
@@ -151,7 +151,7 @@ export function AccountMenu() {
             onKeyDown={handleMenuKeyDown}
           >
             {verified && (
-              <AccountMenuItem onClick={goToProfile}>
+              <AccountMenuItem onClick={() => goTo('/profile')}>
                 <svg {...iconProps}>
                   <circle cx="12" cy="8" r="4" />
                   <path d="M4 21a8 8 0 0 1 16 0" />
@@ -169,6 +169,17 @@ export function AccountMenu() {
                   <path d="M3 21v-5h5" />
                 </svg>
                 Rebuild typing profile
+              </AccountMenuItem>
+            )}
+
+            {verified && (
+              <AccountMenuItem onClick={() => goTo('/lab')}>
+                <svg {...iconProps}>
+                  <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" />
+                  <path d="M8.5 2h7" />
+                  <path d="M7 16h10" />
+                </svg>
+                Verifier lab
               </AccountMenuItem>
             )}
 
