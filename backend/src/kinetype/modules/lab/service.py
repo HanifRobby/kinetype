@@ -5,9 +5,11 @@ from sqlmodel import Session
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.keystrokes.events import KeyEvent
 from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.verifier import (
     DEFAULT_VERIFIER_SETTINGS,
+    Profile,
     VerifierSettings,
     build_profile,
     compute_threshold,
@@ -23,6 +25,27 @@ def to_settings(parameters: LabParameters) -> VerifierSettings:
         DEFAULT_VERIFIER_SETTINGS,
         **parameters.model_dump(exclude={"features"}),
         features=frozenset(parameters.features),
+    )
+
+
+def replay_attempt(
+    attempt: challenge_service.Attempt,
+    events: list[KeyEvent],
+    profile: Profile,
+    threshold: float,
+    settings: VerifierSettings,
+) -> AttemptReplay:
+    digraphs = extract_digraphs(events, settings.outlier_gap_ms)
+    new_score = score_attempt(digraphs, profile, settings).score
+    new_accepted = None if new_score is None else new_score >= threshold
+    return AttemptReplay(
+        id=attempt.id,
+        created_at=attempt.created_at,
+        original_score=attempt.score,
+        original_accepted=attempt.accepted,
+        new_score=new_score,
+        new_accepted=new_accepted,
+        changed=new_accepted != attempt.accepted,
     )
 
 
@@ -45,25 +68,16 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
     replayable_attempts = [
         attempt for attempt in current_attempts if attempt.sample_id in challenge_samples
     ]
-    attempts = []
-    for attempt in replayable_attempts:
-        digraphs = extract_digraphs(
+    attempts = [
+        replay_attempt(
+            attempt,
             samples_service.events_of(challenge_samples[attempt.sample_id]),
-            settings.outlier_gap_ms,
+            profile,
+            threshold,
+            settings,
         )
-        new_score = score_attempt(digraphs, profile, settings).score
-        new_accepted = None if new_score is None else new_score >= threshold
-        attempts.append(
-            AttemptReplay(
-                id=attempt.id,
-                created_at=attempt.created_at,
-                original_score=attempt.score,
-                original_accepted=attempt.accepted,
-                new_score=new_score,
-                new_accepted=new_accepted,
-                changed=new_accepted != attempt.accepted,
-            )
-        )
+        for attempt in replayable_attempts
+    ]
 
     return LabReplay(
         threshold=ThresholdReplay(
