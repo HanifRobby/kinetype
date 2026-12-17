@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router'
 import { fetchAttempt } from '../../shared/api/attemptsApi'
 import { useLoad } from '../../shared/api/useLoad'
 import { formatDateTime } from '../../shared/format/formatDate'
@@ -35,7 +36,12 @@ export function CheckDetails({ attemptId }: CheckDetailsProps) {
     <section className={styles.details}>
       <div className={styles.heading}>
         <h2>Why this check scored {attempt.score.toFixed(2)}</h2>
-        <span className={styles.when}>{formatDateTime(attempt.created_at)}</span>
+        <span className={styles.when}>
+          {formatDateTime(attempt.created_at)}
+          <Link to={`/inspect/attempt/${attempt.id}`} className={styles.inspect}>
+            Inspect keystrokes
+          </Link>
+        </span>
       </div>
 
       <p className={styles.explain}>

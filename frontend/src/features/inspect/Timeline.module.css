@@ -1,0 +1,123 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--label);
+}
+
+.zoom input {
+  width: 180px;
+  accent-color: var(--accent);
+}
+
+.zoomValue {
+  width: 40px;
+  font: var(--meta);
+  color: var(--ink-muted);
+}
+
+.legend {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--caption);
+  color: var(--ink-muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.swatch {
+  width: 14px;
+  height: 8px;
+  border-radius: var(--radius-xs);
+}
+
+.swatchKey {
+  background: var(--accent-ink);
+}
+
+.swatchOverlap {
+  background: var(--ink);
+}
+
+.swatchSkipped {
+  background: var(--line-control);
+}
+
+.readout {
+  min-height: 20px;
+  font: var(--meta);
+  color: var(--ink);
+}
+
+.scroll {
+  overflow-x: auto;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.chart {
+  display: block;
+}
+
+.gridLine {
+  stroke: var(--line);
+}
+
+.tick {
+  fill: var(--ink-muted);
+  font: var(--meta);
+}
+
+.bar {
+  cursor: default;
+  outline: none;
+}
+
+.key {
+  fill: var(--accent-ink);
+}
+
+.skipped {
+  fill: var(--line-control);
+}
+
+.overlap {
+  fill: var(--ink);
+}
+
+.label {
+  fill: var(--ink-muted);
+  font: 400 11px / 1 var(--font-mono);
+}
+
+.bar:focus-visible rect:first-child,
+.active rect:first-child {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+
+.bar:focus-visible .label,
+.active .label {
+  fill: var(--ink);
+}

@@ -22,6 +22,7 @@ export function useKeystrokeCapture(sentence: string) {
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.repeat) {
+      event.preventDefault()
       return
     }
 

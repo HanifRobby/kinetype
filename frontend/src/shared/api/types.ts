@@ -138,3 +138,73 @@ export type LabReplay = {
   older_attempts: number
   missing_samples: number
 }
+
+export type InspectedEvent = KeyEvent & {
+  hold_ms: number
+  verifier_skips: boolean
+}
+
+export type Overlap = {
+  first_index: number
+  second_index: number
+  overlap_ms: number
+}
+
+export type HistogramBin = {
+  start_ms: number
+  count: number
+}
+
+export type AnomalyKind =
+  'zero_hold' | 'modifier' | 'backspace' | 'dead_or_unidentified' | 'long_pause'
+
+export type Anomaly = {
+  kind: AnomalyKind
+  event_indices: number[]
+  verifier_skips: boolean
+}
+
+export type PairStatus =
+  | 'used'
+  | 'not_in_profile'
+  | 'too_few_shared_pairs'
+  | 'excluded_key'
+  | 'long_pause'
+
+export type QuantizationEstimate = {
+  step_ms: number | null
+  concentration: number
+  interval_count: number
+}
+
+export type InspectedPair = {
+  first_index: number
+  pair_code: string
+  label: string
+  down_down_ms: number
+  status: PairStatus
+}
+
+export type Inspection = {
+  source: 'attempt' | 'sample'
+  id: number
+  created_at: string
+  sentence: string
+  typed_text: string
+  events: InspectedEvent[]
+  overlaps: Overlap[]
+  down_down_histogram: HistogramBin[]
+  up_down_histogram: HistogramBin[]
+  quantization: QuantizationEstimate | null
+  timestamp_resolution_ms: number
+  gap_limit_ms: number
+  anomalies: Anomaly[]
+  pairs: InspectedPair[]
+}
+
+export type SampleSummary = {
+  id: number
+  created_at: string
+  sentence: string
+  key_count: number
+}

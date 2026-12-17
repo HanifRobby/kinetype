@@ -1,0 +1,57 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  font: var(--label);
+}
+
+.count {
+  font: var(--meta);
+  color: var(--ink-muted);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.bar {
+  fill: var(--accent-ink);
+}
+
+.step {
+  stroke: var(--line-control);
+  stroke-dasharray: 2 3;
+}
+
+.axis {
+  stroke: var(--line-control);
+}
+
+.tick {
+  fill: var(--ink-muted);
+  font: var(--meta);
+}
+
+.hit {
+  fill: none;
+  pointer-events: all;
+}
+
+.help {
+  font: var(--caption);
+  color: var(--ink-muted);
+}
+
+.active {
+  fill: var(--ink);
+}
