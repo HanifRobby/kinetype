@@ -4,7 +4,7 @@ import { Card } from '../../shared/ui/Card'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import styles from './LabPage.module.css'
 
-function Decision({ score, accepted }: { score: number | null; accepted: boolean | null }) {
+export function Decision({ score, accepted }: { score: number | null; accepted: boolean | null }) {
   if (score === null || accepted === null) {
     return <span className={styles.muted}>No score</span>
   }

@@ -91,6 +91,8 @@ export type AttemptSummary = {
 
 export type Feature = 'down_down' | 'up_down' | 'hold'
 
+export type MethodName = 'median_mad' | 'scaled_manhattan' | 'gunetti_picardi'
+
 export type LabParameters = {
   min_shared_pairs: number
   distance_clip: number
@@ -98,10 +100,12 @@ export type LabParameters = {
   threshold_margin: number
   fallback_threshold: number
   outlier_gap_ms: number
+  ratio_tolerance: number
   features: Feature[]
+  methods: MethodName[]
 }
 
-export type NumericParameter = Exclude<keyof LabParameters, 'features'>
+export type NumericParameter = Exclude<keyof LabParameters, 'features' | 'methods'>
 
 export type ParameterBounds = {
   min: number
@@ -115,12 +119,28 @@ export type LabDefaults = {
   bounds: Record<NumericParameter, ParameterBounds>
 }
 
-export type ThresholdReplay = {
+export type MethodThreshold = {
   value: number
-  default_value: number
   method: 'leave_one_out' | 'fallback'
   leave_one_out_scores: Array<number | null>
   margin: number
+}
+
+export type ThresholdReplay = MethodThreshold & {
+  default_value: number
+}
+
+export type MethodAttempt = {
+  id: number
+  score: number | null
+  accepted: boolean | null
+}
+
+export type MethodReplay = {
+  name: MethodName
+  threshold: MethodThreshold
+  attempts: MethodAttempt[]
+  disagreements: number[]
 }
 
 export type AttemptReplay = {
@@ -136,6 +156,7 @@ export type AttemptReplay = {
 export type LabReplay = {
   threshold: ThresholdReplay
   attempts: AttemptReplay[]
+  methods: MethodReplay[]
   older_attempts: number
   missing_samples: number
 }

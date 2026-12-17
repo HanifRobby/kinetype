@@ -1,89 +1,13 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
-import type { AttemptReplay, LabParameters, LabReplay } from '../../shared/api/types'
-import { SessionProvider } from '../../shared/session/SessionProvider'
-import { jsonResponse } from '../../test/stubApi'
-import { LabPage } from './LabPage'
-
-const defaults: LabParameters = {
-  min_shared_pairs: 10,
-  distance_clip: 3,
-  mad_epsilon_ms: 5,
-  threshold_margin: 0.05,
-  fallback_threshold: 0.6,
-  outlier_gap_ms: 1500,
-  features: ['down_down', 'up_down', 'hold'],
-}
-
-const bounds = {
-  min_shared_pairs: { min: 1, max: 80, step: 1, whole: true },
-  distance_clip: { min: 0.5, max: 10, step: 0.5, whole: false },
-  mad_epsilon_ms: { min: 0.5, max: 50, step: 0.5, whole: false },
-  threshold_margin: { min: 0, max: 0.5, step: 0.01, whole: false },
-  fallback_threshold: { min: 0, max: 1, step: 0.01, whole: false },
-  outlier_gap_ms: { min: 200, max: 5000, step: 50, whole: false },
-}
-
-function attempt(id: number, score: number, newScore: number | null): AttemptReplay {
-  const newAccepted = newScore === null ? null : newScore >= 0.6
-  return {
-    id,
-    created_at: '2026-12-10T09:30:00Z',
-    original_score: score,
-    original_accepted: score >= 0.67,
-    new_score: newScore,
-    new_accepted: newAccepted,
-    changed: newAccepted !== score >= 0.67,
-  }
-}
-
-const replay: LabReplay = {
-  threshold: {
-    value: 0.6,
-    default_value: 0.67,
-    method: 'leave_one_out',
-    leave_one_out_scores: [0.72, 0.65, 0.8, 0.77, 0.9],
-    margin: 0.05,
-  },
-  attempts: [attempt(3, 0.82, 0.85), attempt(2, 0.63, 0.64), attempt(1, 0.3, null)],
-  older_attempts: 0,
-  missing_samples: 0,
-}
-
-function renderLab(replayed: LabReplay = replay) {
-  const fetchMock = vi.fn(async (path: string, _init?: RequestInit) => {
-    if (path === '/api/session') {
-      return jsonResponse({ stage: 'verified', username: 'ana', enrolled: true })
-    }
-
-    if (path === '/api/lab/defaults') {
-      return jsonResponse({ parameters: defaults, bounds })
-    }
-
-    return jsonResponse(replayed)
-  })
-  vi.stubGlobal('fetch', fetchMock)
-
-  render(
-    <MemoryRouter initialEntries={['/lab']}>
-      <SessionProvider>
-        <Routes>
-          <Route path="/lab" element={<LabPage />} />
-        </Routes>
-      </SessionProvider>
-    </MemoryRouter>,
-  )
-
-  return fetchMock
-}
-
-function replayBodies(fetchMock: ReturnType<typeof renderLab>) {
-  return fetchMock.mock.calls
-    .filter(([path]) => path === '/api/lab/replay')
-    .map(([, init]) => JSON.parse(String(init?.body)) as LabParameters)
-}
+import { describe, expect, it } from 'vitest'
+import {
+  labDefaults as defaults,
+  labReplay as replay,
+  renderLab,
+  replayBodies,
+  replayedAttempt as attempt,
+} from '../../test/labFixtures'
 
 describe('LabPage', () => {
   it('replays with the defaults and explains the threshold', async () => {

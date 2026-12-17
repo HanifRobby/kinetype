@@ -9,6 +9,9 @@ import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { ChangedDecisions } from './ChangedDecisions'
 import { LeftOutNotes } from './LeftOutNotes'
+import { MethodComparison } from './MethodComparison'
+import { MethodNotes } from './MethodNotes'
+import { MethodPicker } from './MethodPicker'
 import { fetchLabDefaults } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
@@ -99,6 +102,12 @@ function Lab({ defaults, bounds }: LabProps) {
           })}
         </fieldset>
 
+        <MethodPicker
+          options={defaults.methods}
+          chosen={parameters.methods}
+          onChange={(methods) => setParameters({ ...parameters, methods })}
+        />
+
         <Button variant="secondary" disabled={isDefault} onClick={() => setParameters(defaults)}>
           Reset to defaults
         </Button>
@@ -172,6 +181,10 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
       </Card>
 
       <ChangedDecisions attempts={changed} />
+
+      <MethodComparison replay={replay} />
+
+      <MethodNotes methods={replay.methods.map((method) => method.name)} />
     </>
   )
 }
