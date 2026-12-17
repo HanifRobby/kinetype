@@ -87,3 +87,38 @@ export type AttemptSummary = {
   score: number
   accepted: boolean
 }
+
+export type Feature = 'down_down' | 'up_down' | 'hold'
+
+export type LabParameters = {
+  min_shared_pairs: number
+  distance_clip: number
+  mad_epsilon_ms: number
+  threshold_margin: number
+  fallback_threshold: number
+  outlier_gap_ms: number
+  features: Feature[]
+}
+
+export type ThresholdReplay = {
+  value: number
+  default_value: number
+  method: 'leave_one_out' | 'fallback'
+  leave_one_out_scores: Array<number | null>
+  margin: number
+}
+
+export type AttemptReplay = {
+  id: number
+  created_at: string
+  original_score: number
+  original_accepted: boolean
+  new_score: number | null
+  new_accepted: boolean | null
+  changed: boolean
+}
+
+export type LabReplay = {
+  threshold: ThresholdReplay
+  attempts: AttemptReplay[]
+}

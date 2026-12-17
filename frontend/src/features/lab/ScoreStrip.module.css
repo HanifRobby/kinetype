@@ -1,0 +1,85 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rowLabel {
+  font: var(--label);
+  fill: var(--ink-muted);
+}
+
+.rail {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--line-control);
+  stroke-width: 1;
+}
+
+.tickLabel {
+  font: var(--meta);
+  fill: var(--ink-muted);
+  text-anchor: middle;
+}
+
+.threshold {
+  stroke: var(--profile);
+  stroke-width: 2;
+}
+
+.thresholdLabel {
+  text-anchor: middle;
+  font: var(--meta);
+  fill: var(--profile);
+}
+
+.link {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.linkChanged {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.accepted {
+  fill: var(--success);
+}
+
+.rejected {
+  fill: var(--surface-card);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  font: var(--caption);
+  color: var(--ink-muted);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
