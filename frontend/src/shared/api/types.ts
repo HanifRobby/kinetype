@@ -121,4 +121,5 @@ export type AttemptReplay = {
 export type LabReplay = {
   threshold: ThresholdReplay
   attempts: AttemptReplay[]
+  older_attempts: number
 }

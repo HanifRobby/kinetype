@@ -152,3 +152,7 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.note {
+  color: var(--ink-muted);
+}

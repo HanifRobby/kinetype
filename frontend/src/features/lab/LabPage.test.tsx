@@ -39,6 +39,7 @@ const replay: LabReplay = {
     margin: 0.05,
   },
   attempts: [attempt(3, 0.82, 0.85), attempt(2, 0.63, 0.64), attempt(1, 0.3, null)],
+  older_attempts: 0,
 }
 
 function renderLab(replayed: LabReplay = replay) {
@@ -156,6 +157,14 @@ describe('LabPage', () => {
     await user.type(field, '10.5')
 
     expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('notes checks made with a previous profile', async () => {
+    renderLab({ ...replay, older_attempts: 4 })
+
+    expect(
+      await screen.findByText('4 older checks were made with a previous profile and are left out.'),
+    ).toBeInTheDocument()
   })
 
   it('shows an empty state with too few checks', async () => {

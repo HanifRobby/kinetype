@@ -133,6 +133,14 @@ function Lab({ defaults }: { defaults: LabParameters }) {
       </Card>
 
       <div className={styles.results} aria-busy={pending}>
+        {replay !== null && replay.older_attempts > 0 && (
+          <p className={styles.note}>
+            {replay.older_attempts === 1
+              ? '1 older check was made with a previous profile and is left out.'
+              : `${replay.older_attempts} older checks were made with a previous profile and are left out.`}
+          </p>
+        )}
+
         <Results replay={replay} failed={failed} pending={pending} onRetry={retry} />
       </div>
     </div>

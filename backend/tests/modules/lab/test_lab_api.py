@@ -1,4 +1,10 @@
-from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
+from conftest import (
+    RHYTHM_MS,
+    enroll_one,
+    register_and_enroll,
+    register_and_login,
+    submission_for,
+)
 
 DEFAULT_PARAMETERS = {
     "min_shared_pairs": 10,
@@ -88,3 +94,22 @@ def test_lab_requires_verified_session(client):
 
     assert client.get("/api/lab/defaults").status_code == 401
     assert client.post("/api/lab/replay", json=DEFAULT_PARAMETERS).status_code == 401
+
+
+def check_once(client, seed: int, rhythm_ms: float = RHYTHM_MS) -> None:
+    challenge = client.get("/api/challenge").json()
+    client.post("/api/challenge", json=submission_for(challenge, seed, rhythm_ms))
+
+
+def test_checks_from_a_previous_profile_are_left_out(client):
+    enroll_and_check_twice(client)
+    assert client.delete("/api/enroll").status_code == 204
+    for seed in range(20, 25):
+        enroll_one(client, seed)
+    check_once(client, 30)
+
+    result = replay(client)
+
+    assert len(result["attempts"]) == 1
+    assert result["older_attempts"] == 2
+    assert result["attempts"][0]["changed"] is False
