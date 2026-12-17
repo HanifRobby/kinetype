@@ -32,13 +32,29 @@ def replay(client, **changes) -> dict:
     return response.json()
 
 
-def test_defaults_match_the_live_verifier(client):
+def test_defaults_match_the_live_verifier_and_give_the_bounds(client):
     register_and_enroll(client)
 
     response = client.get("/api/lab/defaults")
 
     assert response.status_code == 200
-    assert response.json() == DEFAULT_PARAMETERS
+    assert response.json() == {
+        "parameters": DEFAULT_PARAMETERS,
+        "bounds": {
+            "min_shared_pairs": {"min": 1, "max": 80, "step": 1, "whole": True},
+            "distance_clip": {"min": 0.5, "max": 10, "step": 0.5, "whole": False},
+            "mad_epsilon_ms": {"min": 0.5, "max": 50, "step": 0.5, "whole": False},
+            "threshold_margin": {"min": 0, "max": 0.5, "step": 0.01, "whole": False},
+            "fallback_threshold": {"min": 0, "max": 1, "step": 0.01, "whole": False},
+            "outlier_gap_ms": {"min": 200, "max": 5000, "step": 50, "whole": False},
+        },
+    }
+
+
+def test_replay_accepts_a_decimal_pause_limit(client):
+    register_and_enroll(client)
+
+    replay(client, outlier_gap_ms=1234.5)
 
 
 def test_default_parameters_reproduce_stored_scores_and_threshold(client):

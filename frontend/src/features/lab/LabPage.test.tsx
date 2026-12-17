@@ -17,6 +17,15 @@ const defaults: LabParameters = {
   features: ['down_down', 'hold', 'up_down'],
 }
 
+const bounds = {
+  min_shared_pairs: { min: 1, max: 80, step: 1, whole: true },
+  distance_clip: { min: 0.5, max: 10, step: 0.5, whole: false },
+  mad_epsilon_ms: { min: 0.5, max: 50, step: 0.5, whole: false },
+  threshold_margin: { min: 0, max: 0.5, step: 0.01, whole: false },
+  fallback_threshold: { min: 0, max: 1, step: 0.01, whole: false },
+  outlier_gap_ms: { min: 200, max: 5000, step: 50, whole: false },
+}
+
 function attempt(id: number, score: number, newScore: number | null): AttemptReplay {
   const newAccepted = newScore === null ? null : newScore >= 0.6
   return {
@@ -50,7 +59,7 @@ function renderLab(replayed: LabReplay = replay) {
     }
 
     if (path === '/api/lab/defaults') {
-      return jsonResponse(defaults)
+      return jsonResponse({ parameters: defaults, bounds })
     }
 
     return jsonResponse(replayed)
@@ -110,6 +119,19 @@ describe('LabPage', () => {
 
     await waitFor(() => expect(replayBodies(fetchMock).at(-1)).toEqual(defaults))
     expect(field).toHaveValue(1500)
+  })
+
+  it('sends a decimal pause limit', async () => {
+    const user = userEvent.setup()
+    const fetchMock = renderLab()
+    const field = await screen.findByRole('spinbutton', { name: 'Pause limit' })
+
+    await user.clear(field)
+    await user.type(field, '900.5')
+
+    await waitFor(() =>
+      expect(replayBodies(fetchMock).at(-1)).toEqual({ ...defaults, outlier_gap_ms: 900.5 }),
+    )
   })
 
   it('flags a value out of range and does not send it', async () => {

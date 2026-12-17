@@ -1,8 +1,8 @@
 import { apiRequest } from '../../shared/api/client'
-import type { LabParameters, LabReplay } from '../../shared/api/types'
+import type { LabDefaults, LabParameters, LabReplay } from '../../shared/api/types'
 
 export function fetchLabDefaults() {
-  return apiRequest<LabParameters>('/api/lab/defaults')
+  return apiRequest<LabDefaults>('/api/lab/defaults')
 }
 
 export function replayAttempts(parameters: LabParameters) {

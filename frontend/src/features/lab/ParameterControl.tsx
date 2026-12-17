@@ -1,29 +1,37 @@
 import { useId, useState } from 'react'
+import type { ParameterBounds } from '../../shared/api/types'
 import type { ParameterField } from './parameterFields'
 import styles from './ParameterControl.module.css'
 
 type ParameterControlProps = {
   field: ParameterField
+  bounds: ParameterBounds
   value: number
   defaultValue: number
   onChange: (value: number) => void
 }
 
-function isInRange(value: number, field: ParameterField) {
-  const wholeEnough = !Number.isInteger(field.step) || Number.isInteger(value)
-  return Number.isFinite(value) && wholeEnough && value >= field.min && value <= field.max
+function isAllowed(value: number, bounds: ParameterBounds) {
+  const wholeEnough = !bounds.whole || Number.isInteger(value)
+  return Number.isFinite(value) && wholeEnough && value >= bounds.min && value <= bounds.max
 }
 
-export function ParameterControl({ field, value, defaultValue, onChange }: ParameterControlProps) {
+export function ParameterControl({
+  field,
+  bounds,
+  value,
+  defaultValue,
+  onChange,
+}: ParameterControlProps) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
-  const invalid = draft !== null && !isInRange(Number(draft), field)
+  const invalid = draft !== null && !isAllowed(Number(draft), bounds)
   const unit = field.unit ? ` ${field.unit}` : ''
 
   function changeDraft(text: string) {
     setDraft(text)
     const parsed = Number(text)
-    if (text !== '' && isInRange(parsed, field)) {
+    if (text !== '' && isAllowed(parsed, bounds)) {
       onChange(parsed)
     }
   }
@@ -45,9 +53,9 @@ export function ParameterControl({ field, value, defaultValue, onChange }: Param
           type="range"
           className={styles.range}
           aria-label={`${field.label} slider`}
-          min={field.min}
-          max={field.max}
-          step={field.step}
+          min={bounds.min}
+          max={bounds.max}
+          step={bounds.step}
           value={value}
           onChange={(event) => {
             setDraft(null)
@@ -58,9 +66,9 @@ export function ParameterControl({ field, value, defaultValue, onChange }: Param
           id={id}
           type="number"
           className={styles.number}
-          min={field.min}
-          max={field.max}
-          step={field.step}
+          min={bounds.min}
+          max={bounds.max}
+          step={bounds.whole ? 1 : 'any'}
           value={draft ?? String(value)}
           aria-invalid={invalid || undefined}
           aria-describedby={`${id}-help`}
@@ -71,7 +79,7 @@ export function ParameterControl({ field, value, defaultValue, onChange }: Param
 
       <p id={`${id}-help`} className={invalid ? `${styles.help} ${styles.error}` : styles.help}>
         {invalid
-          ? `Use a ${Number.isInteger(field.step) ? 'whole number' : 'value'} from ${field.min} to ${field.max}${unit}.`
+          ? `Use a ${bounds.whole ? 'whole number' : 'value'} from ${bounds.min} to ${bounds.max}${unit}.`
           : field.explanation}
       </p>
     </div>

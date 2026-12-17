@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Feature, LabParameters, LabReplay } from '../../shared/api/types'
+import type { Feature, LabDefaults, LabParameters, LabReplay } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
 import { Button } from '../../shared/ui/Button'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
@@ -34,12 +34,17 @@ export function LabPage() {
 
       {failed && <LoadError message="The verifier settings could not load." onRetry={retry} />}
       {!failed && !defaults && <Spinner label="Loading verifier settings" />}
-      {defaults && <Lab defaults={defaults} />}
+      {defaults && <Lab defaults={defaults.parameters} bounds={defaults.bounds} />}
     </PageShell>
   )
 }
 
-function Lab({ defaults }: { defaults: LabParameters }) {
+type LabProps = {
+  defaults: LabParameters
+  bounds: LabDefaults['bounds']
+}
+
+function Lab({ defaults, bounds }: LabProps) {
   const [parameters, setParameters] = useState(defaults)
   const [replay, setReplay] = useState<LabReplay | null>(null)
   const [failed, setFailed] = useState(false)
@@ -81,9 +86,9 @@ function Lab({ defaults }: { defaults: LabParameters }) {
   }
 
   function toggleFeature(feature: Feature) {
-    const features = parameters.features.includes(feature)
-      ? parameters.features.filter((item) => item !== feature)
-      : [...parameters.features, feature].sort()
+    const isOn = (item: Feature) =>
+      item === feature ? !parameters.features.includes(item) : parameters.features.includes(item)
+    const features = defaults.features.filter(isOn)
     setParameters({ ...parameters, features })
   }
 
@@ -98,6 +103,7 @@ function Lab({ defaults }: { defaults: LabParameters }) {
           <ParameterControl
             key={field.key}
             field={field}
+            bounds={bounds[field.key]}
             value={parameters[field.key]}
             defaultValue={defaults[field.key]}
             onChange={(value) => setParameters({ ...parameters, [field.key]: value })}
@@ -108,20 +114,20 @@ function Lab({ defaults }: { defaults: LabParameters }) {
           <legend className={styles.legend}>Timings compared per key pair</legend>
           <p className={styles.help}>Default: all three. At least one stays on.</p>
 
-          {featureFields.map((feature) => {
-            const checked = parameters.features.includes(feature.key)
+          {defaults.features.map((feature) => {
+            const checked = parameters.features.includes(feature)
 
             return (
-              <label key={feature.key} className={styles.feature}>
+              <label key={feature} className={styles.feature}>
                 <input
                   type="checkbox"
                   checked={checked}
                   disabled={checked && parameters.features.length === 1}
-                  onChange={() => toggleFeature(feature.key)}
+                  onChange={() => toggleFeature(feature)}
                 />
                 <span>
-                  <span className={styles.featureLabel}>{feature.label}</span>
-                  <span className={styles.help}>{feature.explanation}</span>
+                  <span className={styles.featureLabel}>{featureFields[feature].label}</span>
+                  <span className={styles.help}>{featureFields[feature].explanation}</span>
                 </span>
               </label>
             )

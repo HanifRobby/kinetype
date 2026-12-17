@@ -2,15 +2,15 @@ from fastapi import APIRouter
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.lab import service
-from kinetype.modules.lab.schemas import LabParameters, LabReplay
+from kinetype.modules.lab.schemas import PARAMETER_BOUNDS, LabDefaults, LabParameters, LabReplay
 from kinetype.web_session import VerifiedUserIdDep
 
 router = APIRouter(prefix="/api/lab", tags=["lab"])
 
 
 @router.get("/defaults")
-def read_defaults(user_id: VerifiedUserIdDep) -> LabParameters:
-    return LabParameters()
+def read_defaults(user_id: VerifiedUserIdDep) -> LabDefaults:
+    return LabDefaults(parameters=LabParameters(), bounds=PARAMETER_BOUNDS)
 
 
 @router.post("/replay")

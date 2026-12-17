@@ -100,6 +100,18 @@ export type LabParameters = {
   features: Feature[]
 }
 
+export type ParameterBounds = {
+  min: number
+  max: number
+  step: number
+  whole: boolean
+}
+
+export type LabDefaults = {
+  parameters: LabParameters
+  bounds: Record<Exclude<keyof LabParameters, 'features'>, ParameterBounds>
+}
+
 export type ThresholdReplay = {
   value: number
   default_value: number
