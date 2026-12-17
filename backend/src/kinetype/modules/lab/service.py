@@ -139,6 +139,7 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
                 created_at=attempt.created_at,
                 original_score=attempt.score,
                 original_accepted=attempt.accepted,
+                label=attempt.label,
                 new_score=baseline_attempts[attempt.id].score,
                 new_accepted=baseline_attempts[attempt.id].accepted,
                 changed=baseline_attempts[attempt.id].accepted != attempt.accepted,

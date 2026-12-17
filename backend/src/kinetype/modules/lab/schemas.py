@@ -3,6 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.keystrokes.methods import METHOD_ORDER, MethodName
 from kinetype.modules.keystrokes.verifier import (
     DEFAULT_VERIFIER_SETTINGS,
@@ -80,6 +81,7 @@ class AttemptReplay(BaseModel):
     created_at: datetime
     original_score: float
     original_accepted: bool
+    label: AttemptLabel
     new_score: float | None
     new_accepted: bool | None
     changed: bool
