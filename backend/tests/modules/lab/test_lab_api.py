@@ -39,7 +39,11 @@ def test_defaults_match_the_live_verifier_and_give_the_bounds(client):
 
     assert response.status_code == 200
     assert response.json() == {
-        "parameters": DEFAULT_PARAMETERS,
+        "parameters": {
+            **DEFAULT_PARAMETERS,
+            "ratio_tolerance": 1.25,
+            "methods": ["median_mad", "scaled_manhattan", "gunetti_picardi"],
+        },
         "bounds": {
             "min_shared_pairs": {"min": 1, "max": 80, "step": 1, "whole": True},
             "distance_clip": {"min": 0.5, "max": 10, "step": 0.5, "whole": False},
@@ -47,6 +51,7 @@ def test_defaults_match_the_live_verifier_and_give_the_bounds(client):
             "threshold_margin": {"min": 0, "max": 0.5, "step": 0.01, "whole": False},
             "fallback_threshold": {"min": 0, "max": 1, "step": 0.01, "whole": False},
             "outlier_gap_ms": {"min": 200, "max": 5000, "step": 50, "whole": False},
+            "ratio_tolerance": {"min": 1.05, "max": 3, "step": 0.05, "whole": False},
         },
     }
 
@@ -145,3 +150,83 @@ def test_check_without_its_sample_is_left_out(client):
     assert len(result["attempts"]) == 1
     assert result["missing_samples"] == 1
     assert result["older_attempts"] == 0
+
+
+def enroll_and_check(client) -> None:
+    register_and_enroll(client)
+    for seed, rhythm_ms in ((1, 2 * RHYTHM_MS), (2, RHYTHM_MS), (3, 1.2 * RHYTHM_MS)):
+        check_once(client, seed, rhythm_ms)
+
+
+def test_replay_compares_every_method_against_its_own_threshold(client):
+    enroll_and_check(client)
+
+    result = replay(client)
+
+    methods = result["methods"]
+    assert [method["name"] for method in methods] == [
+        "median_mad",
+        "scaled_manhattan",
+        "gunetti_picardi",
+    ]
+    for method in methods:
+        threshold = method["threshold"]
+        assert len(threshold["leave_one_out_scores"]) == 5
+        assert threshold["margin"] == 0.05
+        assert [attempt["id"] for attempt in method["attempts"]] == [
+            attempt["id"] for attempt in result["attempts"]
+        ]
+        for attempt in method["attempts"]:
+            assert attempt["accepted"] == (attempt["score"] >= threshold["value"])
+
+
+def test_median_mad_method_matches_the_lab_replay(client):
+    enroll_and_check(client)
+
+    result = replay(client)
+
+    median_mad = result["methods"][0]
+    assert median_mad["threshold"]["value"] == result["threshold"]["value"]
+    assert [attempt["score"] for attempt in median_mad["attempts"]] == [
+        attempt["new_score"] for attempt in result["attempts"]
+    ]
+    assert median_mad["disagreements"] == []
+
+
+def test_disagreements_list_checks_decided_unlike_median_mad(client):
+    enroll_and_check(client)
+
+    result = replay(client, threshold_margin=0.5)
+
+    baseline = {attempt["id"]: attempt["accepted"] for attempt in result["methods"][0]["attempts"]}
+    for method in result["methods"][1:]:
+        assert method["disagreements"] == [
+            attempt["id"]
+            for attempt in method["attempts"]
+            if attempt["accepted"] != baseline[attempt["id"]]
+        ]
+
+
+def test_replay_runs_only_the_chosen_methods_plus_median_mad(client):
+    enroll_and_check(client)
+
+    result = replay(client, methods=["gunetti_picardi"])
+
+    assert [method["name"] for method in result["methods"]] == ["median_mad", "gunetti_picardi"]
+
+
+def test_replay_without_methods_or_tolerance_uses_the_defaults(client):
+    register_and_enroll(client)
+
+    response = client.post("/api/lab/replay", json=DEFAULT_PARAMETERS)
+
+    assert response.status_code == 200
+    assert len(response.json()["methods"]) == 3
+
+
+def test_unknown_method_or_tolerance_out_of_range_is_rejected(client):
+    register_and_enroll(client)
+
+    for changes in ({"methods": ["euclid"]}, {"ratio_tolerance": 1}, {"ratio_tolerance": 4}):
+        response = client.post("/api/lab/replay", json={**DEFAULT_PARAMETERS, **changes})
+        assert response.status_code == 422, changes
