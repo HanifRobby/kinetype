@@ -1,10 +1,15 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { profileResponse, stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { AccountMenu } from './AccountMenu'
+
+afterEach(() => {
+  localStorage.clear()
+  document.documentElement.dataset.theme = 'vscode-dark'
+})
 
 function renderMenu() {
   render(
@@ -56,7 +61,7 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Verifier lab' })).toHaveFocus()
 
     await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
+    expect(screen.getByRole('menuitemradio', { name: 'VS Code Dark Modern' })).toHaveFocus()
 
     await user.keyboard('{ArrowUp}{ArrowUp}')
     expect(screen.getByRole('menuitem', { name: 'Rebuild typing profile' })).toHaveFocus()
@@ -94,19 +99,63 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
   })
 
-  it('closes on outside click and shows settings as disabled', async () => {
+  it('closes on outside click', async () => {
     stubApi('verified')
     const user = userEvent.setup()
     renderMenu()
 
     await user.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
-
-    expect(screen.getByRole('menuitem', { name: /Settings/ })).toBeDisabled()
-    expect(screen.getByText('Soon')).toBeInTheDocument()
+    expect(screen.getByRole('menu')).toBeInTheDocument()
 
     await user.click(document.body)
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('lists the four themes with the current one checked', async () => {
+    stubApi('verified')
+    document.documentElement.dataset.theme = 'catppuccin-mocha'
+    await openMenu()
+
+    const themes = screen.getAllByRole('menuitemradio')
+
+    expect(themes.map((theme) => theme.textContent)).toEqual([
+      'VS Code Dark Modern',
+      'VS Code Light Modern',
+      'Catppuccin Mocha',
+      'Catppuccin Latte',
+    ])
+    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Mocha' })).toBeChecked()
+    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' })).not.toBeChecked()
+  })
+
+  it('choosing a theme applies and stores it and keeps focus on that item', async () => {
+    stubApi('verified')
+    const { user } = await openMenu()
+
+    await user.click(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' }))
+
+    expect(document.documentElement.dataset.theme).toBe('catppuccin-latte')
+    expect(localStorage.getItem('kinetype-theme')).toBe('catppuccin-latte')
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' })).toBeChecked()
+    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' })).toHaveFocus()
+  })
+
+  it('Enter on a focused theme chooses it', async () => {
+    stubApi('verified')
+    const { user } = await openMenu()
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+
+    expect(document.documentElement.dataset.theme).toBe('vscode-light')
+  })
+
+  it('shows the themes before the session is verified', async () => {
+    stubApi('password_ok')
+    await openMenu()
+
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(4)
   })
 
   it('hides your profile and rebuild typing profile before the session is verified', async () => {

@@ -96,13 +96,16 @@
   cursor: not-allowed;
 }
 
-.soon {
-  margin-left: auto;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--surface-sunken);
+.groupLabel {
+  display: block;
+  padding: var(--space-1) var(--space-3);
   color: var(--ink-muted);
-  font: var(--tag);
+  font: var(--caption);
+}
+
+.check {
+  margin-left: auto;
+  color: var(--accent-ink);
 }
 
 .separator {
