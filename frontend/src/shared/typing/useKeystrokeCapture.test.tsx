@@ -70,6 +70,19 @@ describe('useKeystrokeCapture', () => {
     expect(capturedState().events).toEqual([{ code: 'KeyE', key: 'e', down: 0, up: 600 }])
   })
 
+  it('prevents the character of an auto-repeat keydown so text and events stay in step', () => {
+    const input = renderCapture()
+    const firstPress = createEvent.keyDown(input, { code: 'KeyE', key: 'e' })
+    const repeatPress = createEvent.keyDown(input, { code: 'KeyE', key: 'e', repeat: true })
+
+    fireEvent(input, firstPress)
+    fireEvent(input, repeatPress)
+
+    expect(firstPress.defaultPrevented).toBe(false)
+    expect(repeatPress.defaultPrevented).toBe(true)
+    expect(capturedState().events).toHaveLength(1)
+  })
+
   it('blocks paste', () => {
     const input = renderCapture()
 
