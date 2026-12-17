@@ -23,6 +23,7 @@ class VerifierSettings:
     threshold_margin: float = 0.05
     fallback_threshold: float = 0.6
     outlier_gap_ms: float = 1500
+    ratio_tolerance: float = 1.25
     features: frozenset[Feature] = ALL_FEATURES
 
 
@@ -176,11 +177,15 @@ def leave_one_out_scores(
     ]
 
 
+def threshold_from(scores: list[float | None], settings: VerifierSettings) -> float:
+    usable_scores = [score for score in scores if score is not None]
+    if len(usable_scores) < 2:
+        return settings.fallback_threshold
+
+    return max(0.0, round(min(usable_scores) - settings.threshold_margin, 2))
+
+
 def compute_threshold(
     samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> float:
-    scores = [score for score in leave_one_out_scores(samples, settings) if score is not None]
-    if len(scores) < 2:
-        return settings.fallback_threshold
-
-    return max(0.0, round(min(scores) - settings.threshold_margin, 2))
+    return threshold_from(leave_one_out_scores(samples, settings), settings)
