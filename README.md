@@ -17,16 +17,12 @@ Desktop browsers only.
 
 ```bash
 cd backend
-export KINETYPE_SECRET_KEY="change-me"
+cp .env.example .env
 uv run fastapi dev
 uv run pytest -q
 ```
 
-On Windows PowerShell, set the key with:
-
-```powershell
-$env:KINETYPE_SECRET_KEY = "change-me"
-```
+Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
 ## Frontend
 
