@@ -1,0 +1,90 @@
+from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
+
+DEFAULT_PARAMETERS = {
+    "min_shared_pairs": 10,
+    "distance_clip": 3.0,
+    "mad_epsilon_ms": 5.0,
+    "threshold_margin": 0.05,
+    "fallback_threshold": 0.6,
+    "outlier_gap_ms": 1500.0,
+    "features": ["down_down", "hold", "up_down"],
+}
+
+
+def enroll_and_check_twice(client) -> None:
+    register_and_enroll(client)
+    for seed, rhythm_ms in ((1, 2 * RHYTHM_MS), (2, RHYTHM_MS)):
+        challenge = client.get("/api/challenge").json()
+        client.post("/api/challenge", json=submission_for(challenge, seed, rhythm_ms))
+
+
+def replay(client, **changes) -> dict:
+    response = client.post("/api/lab/replay", json={**DEFAULT_PARAMETERS, **changes})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_defaults_match_the_live_verifier(client):
+    register_and_enroll(client)
+
+    response = client.get("/api/lab/defaults")
+
+    assert response.status_code == 200
+    assert response.json() == DEFAULT_PARAMETERS
+
+
+def test_default_parameters_reproduce_stored_scores_and_threshold(client):
+    enroll_and_check_twice(client)
+
+    result = replay(client)
+
+    assert result["threshold"]["value"] == result["threshold"]["default_value"]
+    assert result["threshold"]["method"] == "leave_one_out"
+    assert len(result["threshold"]["leave_one_out_scores"]) == 5
+    assert len(result["attempts"]) == 2
+    for attempt in result["attempts"]:
+        assert attempt["new_score"] == attempt["original_score"]
+        assert attempt["new_accepted"] == attempt["original_accepted"]
+        assert attempt["changed"] is False
+
+
+def test_too_many_required_pairs_falls_back_and_changes_decisions(client):
+    enroll_and_check_twice(client)
+    stored_attempts = client.get("/api/attempts").json()
+    stored_me = client.get("/api/me").json()
+
+    result = replay(client, min_shared_pairs=80, fallback_threshold=0.7)
+
+    assert result["threshold"]["value"] == 0.7
+    assert result["threshold"]["method"] == "fallback"
+    assert [attempt["new_score"] for attempt in result["attempts"]] == [None, None]
+    assert all(attempt["changed"] for attempt in result["attempts"])
+    assert client.get("/api/attempts").json() == stored_attempts
+    assert client.get("/api/me").json() == stored_me
+
+
+def test_parameters_out_of_range_are_rejected(client):
+    register_and_enroll(client)
+
+    for changes in (
+        {"features": []},
+        {"features": ["speed"]},
+        {"mad_epsilon_ms": 0},
+        {"distance_clip": 50},
+        {"min_shared_pairs": 0},
+        {"threshold_margin": -0.1},
+        {"fallback_threshold": 1.5},
+        {"outlier_gap_ms": 10},
+    ):
+        response = client.post("/api/lab/replay", json={**DEFAULT_PARAMETERS, **changes})
+        assert response.status_code == 422, changes
+
+
+def test_lab_requires_verified_session(client):
+    assert client.get("/api/lab/defaults").status_code == 401
+    assert client.post("/api/lab/replay", json=DEFAULT_PARAMETERS).status_code == 401
+
+    register_and_login(client)
+
+    assert client.get("/api/lab/defaults").status_code == 401
+    assert client.post("/api/lab/replay", json=DEFAULT_PARAMETERS).status_code == 401
