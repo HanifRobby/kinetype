@@ -82,7 +82,7 @@ function Lab({ defaults }: { defaults: LabParameters }) {
   function toggleFeature(feature: Feature) {
     const features = parameters.features.includes(feature)
       ? parameters.features.filter((item) => item !== feature)
-      : [...parameters.features, feature]
+      : [...parameters.features, feature].sort()
     setParameters({ ...parameters, features })
   }
 

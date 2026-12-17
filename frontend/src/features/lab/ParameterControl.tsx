@@ -10,7 +10,8 @@ type ParameterControlProps = {
 }
 
 function isInRange(value: number, field: ParameterField) {
-  return Number.isFinite(value) && value >= field.min && value <= field.max
+  const wholeEnough = !Number.isInteger(field.step) || Number.isInteger(value)
+  return Number.isFinite(value) && wholeEnough && value >= field.min && value <= field.max
 }
 
 export function ParameterControl({ field, value, defaultValue, onChange }: ParameterControlProps) {
@@ -69,7 +70,9 @@ export function ParameterControl({ field, value, defaultValue, onChange }: Param
       </div>
 
       <p id={`${id}-help`} className={invalid ? `${styles.help} ${styles.error}` : styles.help}>
-        {invalid ? `Use a value from ${field.min} to ${field.max}${unit}.` : field.explanation}
+        {invalid
+          ? `Use a ${Number.isInteger(field.step) ? 'whole number' : 'value'} from ${field.min} to ${field.max}${unit}.`
+          : field.explanation}
       </p>
     </div>
   )

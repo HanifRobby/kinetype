@@ -136,6 +136,28 @@ describe('LabPage', () => {
     expect(hold).toBeDisabled()
   })
 
+  it('disables reset again when the features return to the defaults', async () => {
+    const user = userEvent.setup()
+    renderLab()
+    const hold = await screen.findByRole('checkbox', { name: /Hold/ })
+
+    await user.click(hold)
+    await user.click(hold)
+
+    expect(screen.getByRole('button', { name: 'Reset to defaults' })).toBeDisabled()
+  })
+
+  it('flags a fraction where a whole number is needed', async () => {
+    const user = userEvent.setup()
+    renderLab()
+    const field = await screen.findByRole('spinbutton', { name: 'Shared key pairs needed' })
+
+    await user.clear(field)
+    await user.type(field, '10.5')
+
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('shows an empty state with too few checks', async () => {
     renderLab({ ...replay, attempts: [attempt(1, 0.8, 0.8)] })
 
