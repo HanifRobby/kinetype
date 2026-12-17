@@ -18,6 +18,7 @@ import { Spinner } from '../../shared/ui/Spinner'
 import { fetchChallenge, submitChallenge } from './challengeApi'
 import styles from './ChallengePage.module.css'
 import type { ResultState } from './resultState'
+import { HiddenRhythmNote, TypoRules } from './TypingNotes'
 
 const totalAttempts = 3
 const tooManyTypos =
@@ -190,40 +191,12 @@ export function ChallengePage() {
 
             {alertMessage && <Alert>{alertMessage}</Alert>}
 
-            <div className={styles.hiddenNote}>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M9.9 4.2A9 9 0 0 1 21 12a9 9 0 0 1-1.6 3" />
-                <path d="M6.6 6.6A9 9 0 0 0 3 12s3 7 9 7a9 9 0 0 0 5.4-1.6" />
-                <path d="m2 2 20 20" />
-              </svg>
-              <span>
-                Your rhythm stays hidden while you type, so watching it doesn't change it. You'll
-                see it after you verify.
-              </span>
-            </div>
+            <HiddenRhythmNote>
+              Your rhythm stays hidden while you type, so watching it doesn't change it. You'll see
+              it after you verify.
+            </HiddenRhythmNote>
 
-            <div className={styles.rules}>
-              <span>
-                Paste is off here. Up to {challenge.max_typos} typos are fine; fix them as you
-                normally would.
-              </span>
-              <span
-                className={typos > challenge.max_typos ? styles.overLimit : undefined}
-                aria-live="polite"
-              >
-                Typos {typos} of {challenge.max_typos}
-              </span>
-            </div>
+            <TypoRules typos={typos} maxTypos={challenge.max_typos} />
           </TypingStage>
         </form>
       )}
