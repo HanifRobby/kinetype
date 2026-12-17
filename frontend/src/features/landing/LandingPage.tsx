@@ -46,8 +46,23 @@ const pairs = [
   { pair: 'a→n', youMs: 117, usualMs: 120, note: 'Typical', slower: false },
 ]
 
+function setupNote(stage: string, enrolled: boolean) {
+  if (stage === 'anonymous') {
+    return 'Takes about 3 minutes to set up. Works with any physical keyboard.'
+  }
+
+  if (stage === 'password_ok') {
+    return enrolled
+      ? 'One typing check left to finish signing in.'
+      : 'Takes about 3 minutes to set up.'
+  }
+
+  return null
+}
+
 export function LandingPage() {
-  const { loading, verified, signedInPath } = useSession()
+  const { session, loading, verified, signedInPath } = useSession()
+  const note = loading ? null : setupNote(session.stage, session.enrolled)
 
   return (
     <div className={styles.page}>
@@ -79,9 +94,7 @@ export function LandingPage() {
                 </>
               )}
             </div>
-            <p className={styles.note}>
-              Takes about 3 minutes to set up. Works with any physical keyboard.
-            </p>
+            {note && <p className={styles.note}>{note}</p>}
           </div>
 
           <RhythmIllustration />
