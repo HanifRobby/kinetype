@@ -1,6 +1,4 @@
-import type { Feature, LabParameters } from '../../shared/api/types'
-
-export type NumericParameter = Exclude<keyof LabParameters, 'features'>
+import type { Feature, NumericParameter } from '../../shared/api/types'
 
 export type ParameterField = {
   key: NumericParameter
