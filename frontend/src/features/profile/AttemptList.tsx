@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { AttemptSummary } from '../../shared/api/types'
+import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
 import { formatDateTime } from '../../shared/format/formatDate'
 import { verdictLabel } from '../../shared/format/verdictLabel'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
@@ -63,8 +64,7 @@ export function AttemptList({
           <span className={styles.summary}>
             <span>{formatDateTime(attempt.created_at)}</span>
             <span className={styles.score}>
-              {attempt.label === 'someone_else' ? 'Someone else' : 'You'} · score{' '}
-              {attempt.score.toFixed(2)}
+              {attemptLabelDisplay[attempt.label].name} · score {attempt.score.toFixed(2)}
             </span>
             {attempt.tags.length > 0 && (
               <span className={styles.tags}>{attempt.tags.join(' · ')}</span>

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { fetchAttempt } from '../../shared/api/attemptsApi'
 import type { AttemptResult } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
+import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
 import { verdictLabel } from '../../shared/format/verdictLabel'
 import { useSession } from '../../shared/session/useSession'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
@@ -69,8 +70,8 @@ export function ResultPage() {
   }
 
   const margin = Math.abs(result.score - result.threshold).toFixed(2)
-  const someoneElse = result.label === 'someone_else'
-  const copy = (someoneElse ? someoneElseCopy : ownerCopy)(result, session.username ?? '')
+  const display = attemptLabelDisplay[result.label]
+  const copy = (display.isOwner ? ownerCopy : someoneElseCopy)(result, session.username ?? '')
 
   return (
     <PageShell headerMode={headerMode}>
@@ -100,10 +101,10 @@ export function ResultPage() {
         paceText={
           result.pace_ratio === null ? undefined : paceSentence(result.pace_ratio, result.label)
         }
-        typist={someoneElse ? 'Someone else' : 'You'}
+        typist={display.name}
       />
 
-      {someoneElse ? (
+      {!display.isOwner ? (
         <div className={styles.actions}>
           <Link to="/profile" className={styles.secondaryLink}>
             Back to your profile

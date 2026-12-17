@@ -1,9 +1,7 @@
 import type { AttemptLabel } from '../api/types'
+import { attemptLabelDisplay } from './attemptLabelDisplay'
 
 export function verdictLabel(accepted: boolean, label: AttemptLabel) {
-  if (label === 'someone_else') {
-    return accepted ? 'Accepted' : 'Rejected'
-  }
-
-  return accepted ? 'Verified' : 'Not verified'
+  const display = attemptLabelDisplay[label]
+  return accepted ? display.acceptedBadge : display.rejectedBadge
 }

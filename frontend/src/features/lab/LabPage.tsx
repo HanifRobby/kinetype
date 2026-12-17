@@ -7,6 +7,7 @@ import { Card } from '../../shared/ui/Card'
 import { LoadError } from '../../shared/ui/LoadError'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
+import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
 import { ChangedDecisions } from './ChangedDecisions'
 import { LeftOutNotes } from './LeftOutNotes'
 import { MethodComparison } from './MethodComparison'
@@ -18,6 +19,7 @@ import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
 import { featureFields, parameterFields } from './parameterFields'
 import { ScoreStrip } from './ScoreStrip'
+import { SomeoneElseComparison } from './SomeoneElseComparison'
 import { ThresholdSummary } from './ThresholdSummary'
 import { useReplay } from './useReplay'
 
@@ -143,53 +145,71 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
     return <Spinner label="Replaying your checks" />
   }
 
-  if (replay.attempts.length < minimumAttempts) {
-    return (
-      <Card className={styles.empty}>
-        <h2 className={styles.heading}>Too few checks to replay</h2>
-        <p>
-          The lab needs at least {minimumAttempts} scored checks to show a pattern; you have{' '}
-          {replay.attempts.length}. Run a few practice checks, then come back.
-        </p>
-        <ButtonLink to="/challenge" className={styles.emptyAction}>
-          Run a practice check
-        </ButtonLink>
-      </Card>
-    )
-  }
+  const ownerAttempts = replay.attempts.filter(
+    (attempt) => attemptLabelDisplay[attempt.label].isOwner,
+  )
+  const someoneElseAttempts = replay.attempts.filter(
+    (attempt) => !attemptLabelDisplay[attempt.label].isOwner,
+  )
+  const enoughOwnerAttempts = ownerAttempts.length >= minimumAttempts
 
-  const changed = replay.attempts.filter((attempt) => attempt.changed)
-  const unscored = replay.attempts.filter((attempt) => attempt.new_score === null).length
+  const changed = ownerAttempts.filter((attempt) => attempt.changed)
+  const unscored = ownerAttempts.filter((attempt) => attempt.new_score === null).length
 
   return (
     <>
-      <ThresholdSummary threshold={replay.threshold} />
-
-      <Card aria-labelledby="lab-scores">
-        <div className={styles.cardHead}>
-          <h2 id="lab-scores" className={styles.heading}>
-            Scores against both thresholds
-          </h2>
-          <p role="status" className={styles.status}>
-            {pending
-              ? 'Updating'
-              : `${changed.length} of ${replay.attempts.length} decisions change`}
+      {enoughOwnerAttempts ? (
+        <ThresholdSummary threshold={replay.threshold} />
+      ) : (
+        <Card className={styles.empty}>
+          <h2 className={styles.heading}>Too few checks to replay</h2>
+          <p>
+            The lab needs at least {minimumAttempts} scored checks to show a pattern; you have{' '}
+            {ownerAttempts.length}. Run a few practice checks, then come back.
           </p>
-        </div>
-        <ScoreStrip attempts={replay.attempts} threshold={replay.threshold} />
-        {unscored > 0 && (
-          <p className={styles.help}>
-            {unscored} {unscored === 1 ? 'check gets' : 'checks get'} no score with these settings,
-            so {unscored === 1 ? 'it is' : 'they are'} missing from the lab row.
-          </p>
-        )}
-      </Card>
+          <ButtonLink to="/challenge" className={styles.emptyAction}>
+            Run a practice check
+          </ButtonLink>
+        </Card>
+      )}
 
-      <ChangedDecisions attempts={changed} />
+      {enoughOwnerAttempts && (
+        <Card aria-labelledby="lab-scores">
+          <div className={styles.cardHead}>
+            <h2 id="lab-scores" className={styles.heading}>
+              Scores against both thresholds
+            </h2>
+            <p role="status" className={styles.status}>
+              {pending
+                ? 'Updating'
+                : `${changed.length} of ${ownerAttempts.length} decisions change`}
+            </p>
+          </div>
+          <ScoreStrip attempts={ownerAttempts} threshold={replay.threshold} />
+          {unscored > 0 && (
+            <p className={styles.help}>
+              {unscored} {unscored === 1 ? 'check gets' : 'checks get'} no score with these
+              settings, so {unscored === 1 ? 'it is' : 'they are'} missing from the lab row.
+            </p>
+          )}
+        </Card>
+      )}
 
-      <MethodComparison replay={replay} />
+      {ownerAttempts.length > 0 && someoneElseAttempts.length > 0 && (
+        <SomeoneElseComparison
+          ownerAttempts={ownerAttempts}
+          someoneElseAttempts={someoneElseAttempts}
+          threshold={replay.threshold.value}
+        />
+      )}
 
-      <MethodNotes methods={replay.methods.map((method) => method.name)} />
+      {enoughOwnerAttempts && (
+        <>
+          <ChangedDecisions attempts={changed} />
+          <MethodComparison replay={replay} />
+          <MethodNotes methods={replay.methods.map((method) => method.name)} />
+        </>
+      )}
     </>
   )
 }

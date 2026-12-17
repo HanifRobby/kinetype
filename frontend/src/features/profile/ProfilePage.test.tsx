@@ -60,7 +60,7 @@ function attemptResult(id: number, score: number, pairs: PairComparisonView[]): 
     score,
     threshold: 0.71,
     accepted: score >= 0.71,
-    label: 'owner',
+    label: id === 8 ? 'someone_else' : 'owner',
     shared_pairs: pairs.length,
     pairs_within_range: pairs.filter((item) => item.distance <= 1).length,
     pace_ratio: 1,
@@ -266,6 +266,9 @@ describe('ProfilePage', () => {
     expect(newest).not.toHaveAttribute('aria-current')
     expect(
       await screen.findByRole('heading', { name: 'Why this check scored 0.43' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Distance is how far they were from your usual pause/),
     ).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/attempts/8', expect.anything())
     expect(pairLabels()).toEqual(['q→u'])
