@@ -128,6 +128,7 @@ def test_checks_from_a_previous_profile_are_left_out(client):
 
     result = replay(client)
 
+    assert result["threshold"]["value"] == result["threshold"]["default_value"]
     assert len(result["attempts"]) == 1
     assert result["older_attempts"] == 2
     assert result["attempts"][0]["changed"] is False
