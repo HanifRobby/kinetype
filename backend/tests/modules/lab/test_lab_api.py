@@ -15,7 +15,7 @@ DEFAULT_PARAMETERS = {
     "threshold_margin": 0.05,
     "fallback_threshold": 0.6,
     "outlier_gap_ms": 1500.0,
-    "features": ["down_down", "hold", "up_down"],
+    "features": ["down_down", "up_down", "hold"],
 }
 
 

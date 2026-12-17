@@ -9,7 +9,9 @@ Sample = dict[str, list[DigraphTiming]]
 
 Feature = Literal["down_down", "up_down", "hold"]
 
-ALL_FEATURES: frozenset[Feature] = frozenset({"down_down", "up_down", "hold"})
+FEATURE_ORDER: tuple[Feature, ...] = ("down_down", "up_down", "hold")
+
+ALL_FEATURES: frozenset[Feature] = frozenset(FEATURE_ORDER)
 
 
 @dataclass(frozen=True)

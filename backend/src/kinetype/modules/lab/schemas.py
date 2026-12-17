@@ -4,8 +4,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from kinetype.modules.keystrokes.verifier import (
-    ALL_FEATURES,
     DEFAULT_VERIFIER_SETTINGS,
+    FEATURE_ORDER,
     Feature,
 )
 
@@ -39,7 +39,7 @@ class LabParameters(BaseModel):
     threshold_margin: float = bounded("threshold_margin")
     fallback_threshold: float = bounded("fallback_threshold")
     outlier_gap_ms: float = bounded("outlier_gap_ms")
-    features: list[Feature] = Field(default=sorted(ALL_FEATURES), min_length=1, max_length=3)
+    features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
 
 
 class LabDefaults(BaseModel):
