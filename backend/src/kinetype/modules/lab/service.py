@@ -16,9 +16,20 @@ from kinetype.modules.keystrokes.verifier import (
     leave_one_out_scores,
     score_attempt,
 )
-from kinetype.modules.lab.schemas import AttemptReplay, LabParameters, LabReplay, ThresholdReplay
+from kinetype.modules.lab.schemas import (
+    PARAMETER_BOUNDS,
+    AttemptReplay,
+    LabDefaults,
+    LabParameters,
+    LabReplay,
+    ThresholdReplay,
+)
 from kinetype.modules.profile.schemas import AttemptSummary
 from kinetype.modules.samples import service as samples_service
+
+
+def defaults() -> LabDefaults:
+    return LabDefaults(parameters=LabParameters(), bounds=PARAMETER_BOUNDS)
 
 
 def to_settings(parameters: LabParameters) -> VerifierSettings:
