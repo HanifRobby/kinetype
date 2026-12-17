@@ -1,4 +1,3 @@
-from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from statistics import mean
@@ -10,8 +9,8 @@ from kinetype.modules.keystrokes.verifier import (
     Sample,
     VerifierSettings,
     build_profile,
+    group_timings,
     score_attempt,
-    threshold_from,
 )
 
 MethodName = Literal["median_mad", "scaled_manhattan", "gunetti_picardi"]
@@ -49,10 +48,6 @@ def timing_mean(timings: list[DigraphTiming], feature: Feature) -> float:
     return mean(getattr(timing, TIMING_FIELDS[feature]) for timing in timings)
 
 
-def pair_label(attempt: Sample, pair_code: str) -> str:
-    return attempt[pair_code][0].label
-
-
 def build_median_mad(samples: list[Sample], settings: VerifierSettings) -> Any:
     return build_profile(samples)
 
@@ -72,13 +67,8 @@ def score_median_mad(attempt: Sample, profile: Any, settings: VerifierSettings) 
 def build_scaled_manhattan(
     samples: list[Sample], settings: VerifierSettings
 ) -> dict[str, dict[Feature, tuple[float, float]]]:
-    timings_by_pair: dict[str, list[DigraphTiming]] = defaultdict(list)
-    for sample in samples:
-        for pair_code, timings in sample.items():
-            timings_by_pair[pair_code].extend(timings)
-
     profile = {}
-    for pair_code, timings in timings_by_pair.items():
+    for pair_code, timings in group_timings(samples).items():
         centers = {}
         for feature, field in TIMING_FIELDS.items():
             values = [getattr(timing, field) for timing in timings]
@@ -187,7 +177,7 @@ def score_gunetti_picardi(
 
 def details(attempt: Sample, values: dict[str, float]) -> list[PairDetail]:
     return [
-        PairDetail(pair_code, pair_label(attempt, pair_code), round(values[pair_code], 2))
+        PairDetail(pair_code, attempt[pair_code][0].label, round(values[pair_code], 2))
         for pair_code in sorted(values, key=values.__getitem__, reverse=True)
     ]
 
@@ -208,7 +198,3 @@ def method_leave_one_out_scores(
         ).score
         for index, sample in enumerate(samples)
     ]
-
-
-def method_threshold(method: Method, samples: list[Sample], settings: VerifierSettings) -> float:
-    return threshold_from(method_leave_one_out_scores(method, samples, settings), settings)

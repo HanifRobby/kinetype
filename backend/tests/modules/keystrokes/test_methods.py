@@ -5,14 +5,14 @@ from kinetype.modules.keystrokes.methods import (
     METHODS,
     a_measure,
     method_leave_one_out_scores,
-    method_threshold,
     r_measure,
 )
 from kinetype.modules.keystrokes.verifier import (
     DEFAULT_VERIFIER_SETTINGS,
     build_profile,
-    compute_threshold,
+    leave_one_out_scores,
     score_attempt,
+    threshold_from,
 )
 
 NEW_METHODS = ("scaled_manhattan", "gunetti_picardi")
@@ -135,9 +135,9 @@ def test_median_mad_method_matches_the_live_verifier() -> None:
     )
 
     assert result.score == score_attempt(attempt, build_profile(samples)).score
-    assert method_threshold(method, samples, DEFAULT_VERIFIER_SETTINGS) == compute_threshold(
-        samples
-    )
+    assert method_leave_one_out_scores(
+        method, samples, DEFAULT_VERIFIER_SETTINGS
+    ) == leave_one_out_scores(samples)
 
 
 @pytest.mark.parametrize("name", NEW_METHODS)
@@ -148,6 +148,4 @@ def test_method_threshold_is_lowest_leave_one_out_score_minus_margin(name: str) 
     scores = method_leave_one_out_scores(method, samples, DEFAULT_VERIFIER_SETTINGS)
 
     assert len(scores) == 5
-    assert method_threshold(method, samples, DEFAULT_VERIFIER_SETTINGS) == round(
-        min(scores) - 0.05, 2
-    )
+    assert threshold_from(scores, DEFAULT_VERIFIER_SETTINGS) == round(min(scores) - 0.05, 2)

@@ -68,14 +68,17 @@ def median_and_mad(values: list[float]) -> tuple[float, float]:
     return center, median(abs(value - center) for value in values)
 
 
-def build_profile(samples: list[Sample]) -> Profile:
+def group_timings(samples: list[Sample]) -> dict[str, list[DigraphTiming]]:
     timings_by_pair: dict[str, list[DigraphTiming]] = defaultdict(list)
     for sample in samples:
         for pair_code, timings in sample.items():
             timings_by_pair[pair_code].extend(timings)
+    return timings_by_pair
 
+
+def build_profile(samples: list[Sample]) -> Profile:
     profile: Profile = {}
-    for pair_code, timings in timings_by_pair.items():
+    for pair_code, timings in group_timings(samples).items():
         median_down_down, mad_down_down = median_and_mad([timing.down_down for timing in timings])
         median_up_down, mad_up_down = median_and_mad([timing.up_down for timing in timings])
         median_hold, mad_hold = median_and_mad([timing.hold_first for timing in timings])
