@@ -1,7 +1,9 @@
 import { useCallback } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { fetchAttempt } from '../../shared/api/attemptsApi'
+import type { AttemptResult } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
+import { verdictLabel } from '../../shared/format/verdictLabel'
 import { useSession } from '../../shared/session/useSession'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { PageShell } from '../../shared/ui/PageShell'
@@ -16,6 +18,30 @@ import { ScoreMeter } from './ScoreMeter'
 function attemptsLeftText(attemptsLeft: number) {
   const noun = attemptsLeft === 1 ? 'attempt' : 'attempts'
   return `${attemptsLeft} ${noun} left. After that, you'll go back to sign in.`
+}
+
+function ownerCopy(result: AttemptResult, username: string) {
+  return result.accepted
+    ? {
+        title: `Welcome back, ${username}`.trim(),
+        explain: `${result.pairs_within_range} of ${result.shared_pairs} key pairs were within your usual range.`,
+      }
+    : {
+        title: "Your rhythm didn't match this time",
+        explain: `Only ${result.pairs_within_range} of ${result.shared_pairs} key pairs were within your usual range. A new keyboard, a cold hand or rushing can do this.`,
+      }
+}
+
+function someoneElseCopy(result: AttemptResult, username: string) {
+  return result.accepted
+    ? {
+        title: `Someone else passed as ${username}`,
+        explain: `${result.pairs_within_range} of ${result.shared_pairs} key pairs were within ${username}'s usual range, so this attempt got in.`,
+      }
+    : {
+        title: `Someone else didn't pass as ${username}`,
+        explain: `Only ${result.pairs_within_range} of ${result.shared_pairs} key pairs were within ${username}'s usual range.`,
+      }
 }
 
 export function ResultPage() {
@@ -43,6 +69,8 @@ export function ResultPage() {
   }
 
   const margin = Math.abs(result.score - result.threshold).toFixed(2)
+  const someoneElse = result.label === 'someone_else'
+  const copy = (someoneElse ? someoneElseCopy : ownerCopy)(result, session.username ?? '')
 
   return (
     <PageShell headerMode={headerMode}>
@@ -50,18 +78,10 @@ export function ResultPage() {
         <div className={styles.summary}>
           <div className={styles.text}>
             <StatusBadge tone={result.accepted ? 'success' : 'danger'}>
-              {result.accepted ? 'Verified' : 'Not verified'}
+              {verdictLabel(result.accepted, result.label)}
             </StatusBadge>
-            <h1>
-              {result.accepted
-                ? `Welcome back, ${session.username ?? ''}`.trim()
-                : "Your rhythm didn't match this time"}
-            </h1>
-            <p className={styles.explain}>
-              {result.accepted
-                ? `${result.pairs_within_range} of ${result.shared_pairs} key pairs were within your usual range.`
-                : `Only ${result.pairs_within_range} of ${result.shared_pairs} key pairs were within your usual range. A new keyboard, a cold hand or rushing can do this.`}
-            </p>
+            <h1>{copy.title}</h1>
+            <p className={styles.explain}>{copy.explain}</p>
           </div>
 
           <div className={styles.scoreBlock}>
@@ -77,24 +97,48 @@ export function ResultPage() {
 
       <BiggestDifferences
         pairs={result.pairs}
-        paceText={result.pace_ratio === null ? undefined : paceSentence(result.pace_ratio)}
+        paceText={
+          result.pace_ratio === null ? undefined : paceSentence(result.pace_ratio, result.label)
+        }
+        typist={someoneElse ? 'Someone else' : 'You'}
       />
 
-      <div className={styles.actions}>
-        {result.accepted ? (
+      {someoneElse ? (
+        <div className={styles.actions}>
           <Link to="/profile" className={styles.secondaryLink}>
-            See every key pair
+            Back to your profile
           </Link>
-        ) : (
-          <span className={styles.hint}>
-            {routedState && attemptsLeftText(routedState.attemptsLeft)}
-          </span>
-        )}
 
-        <ButtonLink to={result.accepted ? '/profile' : '/challenge'}>
-          {result.accepted ? 'Continue to your profile' : 'Try a new sentence'}
-        </ButtonLink>
-      </div>
+          <ButtonLink to="/someone-else">Let someone else try again</ButtonLink>
+        </div>
+      ) : (
+        <OwnerActions accepted={result.accepted} attemptsLeft={routedState?.attemptsLeft} />
+      )}
     </PageShell>
+  )
+}
+
+type OwnerActionsProps = {
+  accepted: boolean
+  attemptsLeft: number | undefined
+}
+
+function OwnerActions({ accepted, attemptsLeft }: OwnerActionsProps) {
+  return (
+    <div className={styles.actions}>
+      {accepted ? (
+        <Link to="/profile" className={styles.secondaryLink}>
+          See every key pair
+        </Link>
+      ) : (
+        <span className={styles.hint}>
+          {attemptsLeft !== undefined && attemptsLeftText(attemptsLeft)}
+        </span>
+      )}
+
+      <ButtonLink to={accepted ? '/profile' : '/challenge'}>
+        {accepted ? 'Continue to your profile' : 'Try a new sentence'}
+      </ButtonLink>
+    </div>
   )
 }

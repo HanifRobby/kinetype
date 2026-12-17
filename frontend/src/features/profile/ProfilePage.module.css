@@ -67,6 +67,8 @@
 }
 
 .practice {
+  display: flex;
+  gap: var(--space-3);
   align-self: center;
 }
 

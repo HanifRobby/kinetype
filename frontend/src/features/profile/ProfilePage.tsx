@@ -100,9 +100,12 @@ export function ProfilePage() {
               {profile.week_verified} of {profile.week_checks}
             </span>
           </div>
-          <ButtonLink to="/challenge" className={styles.practice}>
-            Run a practice check
-          </ButtonLink>
+          <div className={styles.practice}>
+            <ButtonLink to="/challenge">Run a practice check</ButtonLink>
+            <ButtonLink to="/someone-else" variant="secondary">
+              Let someone else try
+            </ButtonLink>
+          </div>
         </div>
       </div>
 

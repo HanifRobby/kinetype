@@ -19,4 +19,14 @@ describe('paceSentence', () => {
   it('says longer at exactly 1.15', () => {
     expect(paceSentence(1.15)).toBe('You paused about 15% longer between keys than you usually do.')
   })
+
+  it('speaks about them for someone else', () => {
+    expect(paceSentence(1.35, 'someone_else')).toBe(
+      'They paused about 35% longer between keys than you usually do.',
+    )
+    expect(paceSentence(0.8, 'someone_else')).toBe(
+      'They typed about 20% faster than you usually do.',
+    )
+    expect(paceSentence(1, 'someone_else')).toBe('Their pace was close to yours.')
+  })
 })

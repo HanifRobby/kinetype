@@ -37,6 +37,8 @@ export type EnrollmentProgress = {
   profile_ready: boolean
 }
 
+export type AttemptLabel = 'owner' | 'someone_else'
+
 export type ChallengeSentence = {
   sentence_id: number
   text: string
@@ -59,6 +61,7 @@ export type AttemptResult = {
   score: number
   threshold: number
   accepted: boolean
+  label: AttemptLabel
   shared_pairs: number
   pairs_within_range: number
   pace_ratio: number | null
@@ -68,6 +71,13 @@ export type AttemptResult = {
 export type ChallengeOutcome = {
   status: 'verified' | 'rejected' | 'locked_out' | 'too_many_typos' | 'not_enough_data'
   attempts_left: number
+  result: AttemptResult | null
+}
+
+export type SomeoneElseSentence = Omit<ChallengeSentence, 'attempts_left'>
+
+export type SomeoneElseOutcome = {
+  status: 'accepted' | 'rejected' | 'too_many_typos' | 'not_enough_data'
   result: AttemptResult | null
 }
 
@@ -87,6 +97,7 @@ export type AttemptSummary = {
   score: number
   accepted: boolean
   tags: string[]
+  label: AttemptLabel
 }
 
 export type Feature = 'down_down' | 'up_down' | 'hold'
@@ -148,6 +159,7 @@ export type AttemptReplay = {
   created_at: string
   original_score: number
   original_accepted: boolean
+  label: AttemptLabel
   new_score: number | null
   new_accepted: boolean | null
   changed: boolean

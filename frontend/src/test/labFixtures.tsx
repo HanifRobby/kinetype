@@ -34,13 +34,19 @@ export const labBounds = {
   ratio_tolerance: { min: 1.05, max: 3, step: 0.05, whole: false },
 }
 
-export function replayedAttempt(id: number, score: number, newScore: number | null): AttemptReplay {
+export function replayedAttempt(
+  id: number,
+  score: number,
+  newScore: number | null,
+  label: AttemptReplay['label'] = 'owner',
+): AttemptReplay {
   const newAccepted = newScore === null ? null : newScore >= 0.6
   return {
     id,
     created_at: `2026-12-1${id}T09:30:00Z`,
     original_score: score,
     original_accepted: score >= 0.67,
+    label,
     new_score: newScore,
     new_accepted: newAccepted,
     changed: newAccepted !== score >= 0.67,

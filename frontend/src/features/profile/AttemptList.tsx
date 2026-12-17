@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { AttemptSummary } from '../../shared/api/types'
 import { formatDateTime } from '../../shared/format/formatDate'
+import { verdictLabel } from '../../shared/format/verdictLabel'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import styles from './AttemptList.module.css'
 
@@ -61,14 +62,17 @@ export function AttemptList({
         >
           <span className={styles.summary}>
             <span>{formatDateTime(attempt.created_at)}</span>
-            <span className={styles.score}>score {attempt.score.toFixed(2)}</span>
+            <span className={styles.score}>
+              {attempt.label === 'someone_else' ? 'Someone else' : 'You'} · score{' '}
+              {attempt.score.toFixed(2)}
+            </span>
             {attempt.tags.length > 0 && (
               <span className={styles.tags}>{attempt.tags.join(' · ')}</span>
             )}
           </span>
 
           <StatusBadge tone={attempt.accepted ? 'success' : 'danger'}>
-            {attempt.accepted ? 'Verified' : 'Not verified'}
+            {verdictLabel(attempt.accepted, attempt.label)}
           </StatusBadge>
         </button>
       ))}
