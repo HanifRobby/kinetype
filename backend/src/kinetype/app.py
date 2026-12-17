@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from kinetype.database import build_engine
 from kinetype.modules.challenge.router import router as challenge_router
 from kinetype.modules.enrollment.router import router as enrollment_router
+from kinetype.modules.export.router import router as export_router
 from kinetype.modules.identity.router import router as identity_router
 from kinetype.modules.inspector.router import router as inspector_router
 from kinetype.modules.lab.router import router as lab_router
@@ -45,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profile_router)
     app.include_router(lab_router)
     app.include_router(inspector_router)
+    app.include_router(export_router)
 
     if settings.frontend_dist:
         app.frontend("/", directory=settings.frontend_dist)
