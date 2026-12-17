@@ -17,6 +17,7 @@ from kinetype.modules.keystrokes.verifier import (
     score_attempt,
 )
 from kinetype.modules.lab.schemas import AttemptReplay, LabParameters, LabReplay, ThresholdReplay
+from kinetype.modules.profile.schemas import AttemptSummary
 from kinetype.modules.samples import service as samples_service
 
 
@@ -29,7 +30,7 @@ def to_settings(parameters: LabParameters) -> VerifierSettings:
 
 
 def replay_attempt(
-    attempt: challenge_service.Attempt,
+    attempt: AttemptSummary,
     events: list[KeyEvent],
     profile: Profile,
     threshold: float,
@@ -70,7 +71,7 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
     ]
     attempts = [
         replay_attempt(
-            attempt,
+            AttemptSummary.model_validate(attempt, from_attributes=True),
             samples_service.events_of(challenge_samples[attempt.sample_id]),
             profile,
             threshold,
