@@ -72,3 +72,9 @@ def sentence_ids_used(db: Session, user_id: int, purpose: SamplePurpose) -> set[
 
 def events_of(sample: Sample) -> list[KeyEvent]:
     return [KeyEvent.model_validate(event) for event in sample.events]
+
+
+def get_sample(db: Session, user_id: int, sample_id: int, purpose: SamplePurpose) -> Sample | None:
+    sample = db.get(Sample, sample_id)
+    is_match = sample is not None and sample.user_id == user_id and sample.purpose == purpose
+    return sample if is_match else None

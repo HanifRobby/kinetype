@@ -148,3 +148,7 @@ def to_result(attempt: Attempt) -> AttemptResult:
         pace_ratio=attempt.details["pace_ratio"],
         pairs=[PairComparisonView(**pair) for pair in attempt.details["comparisons"]],
     )
+
+
+def compared_pair_codes(attempt: Attempt) -> set[str]:
+    return {pair["pair_code"] for pair in attempt.details.get("comparisons", [])}
