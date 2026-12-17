@@ -46,23 +46,23 @@ const pairs = [
   { pair: 'a→n', youMs: 117, usualMs: 120, note: 'Typical', slower: false },
 ]
 
-function setupNote(stage: string, enrolled: boolean) {
-  if (stage === 'anonymous') {
-    return 'Takes about 3 minutes to set up. Works with any physical keyboard.'
+function setupNote(verified: boolean, pending: boolean, enrolled: boolean) {
+  if (verified) {
+    return null
   }
 
-  if (stage === 'password_ok') {
+  if (pending) {
     return enrolled
       ? 'One typing check left to finish signing in.'
       : 'Takes about 3 minutes to set up.'
   }
 
-  return null
+  return 'Takes about 3 minutes to set up. Works with any physical keyboard.'
 }
 
 export function LandingPage() {
-  const { session, loading, verified, signedInPath } = useSession()
-  const note = loading ? null : setupNote(session.stage, session.enrolled)
+  const { session, loading, verified, pending, signedInPath } = useSession()
+  const note = loading ? null : setupNote(verified, pending, session.enrolled)
 
   return (
     <div className={styles.page}>
