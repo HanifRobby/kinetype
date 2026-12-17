@@ -4,6 +4,7 @@ import { SignInPage } from '../features/auth/SignInPage'
 import { ChallengePage } from '../features/challenge/ChallengePage'
 import { ResultPage } from '../features/challenge/ResultPage'
 import { EnrollmentPage } from '../features/enrollment/EnrollmentPage'
+import { InspectPage } from '../features/inspect/InspectPage'
 import { LandingPage } from '../features/landing/LandingPage'
 import { LabPage } from '../features/lab/LabPage'
 import { ProfilePage } from '../features/profile/ProfilePage'
@@ -28,6 +29,7 @@ export function AppRoutes() {
       <Route element={<RequireStage stage="verified" />}>
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/lab" element={<LabPage />} />
+        <Route path="/inspect/:source/:id" element={<InspectPage />} />
       </Route>
     </Routes>
   )
