@@ -1,0 +1,30 @@
+[data-theme='catppuccin-mocha'] {
+  color-scheme: dark;
+
+  --surface: #1e1e2e;
+  --surface-raised: #181825;
+  --surface-card: #313244;
+  --surface-sunken: #11111b;
+  --grid-line: #181825;
+  --line: #45475a;
+  --line-control: #7f849c;
+  --ink: #bac2de;
+  --ink-strong: #cdd6f4;
+  --ink-muted: #a6adc8;
+  --ink-disabled: #6c7086;
+  --accent: #89b4fa;
+  --accent-hover: #b4befe;
+  --on-accent: #11111b;
+  --accent-ink: #89b4fa;
+  --accent-soft: #363f5b;
+  --profile: #f9e2af;
+  --profile-soft: #413d43;
+  --success: #a6e3a1;
+  --success-soft: #364143;
+  --danger: #f38ba8;
+  --on-danger: #11111b;
+  --danger-soft: #493446;
+
+  --shadow-md: 0 8px 24px -4px #000000a6;
+  --focus-ring: 0 0 0 2px #1e1e2e, 0 0 0 4px #89b4fa;
+}

@@ -7,9 +7,10 @@
   --surface-sunken: #313131;
   --grid-line: #262626;
   --line: #3c3c3c;
-  --line-control: #767676;
+  --line-control: #7c7c7c;
   --ink: #cccccc;
-  --ink-muted: #9d9d9d;
+  --ink-strong: #ffffff;
+  --ink-muted: #a0a0a0;
   --ink-disabled: #5a5a5a;
   --accent: #0078d4;
   --accent-hover: #026ec1;
