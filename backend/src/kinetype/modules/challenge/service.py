@@ -3,12 +3,14 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
+from sqlalchemy import inspect, text
 from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
 from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import (
     AttemptCounts,
+    AttemptLabel,
     AttemptResult,
     ChallengeSentence,
     PairComparisonView,
@@ -64,6 +66,7 @@ def check_attempt(
     submission: TypingSubmission,
     issued_sentence_id: int | None,
     created_at: datetime | None = None,
+    label: AttemptLabel = "owner",
 ) -> tuple[Verdict, AttemptResult | None]:
     threshold = require_threshold(db, user_id)
     if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
@@ -91,6 +94,7 @@ def check_attempt(
         score=scored.score,
         threshold=threshold,
         accepted=scored.score >= threshold,
+        label=label,
         created_at=created_at or utc_now(),
         details={
             "shared_pairs": scored.shared_pairs,
@@ -103,6 +107,17 @@ def check_attempt(
     db.commit()
     db.refresh(attempt)
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
+
+
+def add_label_column(db: Session) -> None:
+    columns = inspect(db.connection()).get_columns(Attempt.__tablename__)
+    if "label" in {column["name"] for column in columns}:
+        return
+
+    db.connection().execute(
+        text("ALTER TABLE attempts ADD COLUMN label VARCHAR NOT NULL DEFAULT 'owner'")
+    )
+    db.commit()
 
 
 def list_attempts(
@@ -128,10 +143,11 @@ def delete_attempts(db: Session, user_id: int) -> None:
 
 def attempt_counts(db: Session, user_id: int, since: datetime) -> AttemptCounts:
     is_recent = col(Attempt.created_at) >= since
+    is_owner = col(Attempt.label) == "owner"
     query = select(
         func.count(),
-        func.count().filter(is_recent),
-        func.count().filter(is_recent, col(Attempt.accepted).is_(True)),
+        func.count().filter(is_recent, is_owner),
+        func.count().filter(is_recent, is_owner, col(Attempt.accepted).is_(True)),
     ).where(Attempt.user_id == user_id)
     total, recent, recent_accepted = db.exec(query).one()
     return AttemptCounts(total=total, recent=recent, recent_accepted=recent_accepted)
@@ -149,6 +165,7 @@ def to_result(attempt: Attempt) -> AttemptResult:
         score=attempt.score,
         threshold=attempt.threshold,
         accepted=attempt.accepted,
+        label=attempt.label,
         shared_pairs=attempt.details["shared_pairs"],
         pairs_within_range=attempt.details["pairs_within_range"],
         pace_ratio=attempt.details["pace_ratio"],

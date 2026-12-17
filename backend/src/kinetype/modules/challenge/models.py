@@ -16,5 +16,6 @@ class Attempt(SQLModel, table=True):
     score: float
     threshold: float
     accepted: bool
+    label: str = Field(default="owner", sa_column_kwargs={"server_default": "owner"})
     details: dict[str, Any] = Field(sa_type=JSON)
     created_at: datetime = Field(default_factory=utc_now, sa_type=UtcDateTime)

@@ -7,6 +7,7 @@ from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.router import router as challenge_router
 from kinetype.modules.enrollment.router import router as enrollment_router
 from kinetype.modules.export.router import router as export_router
@@ -23,6 +24,7 @@ MAX_BODY_SIZE = 1_000_000
 def prepare_database(engine: Engine) -> None:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as db:
+        challenge_service.add_label_column(db)
         sentences_service.seed_sentences(db)
 
 

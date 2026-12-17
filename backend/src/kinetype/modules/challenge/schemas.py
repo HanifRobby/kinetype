@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+AttemptLabel = Literal["owner", "someone_else"]
+
 
 class ChallengeSentence(BaseModel):
     sentence_id: int
@@ -26,6 +28,7 @@ class AttemptResult(BaseModel):
     score: float
     threshold: float
     accepted: bool
+    label: AttemptLabel
     shared_pairs: int
     pairs_within_range: int
     pace_ratio: float | None

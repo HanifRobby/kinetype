@@ -38,7 +38,9 @@ def test_me_reports_threshold_and_profile_pairs(client):
     assert profile_pairs > 0
 
 
-def add_attempts(client, user_id: int, count: int, *, accepted: bool, age: timedelta) -> None:
+def add_attempts(
+    client, user_id: int, count: int, *, accepted: bool, age: timedelta, label: str = "owner"
+) -> None:
     with Session(client.app.state.engine) as db:
         sentence = sentences_service.pick_sentence(db, excluded_ids=set())
         for _ in range(count):
@@ -52,6 +54,7 @@ def add_attempts(client, user_id: int, count: int, *, accepted: bool, age: timed
                     score=0.5,
                     threshold=0.4,
                     accepted=accepted,
+                    label=label,
                     details={},
                     created_at=utc_now() - age,
                 )
@@ -71,6 +74,20 @@ def test_me_counts_all_attempts_not_only_the_listed_ones(client):
     assert summary["attempts_total"] == 27
     assert summary["week_checks"] == 17
     assert summary["week_verified"] == 16
+
+
+def test_week_stats_count_only_the_owners_checks(client):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+    add_attempts(client, user_id, 4, accepted=True, age=timedelta(hours=1), label="someone_else")
+
+    summary = client.get("/api/me").json()
+    labels = [attempt["label"] for attempt in client.get("/api/attempts").json()]
+
+    assert summary["attempts_total"] == 6
+    assert summary["week_checks"] == 2
+    assert summary["week_verified"] == 1
+    assert labels == ["owner"] * 2 + ["someone_else"] * 4
 
 
 def test_attempt_counts_come_from_one_query(client):
@@ -102,7 +119,8 @@ def test_attempts_are_newest_first(client):
 
     assert response.status_code == 200
     assert response.json() == [
-        {key: result[key] for key in ("id", "created_at", "score", "accepted")} | {"tags": []}
+        {key: result[key] for key in ("id", "created_at", "score", "accepted", "label")}
+        | {"tags": []}
         for result in (verified, rejected)
     ]
 
