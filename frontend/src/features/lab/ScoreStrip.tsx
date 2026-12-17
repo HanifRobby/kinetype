@@ -39,6 +39,23 @@ function Dot({ x, y, accepted, changed }: DotProps) {
   )
 }
 
+type LegendKeyProps = {
+  accepted: boolean
+  changed: boolean
+  label: string
+}
+
+function LegendKey({ accepted, changed, label }: LegendKeyProps) {
+  return (
+    <span className={styles.key}>
+      <svg width="20" height="20" aria-hidden="true">
+        <Dot x={10} y={10} accepted={accepted} changed={changed} />
+      </svg>
+      {label}
+    </span>
+  )
+}
+
 type ThresholdMarkProps = {
   value: number
   y: number
@@ -131,25 +148,9 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
       </svg>
 
       <figcaption className={styles.legend}>
-        <span className={styles.key}>
-          <svg width="12" height="12" aria-hidden="true">
-            <circle cx="6" cy="6" r="5" className={styles.accepted} />
-          </svg>
-          Verified
-        </span>
-        <span className={styles.key}>
-          <svg width="12" height="12" aria-hidden="true">
-            <circle cx="6" cy="6" r="4.5" className={styles.rejected} />
-          </svg>
-          Not verified
-        </span>
-        <span className={styles.key}>
-          <svg width="20" height="20" aria-hidden="true">
-            <circle cx="10" cy="10" r="8.5" className={styles.ring} />
-            <circle cx="10" cy="10" r="4.5" className={styles.rejected} />
-          </svg>
-          Decision changed
-        </span>
+        <LegendKey accepted changed={false} label="Verified" />
+        <LegendKey accepted={false} changed={false} label="Not verified" />
+        <LegendKey accepted={false} changed label="Decision changed" />
         <span>A line joins each check’s default score to its lab score.</span>
       </figcaption>
     </figure>
