@@ -3,6 +3,7 @@ import { useSession } from '../session/useSession'
 import { AccountMenu } from './AccountMenu'
 import styles from './Header.module.css'
 import { Logo } from './Logo'
+import { ThemeSelect } from './ThemeSelect'
 
 type HeaderProps = {
   mode: 'public' | 'pending' | 'app'
@@ -33,6 +34,7 @@ export function Header({ mode }: HeaderProps) {
 
       {visibleMode === 'public' && !loading && (
         <nav className={styles.nav}>
+          <ThemeSelect />
           <Link to="/sign-in" className={styles.signIn}>
             Sign in
           </Link>

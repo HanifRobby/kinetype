@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { Header } from './Header'
@@ -21,6 +21,11 @@ function renderHeader(stage: string, mode: 'public' | 'pending' | 'app', enrolle
     </MemoryRouter>,
   )
 }
+
+afterEach(() => {
+  localStorage.clear()
+  document.documentElement.dataset.theme = 'vscode-dark'
+})
 
 describe('Header logo', () => {
   it('goes to the landing page when signed out', async () => {
@@ -83,6 +88,29 @@ describe('Header on public pages', () => {
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Get started' })).toBeInTheDocument()
+  })
+
+  it('lets a signed-out visitor pick a theme', async () => {
+    renderHeader('anonymous', 'public')
+    const user = userEvent.setup()
+
+    const select = await screen.findByRole('combobox', { name: 'Theme' })
+
+    expect(select).toHaveValue('vscode-dark')
+
+    await user.selectOptions(select, 'Catppuccin Latte')
+
+    expect(document.documentElement.dataset.theme).toBe('catppuccin-latte')
+    expect(localStorage.getItem('kinetype-theme')).toBe('catppuccin-latte')
+    expect(select).toHaveValue('catppuccin-latte')
+  })
+
+  it('shows the theme in the account menu and not as a select when signed in', async () => {
+    renderHeader('verified', 'public')
+
+    await screen.findByRole('button', { name: 'Account menu for nadia' })
+
+    expect(screen.queryByRole('combobox', { name: 'Theme' })).not.toBeInTheDocument()
   })
 
   it('shows the account menu instead when the typing check is passed', async () => {
