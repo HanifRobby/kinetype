@@ -11,6 +11,7 @@ from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos
 from kinetype.modules.keystrokes.verifier import (
     DEFAULT_VERIFIER_SETTINGS,
     Profile,
+    VerifierSettings,
     build_profile,
     compute_threshold,
 )
@@ -32,11 +33,11 @@ class TooManyTyposError(Exception):
     pass
 
 
-def enrollment_digraphs(db: Session, user_id: int) -> list[dict[str, list[DigraphTiming]]]:
+def enrollment_digraphs(
+    db: Session, user_id: int, settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
+) -> list[dict[str, list[DigraphTiming]]]:
     return [
-        extract_digraphs(
-            samples_service.events_of(sample), DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms
-        )
+        extract_digraphs(samples_service.events_of(sample), settings.outlier_gap_ms)
         for sample in samples_service.enrollment_samples(db, user_id)
     ]
 

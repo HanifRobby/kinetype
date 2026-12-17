@@ -1,7 +1,10 @@
 from kinetype.modules.keystrokes.features import DigraphTiming
 from kinetype.modules.keystrokes.verifier import (
+    DEFAULT_VERIFIER_SETTINGS,
+    VerifierSettings,
     build_profile,
     compute_threshold,
+    leave_one_out_scores,
     score_attempt,
 )
 
@@ -97,3 +100,50 @@ def test_zero_usual_pace_does_not_divide_by_zero() -> None:
 
     assert profile["KeyA>KeyB"].median_down_down == 0
     assert result.pace_ratio == 1.0
+
+
+def varied_samples() -> list[dict[str, list[DigraphTiming]]]:
+    return [
+        make_sample(shifted(BASE_PAIRS, shift), jitter)
+        for shift, jitter in ((0, 4), (6, 9), (-5, 2), (11, 7), (3, 13))
+    ]
+
+
+def test_default_settings_keep_todays_values_and_scores() -> None:
+    samples = varied_samples()
+    profile = build_profile(samples)
+
+    assert (
+        VerifierSettings(
+            enrollment_samples=5,
+            min_shared_pairs=10,
+            distance_clip=3.0,
+            mad_epsilon_ms=5.0,
+            threshold_margin=0.05,
+            fallback_threshold=0.6,
+            outlier_gap_ms=1500,
+            features=frozenset({"down_down", "up_down", "hold"}),
+        )
+        == DEFAULT_VERIFIER_SETTINGS
+    )
+    assert compute_threshold(samples) == 0.67
+    assert score_attempt(make_sample(shifted(BASE_PAIRS, 9), 6), profile).score == 0.89
+    assert score_attempt(make_sample(shifted(BASE_PAIRS, 40), 6), profile).score == 0.33
+
+
+def test_hold_only_ignores_a_rhythm_shift() -> None:
+    profile = build_profile(varied_samples())
+    hold_only = VerifierSettings(features=frozenset({"hold"}))
+
+    result = score_attempt(make_sample(shifted(BASE_PAIRS, 40), 6), profile, hold_only)
+
+    assert result.score == 1.0
+
+
+def test_threshold_uses_lowest_leave_one_out_score() -> None:
+    samples = varied_samples()
+
+    scores = leave_one_out_scores(samples)
+
+    assert len(scores) == 5
+    assert compute_threshold(samples) == round(min(scores) - 0.05, 2)

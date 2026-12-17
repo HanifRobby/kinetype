@@ -105,7 +105,7 @@ def check_attempt(
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
 
 
-def list_attempts(db: Session, user_id: int, limit: int = 20) -> list[Attempt]:
+def list_attempts(db: Session, user_id: int, limit: int | None = 20) -> list[Attempt]:
     query = (
         select(Attempt)
         .where(Attempt.user_id == user_id)

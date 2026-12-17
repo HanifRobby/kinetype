@@ -5,6 +5,7 @@ import { ChallengePage } from '../features/challenge/ChallengePage'
 import { ResultPage } from '../features/challenge/ResultPage'
 import { EnrollmentPage } from '../features/enrollment/EnrollmentPage'
 import { LandingPage } from '../features/landing/LandingPage'
+import { LabPage } from '../features/lab/LabPage'
 import { ProfilePage } from '../features/profile/ProfilePage'
 import { RedirectSignedIn } from './RedirectSignedIn'
 import { RequireStage } from './RequireStage'
@@ -26,6 +27,7 @@ export function AppRoutes() {
 
       <Route element={<RequireStage stage="verified" />}>
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/lab" element={<LabPage />} />
       </Route>
     </Routes>
   )

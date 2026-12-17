@@ -53,9 +53,12 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('menuitem', { name: 'Rebuild typing profile' })).toHaveFocus()
 
     await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Verifier lab' })).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
 
-    await user.keyboard('{ArrowUp}')
+    await user.keyboard('{ArrowUp}{ArrowUp}')
     expect(screen.getByRole('menuitem', { name: 'Rebuild typing profile' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
@@ -254,7 +257,7 @@ describe('AccountMenu', () => {
     await user.keyboard('{Enter}')
     await user.keyboard('{ArrowDown}')
 
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
+    expect(screen.getByRole('menuitem', { name: 'Verifier lab' })).toHaveFocus()
 
     await user.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}{Escape}')
 
