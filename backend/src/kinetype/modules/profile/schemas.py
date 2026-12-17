@@ -18,3 +18,4 @@ class AttemptSummary(BaseModel):
     created_at: datetime
     score: float
     accepted: bool
+    tags: list[str] = []

@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from conftest import RHYTHM_MS, enroll_one, register_and_login, submission_for
+from conftest import enroll_and_verify, register_and_login, user_id_of
 from sqlalchemy import event, text
 from sqlmodel import Session
 
@@ -10,29 +10,9 @@ from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import AttemptCounts
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.modules.profile.service import RECENT_WINDOW
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
-
-PASSWORD = "correct horse"
-
-
-def enroll_and_verify(client, username: str = "nadia") -> list[dict]:
-    register_and_login(client, username, PASSWORD)
-    for seed in range(DEFAULT_VERIFIER_SETTINGS.enrollment_samples):
-        enroll_one(client, seed)
-    client.post("/api/logout")
-    client.post("/api/login", json={"username": username, "password": PASSWORD})
-
-    rejected_challenge = client.get("/api/challenge").json()
-    rejected = client.post(
-        "/api/challenge", json=submission_for(rejected_challenge, 1, 2 * RHYTHM_MS)
-    )
-    verified_challenge = client.get("/api/challenge").json()
-    verified = client.post("/api/challenge", json=submission_for(verified_challenge, 2))
-    assert verified.json()["status"] == "verified"
-    return [rejected.json()["result"], verified.json()["result"]]
 
 
 def test_me_reports_threshold_and_profile_pairs(client):
@@ -56,14 +36,6 @@ def test_me_reports_threshold_and_profile_pairs(client):
         "week_verified": 1,
     }
     assert profile_pairs > 0
-
-
-def user_id_of(client, username: str = "nadia") -> int:
-    with Session(client.app.state.engine) as db:
-        user = identity_service.find_user_by_username(db, username)
-
-    assert user is not None
-    return user.id
 
 
 def add_attempts(client, user_id: int, count: int, *, accepted: bool, age: timedelta) -> None:
@@ -130,7 +102,7 @@ def test_attempts_are_newest_first(client):
 
     assert response.status_code == 200
     assert response.json() == [
-        {key: result[key] for key in ("id", "created_at", "score", "accepted")}
+        {key: result[key] for key in ("id", "created_at", "score", "accepted")} | {"tags": []}
         for result in (verified, rejected)
     ]
 

@@ -105,13 +105,19 @@ def check_attempt(
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
 
 
-def list_attempts(db: Session, user_id: int, limit: int | None = 20) -> list[Attempt]:
-    query = (
-        select(Attempt)
-        .where(Attempt.user_id == user_id)
-        .order_by(col(Attempt.created_at).desc(), col(Attempt.id).desc())
-        .limit(limit)
-    )
+def list_attempts(
+    db: Session,
+    user_id: int,
+    limit: int | None = 20,
+    attempt_ids: set[int] | None = None,
+    oldest_first: bool = False,
+) -> list[Attempt]:
+    created_at, attempt_id = col(Attempt.created_at), col(Attempt.id)
+    order = (created_at, attempt_id) if oldest_first else (created_at.desc(), attempt_id.desc())
+    query = select(Attempt).where(Attempt.user_id == user_id).order_by(*order).limit(limit)
+    if attempt_ids is not None:
+        query = query.where(col(Attempt.id).in_(attempt_ids))
+
     return list(db.exec(query).all())
 
 

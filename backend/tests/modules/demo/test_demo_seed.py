@@ -11,6 +11,7 @@ from kinetype.modules.demo import service as demo_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.samples import service as samples_service
+from kinetype.modules.tags import service as tags_service
 
 NOW = datetime(2026, 3, 20, 12, 0, tzinfo=UTC)
 MIN_PAIRS_WITH_SPREAD = 10
@@ -73,3 +74,13 @@ def test_reset_replaces_demo_user_and_keeps_other_users(db):
 
     assert len(challenge_service.list_attempts(db, second_id)) == first_count
     assert identity_service.find_user(db, other.id) is not None
+
+
+def test_reset_removes_tags_of_old_demo_user(db):
+    first_id = demo_service.seed_demo_user(db, reset=False, now=NOW)
+    attempt_id = challenge_service.list_attempts(db, first_id)[0].id
+    tags_service.set_tags(db, first_id, attempt_id, ["tired"])
+
+    demo_service.seed_demo_user(db, reset=True, now=NOW)
+
+    assert tags_service.tags_by_attempt(db, first_id) == {}

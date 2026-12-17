@@ -11,6 +11,7 @@ from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import KeyEvent
 from kinetype.modules.samples import service as samples_service
+from kinetype.modules.tags import service as tags_service
 
 DEMO_USERNAME = "demo"
 DEMO_PASSWORD = "demo-typing"
@@ -76,6 +77,7 @@ def typed_submission(
 
 
 def remove_demo_user(db: Session, user_id: int) -> None:
+    tags_service.delete_tags_of_user(db, user_id)
     challenge_service.delete_attempts(db, user_id)
     samples_service.delete_samples_of_user(db, user_id)
     identity_service.delete_user(db, user_id)
