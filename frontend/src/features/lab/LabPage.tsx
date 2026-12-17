@@ -50,10 +50,11 @@ function Lab({ defaults, bounds }: LabProps) {
   const isDefault = JSON.stringify(parameters) === JSON.stringify(defaults)
 
   function toggleFeature(feature: Feature) {
-    const isOn = (item: Feature) =>
-      item === feature ? !parameters.features.includes(item) : parameters.features.includes(item)
-    const features = defaults.features.filter(isOn)
-    setParameters({ ...parameters, features })
+    const toggled = parameters.features.includes(feature)
+      ? parameters.features.filter((item) => item !== feature)
+      : [...parameters.features, feature]
+    const inDefaultOrder = defaults.features.filter((item) => toggled.includes(item))
+    setParameters({ ...parameters, features: inDefaultOrder })
   }
 
   return (
