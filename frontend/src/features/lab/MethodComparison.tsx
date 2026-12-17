@@ -73,6 +73,10 @@ function Disagreements({ replay }: { replay: LabReplay }) {
   const disagreeing = new Set(replay.methods.flatMap((method) => method.disagreements))
   const rows = replay.attempts.filter((attempt) => disagreeing.has(attempt.id))
 
+  if (replay.methods.length === 1) {
+    return <p className={styles.muted}>Choose another method to compare with {baselineLabel}.</p>
+  }
+
   if (rows.length === 0) {
     return <p className={styles.muted}>The methods agree on every check with these settings.</p>
   }

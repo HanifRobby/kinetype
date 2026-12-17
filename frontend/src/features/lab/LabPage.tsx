@@ -12,6 +12,7 @@ import { LeftOutNotes } from './LeftOutNotes'
 import { MethodComparison } from './MethodComparison'
 import { MethodNotes } from './MethodNotes'
 import { MethodPicker } from './MethodPicker'
+import { NotUsedNote } from './NotUsedNote'
 import { fetchLabDefaults } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
@@ -68,14 +69,16 @@ function Lab({ defaults, bounds }: LabProps) {
         </h2>
 
         {parameterFields.map((field) => (
-          <ParameterControl
-            key={field.key}
-            field={field}
-            bounds={bounds[field.key]}
-            value={parameters[field.key]}
-            defaultValue={defaults[field.key]}
-            onChange={(value) => setParameters({ ...parameters, [field.key]: value })}
-          />
+          <div key={field.key} className={styles.setting}>
+            <ParameterControl
+              field={field}
+              bounds={bounds[field.key]}
+              value={parameters[field.key]}
+              defaultValue={defaults[field.key]}
+              onChange={(value) => setParameters({ ...parameters, [field.key]: value })}
+            />
+            <NotUsedNote setting={field.key} methods={parameters.methods} />
+          </div>
         ))}
 
         <fieldset className={styles.features}>
@@ -100,6 +103,8 @@ function Lab({ defaults, bounds }: LabProps) {
               </label>
             )
           })}
+
+          <NotUsedNote setting="features" methods={parameters.methods} />
         </fieldset>
 
         <MethodPicker

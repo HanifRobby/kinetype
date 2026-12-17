@@ -50,11 +50,37 @@ describe('Lab method comparison', () => {
   })
 
   it('says so when every method agrees', async () => {
-    renderLab({ ...labReplay, methods: [labReplay.methods[0]] })
+    renderLab({
+      ...labReplay,
+      methods: labReplay.methods.map((method) => ({ ...method, disagreements: [] })),
+    })
 
     expect(
       await screen.findByText('The methods agree on every check with these settings.'),
     ).toBeInTheDocument()
+  })
+
+  it('asks for a second method when only the live one is chosen', async () => {
+    renderLab({ ...labReplay, methods: [labReplay.methods[0]] })
+
+    expect(
+      await screen.findByText('Choose another method to compare with Median and MAD.'),
+    ).toBeInTheDocument()
+  })
+
+  it('notes under a setting which chosen methods ignore it', async () => {
+    const user = userEvent.setup()
+    renderLab()
+
+    expect(
+      await screen.findByText('Not used by Scaled Manhattan and Gunetti and Picardi.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Not used by Median and MAD and Scaled Manhattan.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('checkbox', { name: /Gunetti and Picardi/ }))
+
+    expect(screen.queryByText(/Not used by Gunetti and Picardi/)).not.toBeInTheDocument()
+    expect(screen.getByText('Not used by Scaled Manhattan.')).toBeInTheDocument()
   })
 
   it('explains each method with its source', async () => {
