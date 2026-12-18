@@ -156,3 +156,29 @@
 .note {
   color: var(--ink-muted);
 }
+
+.subheading {
+  margin-top: var(--space-3);
+  font: var(--label);
+}
+
+.methodNote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.table .rowHeading {
+  font: var(--body);
+}
+
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.notUsed {
+  font: var(--caption);
+  color: var(--ink);
+}

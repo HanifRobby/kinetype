@@ -45,6 +45,12 @@ export const parameterFields: ParameterField[] = [
     unit: 'ms',
     explanation: 'A gap longer than this between two keys counts as a pause and is left out.',
   },
+  {
+    key: 'ratio_tolerance',
+    label: 'Ratio tolerance',
+    explanation:
+      'Gunetti and Picardi only: two times of a key pair count as alike when the slower is at most this many times the faster.',
+  },
 ]
 
 export const featureFields: Record<Feature, { label: string; explanation: string }> = {

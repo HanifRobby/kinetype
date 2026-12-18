@@ -1,77 +1,17 @@
 import type { AttemptReplay, ThresholdReplay } from '../../shared/api/types'
 import styles from './ScoreStrip.module.css'
+import { Axis, Dot, LegendKey, Row, ThresholdMark } from './StripParts'
+import { jitter, stripWidth, xOf } from './stripLayout'
 
 type ScoreStripProps = {
   attempts: AttemptReplay[]
   threshold: ThresholdReplay
 }
 
-const width = 640
-const plotLeft = 72
-const plotRight = 616
 const rowGap = 84
 const defaultRowY = 40
 const labRowY = defaultRowY + rowGap
 const axisY = labRowY + 40
-const ticks = [0, 0.25, 0.5, 0.75, 1]
-
-function xOf(score: number) {
-  return plotLeft + score * (plotRight - plotLeft)
-}
-
-function jitter(index: number) {
-  return ((index % 5) - 2) * 4
-}
-
-type DotProps = {
-  x: number
-  y: number
-  accepted: boolean
-  changed: boolean
-}
-
-function Dot({ x, y, accepted, changed }: DotProps) {
-  return (
-    <g>
-      {changed && <circle cx={x} cy={y} r={9} className={styles.ring} />}
-      <circle cx={x} cy={y} r={5} className={accepted ? styles.accepted : styles.rejected} />
-    </g>
-  )
-}
-
-type LegendKeyProps = {
-  accepted: boolean
-  changed: boolean
-  label: string
-}
-
-function LegendKey({ accepted, changed, label }: LegendKeyProps) {
-  return (
-    <span className={styles.key}>
-      <svg width="20" height="20" aria-hidden="true">
-        <Dot x={10} y={10} accepted={accepted} changed={changed} />
-      </svg>
-      {label}
-    </span>
-  )
-}
-
-type ThresholdMarkProps = {
-  value: number
-  y: number
-  label: string
-}
-
-function ThresholdMark({ value, y, label }: ThresholdMarkProps) {
-  return (
-    <g>
-      <line x1={xOf(value)} x2={xOf(value)} y1={y - 18} y2={y + 18} className={styles.threshold} />
-      <text x={xOf(value)} y={y - 24} className={styles.thresholdLabel}>
-        {label} {value.toFixed(2)}
-      </text>
-    </g>
-  )
-}
 
 export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
   const changedCount = attempts.filter((attempt) => attempt.changed).length
@@ -79,26 +19,13 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
   return (
     <figure className={styles.figure}>
       <svg
-        viewBox={`0 0 ${width} ${axisY + 24}`}
+        viewBox={`0 0 ${stripWidth} ${axisY + 24}`}
         className={styles.svg}
         role="img"
         aria-label={`Scores of ${attempts.length} checks. Default threshold ${threshold.default_value.toFixed(2)}, lab threshold ${threshold.value.toFixed(2)}. ${changedCount} decisions change.`}
       >
-        <text x={0} y={defaultRowY + 4} className={styles.rowLabel}>
-          Default
-        </text>
-        <text x={0} y={labRowY + 4} className={styles.rowLabel}>
-          Lab
-        </text>
-
-        <line
-          x1={plotLeft}
-          x2={plotRight}
-          y1={defaultRowY}
-          y2={defaultRowY}
-          className={styles.rail}
-        />
-        <line x1={plotLeft} x2={plotRight} y1={labRowY} y2={labRowY} className={styles.rail} />
+        <Row y={defaultRowY} label="Default" />
+        <Row y={labRowY} label="Lab" />
 
         {attempts.map(
           (attempt, index) =>
@@ -136,15 +63,7 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
           </g>
         ))}
 
-        <line x1={plotLeft} x2={plotRight} y1={axisY} y2={axisY} className={styles.axis} />
-        {ticks.map((tick) => (
-          <g key={tick}>
-            <line x1={xOf(tick)} x2={xOf(tick)} y1={axisY} y2={axisY + 4} className={styles.axis} />
-            <text x={xOf(tick)} y={axisY + 18} className={styles.tickLabel}>
-              {tick.toFixed(2)}
-            </text>
-          </g>
-        ))}
+        <Axis y={axisY} />
       </svg>
 
       <figcaption className={styles.legend}>

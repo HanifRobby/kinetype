@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from statistics import mean, median
 from typing import Literal
@@ -23,6 +24,7 @@ class VerifierSettings:
     threshold_margin: float = 0.05
     fallback_threshold: float = 0.6
     outlier_gap_ms: float = 1500
+    ratio_tolerance: float = 1.25
     features: frozenset[Feature] = ALL_FEATURES
 
 
@@ -67,14 +69,18 @@ def median_and_mad(values: list[float]) -> tuple[float, float]:
     return center, median(abs(value - center) for value in values)
 
 
-def build_profile(samples: list[Sample]) -> Profile:
+def group_timings(samples: list[Sample]) -> dict[str, list[DigraphTiming]]:
     timings_by_pair: dict[str, list[DigraphTiming]] = defaultdict(list)
     for sample in samples:
         for pair_code, timings in sample.items():
             timings_by_pair[pair_code].extend(timings)
 
+    return timings_by_pair
+
+
+def build_profile(samples: list[Sample]) -> Profile:
     profile: Profile = {}
-    for pair_code, timings in timings_by_pair.items():
+    for pair_code, timings in group_timings(samples).items():
         median_down_down, mad_down_down = median_and_mad([timing.down_down for timing in timings])
         median_up_down, mad_up_down = median_and_mad([timing.up_down for timing in timings])
         median_hold, mad_hold = median_and_mad([timing.hold_first for timing in timings])
@@ -167,20 +173,32 @@ def score_attempt(
     )
 
 
+def leave_one_out(
+    samples: list[Sample], score_left_out: Callable[[Sample, list[Sample]], float | None]
+) -> list[float | None]:
+    return [
+        score_left_out(sample, samples[:index] + samples[index + 1 :])
+        for index, sample in enumerate(samples)
+    ]
+
+
 def leave_one_out_scores(
     samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> list[float | None]:
-    return [
-        score_attempt(sample, build_profile(samples[:index] + samples[index + 1 :]), settings).score
-        for index, sample in enumerate(samples)
-    ]
+    return leave_one_out(
+        samples, lambda sample, others: score_attempt(sample, build_profile(others), settings).score
+    )
+
+
+def threshold_from(scores: list[float | None], settings: VerifierSettings) -> float:
+    usable_scores = [score for score in scores if score is not None]
+    if len(usable_scores) < 2:
+        return settings.fallback_threshold
+
+    return max(0.0, round(min(usable_scores) - settings.threshold_margin, 2))
 
 
 def compute_threshold(
     samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> float:
-    scores = [score for score in leave_one_out_scores(samples, settings) if score is not None]
-    if len(scores) < 2:
-        return settings.fallback_threshold
-
-    return max(0.0, round(min(scores) - settings.threshold_margin, 2))
+    return threshold_from(leave_one_out_scores(samples, settings), settings)

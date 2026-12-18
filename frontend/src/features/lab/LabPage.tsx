@@ -9,6 +9,10 @@ import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { ChangedDecisions } from './ChangedDecisions'
 import { LeftOutNotes } from './LeftOutNotes'
+import { MethodComparison } from './MethodComparison'
+import { MethodNotes } from './MethodNotes'
+import { MethodPicker } from './MethodPicker'
+import { NotUsedNote } from './NotUsedNote'
 import { fetchLabDefaults } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
@@ -65,14 +69,16 @@ function Lab({ defaults, bounds }: LabProps) {
         </h2>
 
         {parameterFields.map((field) => (
-          <ParameterControl
-            key={field.key}
-            field={field}
-            bounds={bounds[field.key]}
-            value={parameters[field.key]}
-            defaultValue={defaults[field.key]}
-            onChange={(value) => setParameters({ ...parameters, [field.key]: value })}
-          />
+          <div key={field.key} className={styles.setting}>
+            <ParameterControl
+              field={field}
+              bounds={bounds[field.key]}
+              value={parameters[field.key]}
+              defaultValue={defaults[field.key]}
+              onChange={(value) => setParameters({ ...parameters, [field.key]: value })}
+            />
+            <NotUsedNote setting={field.key} methods={parameters.methods} />
+          </div>
         ))}
 
         <fieldset className={styles.features}>
@@ -97,7 +103,15 @@ function Lab({ defaults, bounds }: LabProps) {
               </label>
             )
           })}
+
+          <NotUsedNote setting="features" methods={parameters.methods} />
         </fieldset>
+
+        <MethodPicker
+          options={defaults.methods}
+          chosen={parameters.methods}
+          onChange={(methods) => setParameters({ ...parameters, methods })}
+        />
 
         <Button variant="secondary" disabled={isDefault} onClick={() => setParameters(defaults)}>
           Reset to defaults
@@ -172,6 +186,10 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
       </Card>
 
       <ChangedDecisions attempts={changed} />
+
+      <MethodComparison replay={replay} />
+
+      <MethodNotes methods={replay.methods.map((method) => method.name)} />
     </>
   )
 }

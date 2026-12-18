@@ -3,6 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from kinetype.modules.keystrokes.methods import METHOD_ORDER, MethodName
 from kinetype.modules.keystrokes.verifier import (
     DEFAULT_VERIFIER_SETTINGS,
     FEATURE_ORDER,
@@ -24,6 +25,7 @@ PARAMETER_BOUNDS = {
     "threshold_margin": ParameterBounds(min=0, max=0.5, step=0.01, whole=False),
     "fallback_threshold": ParameterBounds(min=0, max=1, step=0.01, whole=False),
     "outlier_gap_ms": ParameterBounds(min=200, max=5000, step=50, whole=False),
+    "ratio_tolerance": ParameterBounds(min=1.05, max=3, step=0.05, whole=False),
 }
 
 
@@ -39,7 +41,9 @@ class LabParameters(BaseModel):
     threshold_margin: float = bounded("threshold_margin")
     fallback_threshold: float = bounded("fallback_threshold")
     outlier_gap_ms: float = bounded("outlier_gap_ms")
+    ratio_tolerance: float = bounded("ratio_tolerance")
     features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
+    methods: list[MethodName] = Field(default=list(METHOD_ORDER), max_length=3)
 
 
 class LabDefaults(BaseModel):
@@ -47,12 +51,28 @@ class LabDefaults(BaseModel):
     bounds: dict[str, ParameterBounds]
 
 
-class ThresholdReplay(BaseModel):
+class MethodThreshold(BaseModel):
     value: float
-    default_value: float
     method: Literal["leave_one_out", "fallback"]
     leave_one_out_scores: list[float | None]
     margin: float
+
+
+class ThresholdReplay(MethodThreshold):
+    default_value: float
+
+
+class MethodAttempt(BaseModel):
+    id: int
+    score: float | None
+    accepted: bool | None
+
+
+class MethodReplay(BaseModel):
+    name: MethodName
+    threshold: MethodThreshold
+    attempts: list[MethodAttempt]
+    disagreements: list[int]
 
 
 class AttemptReplay(BaseModel):
@@ -68,5 +88,6 @@ class AttemptReplay(BaseModel):
 class LabReplay(BaseModel):
     threshold: ThresholdReplay
     attempts: list[AttemptReplay]
+    methods: list[MethodReplay]
     older_attempts: int
     missing_samples: int
