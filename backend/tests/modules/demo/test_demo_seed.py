@@ -1,5 +1,5 @@
 import random
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlmodel import Session, SQLModel
@@ -84,3 +84,21 @@ def test_reset_removes_tags_of_old_demo_user(db):
     demo_service.seed_demo_user(db, reset=True, now=NOW)
 
     assert tags_service.tags_by_attempt(db, first_id) == {}
+
+
+def test_stranger_checks_are_labelled_someone_else(db):
+    user_id = demo_service.seed_demo_user(db, reset=False, now=NOW)
+
+    attempts = challenge_service.list_attempts(db, user_id)
+    labels = [attempt.label for attempt in attempts]
+    planned = [
+        "owner" if typist == demo_service.OWNER else "someone_else"
+        for _, typist in demo_service.ATTEMPT_PLAN
+    ]
+    assert sorted(labels) == sorted(planned)
+    assert labels.count("someone_else") == 2
+
+    counts = challenge_service.attempt_counts(db, user_id, NOW - timedelta(days=7))
+    owner_attempts = [attempt for attempt in attempts if attempt.label == "owner"]
+    assert counts.recent == len(owner_attempts)
+    assert counts.recent_accepted == sum(attempt.accepted for attempt in owner_attempts)

@@ -26,7 +26,7 @@ Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-i
 
 ### Demo data
 
-Create a demo user with a built profile and a few verified and rejected checks over the last week:
+Create a demo user with a built profile, a few of its own checks and two checks typed by someone else over the last week:
 
 ```bash
 cd backend

@@ -30,6 +30,7 @@ def test_attempt_inspection_returns_the_stored_events_and_their_analysis(client)
     body = response.json()
     submitted = checked["submission"]["events"]
     assert body["source"] == "attempt"
+    assert body["label"] == "owner"
     assert body["typed_text"] == checked["submission"]["typed_text"]
     assert [
         {key: event[key] for key in ("code", "key", "down", "up")} for event in body["events"]
@@ -63,6 +64,16 @@ def test_attempt_without_stored_comparisons_says_no_score_was_made(client):
     assert {pair["status"] for pair in body["pairs"]} == {"too_few_shared_pairs"}
 
 
+def test_someone_else_attempt_inspection_carries_its_label(client):
+    enroll_and_check(client)
+    sentence = client.get("/api/someone-else").json()
+    outcome = client.post("/api/someone-else", json=submission_for(sentence, 3)).json()
+
+    body = client.get(f"/api/inspect/attempts/{outcome['result']['id']}").json()
+
+    assert body["label"] == "someone_else"
+
+
 def test_enrollment_samples_are_listed_and_inspected(client):
     enroll_and_check(client)
 
@@ -76,6 +87,7 @@ def test_enrollment_samples_are_listed_and_inspected(client):
     assert response.status_code == 200
     body = response.json()
     assert body["source"] == "sample"
+    assert body["label"] is None
     assert body["sentence"] == samples[0]["sentence"]
     assert len(body["events"]) == samples[0]["key_count"]
     assert {pair["status"] for pair in body["pairs"]} == {"used"}

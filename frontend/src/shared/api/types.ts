@@ -39,12 +39,17 @@ export type EnrollmentProgress = {
 
 export type AttemptLabel = 'owner' | 'someone_else'
 
-export type ChallengeSentence = {
+export type IssuedSentence = {
   sentence_id: number
   text: string
   max_typos: number
+}
+
+export type ChallengeSentence = IssuedSentence & {
   attempts_left: number
 }
+
+export type Verdict = 'accepted' | 'rejected' | 'too_many_typos' | 'not_enough_data'
 
 export type PairComparisonView = {
   pair_code: string
@@ -74,10 +79,10 @@ export type ChallengeOutcome = {
   result: AttemptResult | null
 }
 
-export type SomeoneElseSentence = Omit<ChallengeSentence, 'attempts_left'>
+export type SomeoneElseSentence = IssuedSentence
 
 export type SomeoneElseOutcome = {
-  status: 'accepted' | 'rejected' | 'too_many_typos' | 'not_enough_data'
+  status: Verdict
   result: AttemptResult | null
 }
 
@@ -199,11 +204,7 @@ export type Anomaly = {
 }
 
 export type PairStatus =
-  | 'used'
-  | 'not_in_profile'
-  | 'too_few_shared_pairs'
-  | 'excluded_key'
-  | 'long_pause'
+  'used' | 'not_in_profile' | 'too_few_shared_pairs' | 'excluded_key' | 'long_pause'
 
 export type QuantizationEstimate = {
   step_ms: number | null
@@ -222,6 +223,7 @@ export type InspectedPair = {
 export type Inspection = {
   source: 'attempt' | 'sample'
   id: number
+  label: AttemptLabel | null
   created_at: string
   sentence: string
   typed_text: string

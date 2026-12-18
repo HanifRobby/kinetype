@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.keystrokes.analysis import (
     Anomaly,
     HistogramBin,
@@ -33,6 +34,7 @@ class InspectedPair(BaseModel):
 class Inspection(BaseModel):
     source: Literal["attempt", "sample"]
     id: int
+    label: AttemptLabel | None
     created_at: datetime
     sentence: str
     typed_text: str

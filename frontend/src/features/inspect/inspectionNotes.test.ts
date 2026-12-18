@@ -6,6 +6,7 @@ function inspection(overrides: Partial<Inspection> = {}): Inspection {
   return {
     source: 'attempt',
     id: 1,
+    label: null,
     created_at: '2026-12-17T10:00:00Z',
     sentence: 'the cat',
     typed_text: 'the cat',

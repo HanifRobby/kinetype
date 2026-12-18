@@ -4,6 +4,7 @@ from typing import Literal
 from sqlmodel import Session
 
 from kinetype.modules.challenge import service as challenge_service
+from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.inspector.schemas import (
     InspectedEvent,
     InspectedPair,
@@ -42,6 +43,7 @@ class InspectionSource:
     id: int
     sample_id: int
     compared_codes: set[str] | None
+    label: AttemptLabel | None
 
 
 def sentence_text(db: Session, sentence_id: int) -> str:
@@ -78,6 +80,7 @@ def build_inspection(db: Session, user_id: int, source: InspectionSource) -> Ins
     return Inspection(
         source=source.kind,
         id=source.id,
+        label=source.label,
         created_at=sample.created_at,
         sentence=sentence_text(db, sample.sentence_id),
         typed_text=sample.typed_text,
@@ -115,13 +118,19 @@ def inspect_attempt(db: Session, user_id: int, attempt_id: int) -> Inspection | 
         return None
 
     source = InspectionSource(
-        "attempt", attempt.id, attempt.sample_id, challenge_service.compared_pair_codes(attempt)
+        "attempt",
+        attempt.id,
+        attempt.sample_id,
+        challenge_service.compared_pair_codes(attempt),
+        attempt.label,
     )
     return build_inspection(db, user_id, source)
 
 
 def inspect_sample(db: Session, user_id: int, sample_id: int) -> Inspection | None:
-    return build_inspection(db, user_id, InspectionSource("sample", sample_id, sample_id, None))
+    return build_inspection(
+        db, user_id, InspectionSource("sample", sample_id, sample_id, None, None)
+    )
 
 
 def sample_summaries(db: Session, user_id: int) -> list[SampleSummary]:

@@ -6,6 +6,7 @@ from sqlmodel import Session
 
 from kinetype.database import utc_now
 from kinetype.modules.challenge import service as challenge_service
+from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
@@ -17,6 +18,7 @@ DEMO_USERNAME = "demo"
 DEMO_PASSWORD = "demo-typing"
 OWNER = "owner"
 STRANGER = "stranger"
+LABELS: dict[str, AttemptLabel] = {OWNER: "owner", STRANGER: "someone_else"}
 
 RANDOM_SEED = 7
 BASE_INTERVAL_MS = 190
@@ -105,6 +107,7 @@ def attempt_days(db: Session, user_id: int, now: datetime, rng: random.Random) -
             typed_submission(challenge.sentence_id, challenge.text, typist, rng),
             challenge.sentence_id,
             created_at=now - timedelta(days=days_ago, minutes=rng.randint(0, 240)),
+            label=LABELS[typist],
         )
 
 
