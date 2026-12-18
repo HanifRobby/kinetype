@@ -44,7 +44,9 @@ class LabParameters(BaseModel):
     outlier_gap_ms: float = bounded("outlier_gap_ms")
     ratio_tolerance: float = bounded("ratio_tolerance")
     features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
+    features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
     methods: list[MethodName] = Field(default=list(METHOD_ORDER), max_length=3)
+    learn_from_verified: bool = False
 
 
 class LabDefaults(BaseModel):
@@ -87,9 +89,27 @@ class AttemptReplay(BaseModel):
     changed: bool
 
 
+class AdaptiveStepReplay(BaseModel):
+    attempt_id: int
+    created_at: datetime
+    original_score: float
+    new_score: float | None
+    threshold_before: float
+    threshold_after: float
+    learned: bool
+
+
+class AdaptiveReplaySummary(BaseModel):
+    initial_threshold: float
+    final_threshold: float
+    learned_count: int
+    steps: list[AdaptiveStepReplay]
+
+
 class LabReplay(BaseModel):
     threshold: ThresholdReplay
     attempts: list[AttemptReplay]
     methods: list[MethodReplay]
     older_attempts: int
     missing_samples: int
+    adaptive: AdaptiveReplaySummary | None = None
