@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlmodel import Session
 
+from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import validate_events
@@ -36,10 +37,9 @@ class TooManyTyposError(Exception):
 def enrollment_digraphs(
     db: Session, user_id: int, settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> list[dict[str, list[DigraphTiming]]]:
-    return [
-        extract_digraphs(samples_service.events_of(sample), settings.outlier_gap_ms)
-        for sample in samples_service.enrollment_samples(db, user_id)
-    ]
+    return samples_service.digraphs_of(
+        samples_service.enrollment_samples(db, user_id), settings.outlier_gap_ms
+    )
 
 
 def next_step(db: Session, user_id: int, rng: random.Random | None = None) -> EnrollmentStep:
@@ -100,6 +100,7 @@ def submit_sample(
 
 def reset_enrollment(db: Session, user_id: int) -> None:
     identity_service.set_threshold(db, user_id, None)
+    adaptive_service.clear_learned(db, user_id)
     samples_service.delete_enrollment_samples(db, user_id)
 
 

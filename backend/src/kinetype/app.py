@@ -7,10 +7,12 @@ from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
+from kinetype.modules.adaptive.router import router as adaptive_router
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.router import router as challenge_router
 from kinetype.modules.enrollment.router import router as enrollment_router
 from kinetype.modules.export.router import router as export_router
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.router import router as identity_router
 from kinetype.modules.inspector.router import router as inspector_router
 from kinetype.modules.lab.router import router as lab_router
@@ -26,6 +28,7 @@ def prepare_database(engine: Engine) -> None:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as db:
         challenge_service.add_label_column(db)
+        identity_service.add_learning_column(db)
         sentences_service.seed_sentences(db)
 
 
@@ -47,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(enrollment_router)
     app.include_router(challenge_router)
     app.include_router(profile_router)
+    app.include_router(adaptive_router)
     app.include_router(lab_router)
     app.include_router(inspector_router)
     app.include_router(export_router)

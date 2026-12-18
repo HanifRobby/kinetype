@@ -1,0 +1,143 @@
+from datetime import datetime
+
+from sqlmodel import Session, col, delete, select
+
+from kinetype.modules.adaptive.models import LearnedCheck
+from kinetype.modules.adaptive.schemas import AdaptiveProfileState, ProfileChangeView
+from kinetype.modules.identity import service as identity_service
+from kinetype.modules.keystrokes.verifier import (
+    ADAPTIVE_WINDOW_SIZE,
+    DEFAULT_VERIFIER_SETTINGS,
+    Profile,
+    Sample,
+    VerifierSettings,
+    build_profile,
+    compute_threshold,
+    profile_window,
+)
+from kinetype.modules.samples import service as samples_service
+from kinetype.modules.sentences import service as sentences_service
+
+
+def may_learn_check(accepted: bool) -> bool:
+    return accepted
+
+
+def learned_checks(db: Session, user_id: int) -> list[LearnedCheck]:
+    query = (
+        select(LearnedCheck).where(LearnedCheck.user_id == user_id).order_by(col(LearnedCheck.id))
+    )
+    return list(db.exec(query).all())
+
+
+def active_digraphs(
+    db: Session, user_id: int, settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
+) -> list[Sample]:
+    enrollment = samples_service.enrollment_samples(db, user_id)
+    learned_ids = [row.sample_id for row in learned_checks(db, user_id)]
+    learned = samples_service.samples_by_ids(db, user_id, learned_ids)
+    window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
+    return samples_service.digraphs_of(window, settings.outlier_gap_ms)
+
+
+def active_profile(
+    db: Session, user_id: int, settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
+) -> Profile:
+    return build_profile(active_digraphs(db, user_id, settings))
+
+
+def learn_from_attempt(
+    db: Session,
+    user_id: int,
+    attempt_id: int,
+    sample_id: int,
+    accepted: bool,
+    created_at: datetime,
+) -> LearnedCheck | None:
+    if not identity_service.is_learning_enabled(db, user_id):
+        return None
+
+    if not may_learn_check(accepted):
+        return None
+
+    user = identity_service.get_user(db, user_id)
+    if user.threshold is None:
+        return None
+
+    threshold_before = user.threshold
+    enrollment = samples_service.enrollment_samples(db, user_id)
+    learned_ids = [row.sample_id for row in learned_checks(db, user_id)]
+    learned_ids.append(sample_id)
+    learned = samples_service.samples_by_ids(db, user_id, learned_ids)
+    window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
+    digraphs = samples_service.digraphs_of(window, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
+    threshold_after = compute_threshold(digraphs)
+
+    change = LearnedCheck(
+        user_id=user_id,
+        attempt_id=attempt_id,
+        sample_id=sample_id,
+        threshold_before=threshold_before,
+        threshold_after=threshold_after,
+        created_at=created_at,
+    )
+    db.add(change)
+    identity_service.set_threshold(db, user_id, threshold_after)
+    db.refresh(change)
+    return change
+
+
+def clear_learned(db: Session, user_id: int) -> None:
+    db.exec(delete(LearnedCheck).where(col(LearnedCheck.user_id) == user_id))
+    db.commit()
+
+
+def reset_to_enrollment(db: Session, user_id: int) -> AdaptiveProfileState:
+    clear_learned(db, user_id)
+    enrollment = samples_service.enrollment_samples(db, user_id)
+    if enrollment:
+        digraphs = samples_service.digraphs_of(enrollment, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
+        identity_service.set_threshold(db, user_id, compute_threshold(digraphs))
+
+    return profile_state(db, user_id)
+
+
+def set_learning_enabled(db: Session, user_id: int, enabled: bool) -> AdaptiveProfileState:
+    identity_service.set_learning_enabled(db, user_id, enabled)
+    return profile_state(db, user_id)
+
+
+def profile_state(db: Session, user_id: int) -> AdaptiveProfileState:
+    user = identity_service.get_user(db, user_id)
+    enrollment = samples_service.enrollment_samples(db, user_id)
+    rows = learned_checks(db, user_id)
+    learned_samples = {
+        sample.id: sample
+        for sample in samples_service.samples_by_ids(db, user_id, [row.sample_id for row in rows])
+    }
+
+    changes: list[ProfileChangeView] = []
+    for row in reversed(rows):
+        sample = learned_samples.get(row.sample_id)
+        sentence = sentences_service.get_sentence(db, sample.sentence_id) if sample else None
+        changes.append(
+            ProfileChangeView(
+                id=row.id,
+                attempt_id=row.attempt_id,
+                created_at=row.created_at,
+                threshold_before=row.threshold_before,
+                threshold_after=row.threshold_after,
+                sentence="" if sentence is None else sentence.text,
+            )
+        )
+
+    return AdaptiveProfileState(
+        learn_from_verified=user.learn_from_verified,
+        window_size=ADAPTIVE_WINDOW_SIZE,
+        enrollment_count=len(enrollment),
+        learned_count=len(rows),
+        active_count=min(len(enrollment) + len(rows), ADAPTIVE_WINDOW_SIZE),
+        current_threshold=0.0 if user.threshold is None else user.threshold,
+        profile_pairs=len(active_profile(db, user_id)),
+        changes=changes,
+    )

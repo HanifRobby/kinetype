@@ -14,6 +14,8 @@ FEATURE_ORDER: tuple[Feature, ...] = ("down_down", "up_down", "hold")
 
 ALL_FEATURES: frozenset[Feature] = frozenset(FEATURE_ORDER)
 
+ADAPTIVE_WINDOW_SIZE = 15
+
 
 @dataclass(frozen=True)
 class VerifierSettings:
@@ -202,3 +204,11 @@ def compute_threshold(
     samples: list[Sample], settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> float:
     return threshold_from(leave_one_out_scores(samples, settings), settings)
+
+
+def profile_window[T](
+    enrollment: list[T],
+    learned: list[T],
+    window_size: int = ADAPTIVE_WINDOW_SIZE,
+) -> list[T]:
+    return [*enrollment, *learned][-window_size:]
