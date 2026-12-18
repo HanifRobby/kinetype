@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { Link } from 'react-router'
 import { fetchAttempt } from '../../shared/api/attemptsApi'
 import { useLoad } from '../../shared/api/useLoad'
+import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
 import { formatDateTime } from '../../shared/format/formatDate'
 import { LoadError } from '../../shared/ui/LoadError'
 import { Spinner } from '../../shared/ui/Spinner'
@@ -35,6 +36,8 @@ export function CheckDetails({ attemptId, tags, onTagsSaved }: CheckDetailsProps
     )
   }
 
+  const display = attemptLabelDisplay[attempt.label]
+
   return (
     <section className={styles.details}>
       <div className={styles.heading}>
@@ -49,8 +52,8 @@ export function CheckDetails({ attemptId, tags, onTagsSaved }: CheckDetailsProps
 
       <p className={styles.explain}>
         Each row is a key pair from this check that is also in your profile. Pause is the time from
-        one key press to the next. Distance is how far you were from your usual pause, measured in
-        your usual spread. Under 1 is normal for you.
+        one key press to the next. Distance is how far {display.distanceSubject} were from your
+        usual pause, measured in your usual spread. Under 1 is normal for you.
       </p>
 
       <PairTable pairs={attempt.pairs} />

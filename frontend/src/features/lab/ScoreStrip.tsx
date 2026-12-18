@@ -12,6 +12,11 @@ const rowGap = 84
 const defaultRowY = 40
 const labRowY = defaultRowY + rowGap
 const axisY = labRowY + 40
+const dotClassNames = {
+  ring: styles.ring,
+  accepted: styles.accepted,
+  rejected: styles.rejected,
+}
 
 export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
   const changedCount = attempts.filter((attempt) => attempt.changed).length
@@ -24,8 +29,13 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
         role="img"
         aria-label={`Scores of ${attempts.length} checks. Default threshold ${threshold.default_value.toFixed(2)}, lab threshold ${threshold.value.toFixed(2)}. ${changedCount} decisions change.`}
       >
-        <Row y={defaultRowY} label="Default" />
-        <Row y={labRowY} label="Lab" />
+        <Row
+          y={defaultRowY}
+          label="Default"
+          labelClassName={styles.rowLabel}
+          railClassName={styles.rail}
+        />
+        <Row y={labRowY} label="Lab" labelClassName={styles.rowLabel} railClassName={styles.rail} />
 
         {attempts.map(
           (attempt, index) =>
@@ -41,8 +51,24 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
             ),
         )}
 
-        <ThresholdMark value={threshold.default_value} y={defaultRowY} label="Threshold" />
-        <ThresholdMark value={threshold.value} y={labRowY} label="Threshold" />
+        <ThresholdMark
+          value={threshold.default_value}
+          label="Threshold"
+          lineStart={defaultRowY - 18}
+          lineEnd={defaultRowY + 18}
+          labelY={defaultRowY - 24}
+          lineClassName={styles.threshold}
+          labelClassName={styles.thresholdLabel}
+        />
+        <ThresholdMark
+          value={threshold.value}
+          label="Threshold"
+          lineStart={labRowY - 18}
+          lineEnd={labRowY + 18}
+          labelY={labRowY - 24}
+          lineClassName={styles.threshold}
+          labelClassName={styles.thresholdLabel}
+        />
 
         {attempts.map((attempt, index) => (
           <g key={attempt.id}>
@@ -51,6 +77,7 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
               y={defaultRowY + jitter(index)}
               accepted={attempt.original_accepted}
               changed={attempt.changed}
+              classNames={dotClassNames}
             />
             {attempt.new_score !== null && (
               <Dot
@@ -58,18 +85,37 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
                 y={labRowY + jitter(index)}
                 accepted={attempt.new_accepted === true}
                 changed={attempt.changed}
+                classNames={dotClassNames}
               />
             )}
           </g>
         ))}
 
-        <Axis y={axisY} />
+        <Axis y={axisY} axisClassName={styles.axis} tickLabelClassName={styles.tickLabel} />
       </svg>
 
       <figcaption className={styles.legend}>
-        <LegendKey accepted changed={false} label="Verified" />
-        <LegendKey accepted={false} changed={false} label="Not verified" />
-        <LegendKey accepted={false} changed label="Decision changed" />
+        <LegendKey
+          accepted
+          changed={false}
+          label="Verified"
+          className={styles.key}
+          dotClassNames={dotClassNames}
+        />
+        <LegendKey
+          accepted={false}
+          changed={false}
+          label="Not verified"
+          className={styles.key}
+          dotClassNames={dotClassNames}
+        />
+        <LegendKey
+          accepted={false}
+          changed
+          label="Decision changed"
+          className={styles.key}
+          dotClassNames={dotClassNames}
+        />
         <span>A line joins each check’s default score to its lab score.</span>
       </figcaption>
     </figure>

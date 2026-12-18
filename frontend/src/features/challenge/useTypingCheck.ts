@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '../../shared/api/client'
+import type { TypingSubmission } from '../../shared/api/types'
+import { countTypos } from '../../shared/typing/countTypos'
+import { useKeystrokeCapture } from '../../shared/typing/useKeystrokeCapture'
+import { genericErrorMessage } from '../../shared/ui/messages'
+
+type IssuedSentence = {
+  sentence_id: number
+  text: string
+}
+
+export function useTypingCheck<Sentence extends IssuedSentence>(
+  fetchSentence: () => Promise<Sentence>,
+  handleLoadError?: (error: unknown) => boolean,
+) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const [sentence, setSentence] = useState<Sentence | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [alertMessage, setAlertMessage] = useState<string>()
+  const [typoLimitHit, setTypoLimitHit] = useState(false)
+
+  const text = sentence?.text ?? ''
+  const { typedText, events, isComplete, inputProps, reset } = useKeystrokeCapture(text)
+
+  const loadSentence = useCallback(
+    () =>
+      fetchSentence().then(
+        (nextSentence) => {
+          setSentence(nextSentence)
+          return true
+        },
+        (error: unknown) => {
+          if (!handleLoadError?.(error)) {
+            setSentence(null)
+            setLoadFailed(true)
+          }
+
+          return false
+        },
+      ),
+    [fetchSentence, handleLoadError],
+  )
+
+  useEffect(() => {
+    void loadSentence()
+  }, [loadSentence])
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [sentence])
+
+  function retryLoad() {
+    setLoadFailed(false)
+    reset()
+    void loadSentence()
+  }
+
+  function restart(message: string) {
+    setAlertMessage(message)
+    reset()
+    inputRef.current?.focus()
+  }
+
+  function rejectTypos(message: string) {
+    setTypoLimitHit(true)
+    restart(message)
+  }
+
+  async function loadNewSentence(message: string) {
+    if (await loadSentence()) {
+      restart(message)
+    }
+  }
+
+  async function submit(send: (submission: TypingSubmission) => Promise<void>) {
+    if (!sentence || !isComplete || busy) {
+      return
+    }
+
+    setBusy(true)
+    setAlertMessage(undefined)
+    setTypoLimitHit(false)
+
+    try {
+      await send({ sentence_id: sentence.sentence_id, typed_text: typedText, events })
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 422) {
+        restart(error.detail)
+      } else {
+        setAlertMessage(genericErrorMessage)
+      }
+    }
+
+    setBusy(false)
+  }
+
+  return {
+    sentence,
+    loadFailed,
+    busy,
+    alertMessage,
+    typoLimitHit,
+    inputRef,
+    inputProps,
+    typedText,
+    isComplete,
+    typos: countTypos(typedText, text.slice(0, typedText.length)),
+    retryLoad,
+    rejectTypos,
+    loadNewSentence,
+    showAlert: setAlertMessage,
+    submit,
+  }
+}

@@ -131,4 +131,68 @@ describe('LabPage', () => {
       '/challenge',
     )
   })
+
+  it('compares your checks with someone else checks at the lab threshold', async () => {
+    renderLab({
+      ...replay,
+      attempts: [
+        ...replay.attempts,
+        attempt(4, 0.5, 0.62, 'someone_else'),
+        attempt(5, 0.4, 0.41, 'someone_else'),
+        attempt(6, 0.3, null, 'someone_else'),
+      ],
+    })
+
+    const card = await screen.findByRole('region', { name: 'You and someone else' })
+
+    expect(screen.getByText('2 of 3 decisions change')).toBeInTheDocument()
+    expect(within(card).getByText('Your checks that pass').nextElementSibling).toHaveTextContent(
+      '2 of 3 (67%)',
+    )
+    expect(
+      within(card).getByText("Someone else's checks that pass").nextElementSibling,
+    ).toHaveTextContent('1 of 3 (33%)')
+    expect(within(card).getByText(/anecdotes, not a measured error rate/)).toBeInTheDocument()
+    expect(
+      within(card).getByText(
+        '2 checks get no score with these settings, so they count as not passing.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(card).getByRole('img', {
+        name: 'Lab scores against the threshold 0.60. Your checks: 0.85, 0.64, no score. Someone else: 0.62, 0.41, no score.',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('leaves out the comparison without someone else checks', async () => {
+    renderLab()
+
+    await screen.findByText('2 of 3 decisions change')
+
+    expect(screen.queryByRole('region', { name: 'You and someone else' })).toBeNull()
+  })
+
+  it('counts only your checks toward the minimum', async () => {
+    renderLab({
+      ...replay,
+      attempts: [
+        attempt(1, 0.8, 0.8),
+        attempt(2, 0.4, 0.4, 'someone_else'),
+        attempt(3, 0.4, 0.4, 'someone_else'),
+      ],
+    })
+
+    expect(await screen.findByText('Too few checks to replay')).toBeInTheDocument()
+  })
+
+  it('shows the comparison with one check from each typist below the owner minimum', async () => {
+    renderLab({
+      ...replay,
+      attempts: [attempt(1, 0.8, 0.8), attempt(2, 0.4, 0.4, 'someone_else')],
+    })
+
+    expect(await screen.findByText('Too few checks to replay')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'You and someone else' })).toBeInTheDocument()
+  })
 })

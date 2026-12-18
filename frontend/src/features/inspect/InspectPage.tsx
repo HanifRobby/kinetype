@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router'
 import { fetchInspection, type InspectionSource } from '../../shared/api/inspectApi'
 import type { AnomalyKind, Inspection, QuantizationEstimate } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
+import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
 import { formatDateTime } from '../../shared/format/formatDate'
 import { Card } from '../../shared/ui/Card'
 import { LoadError } from '../../shared/ui/LoadError'
@@ -59,6 +60,11 @@ function InspectionView({ inspection }: { inspection: Inspection }) {
           {inspection.source === 'attempt' ? `Check on ${when}` : `Enrollment sample from ${when}`}.
           These are the raw key events the browser gave, exactly as stored.
         </p>
+        {inspection.label && (
+          <p className={styles.label}>
+            {attemptLabelDisplay[inspection.label].inspectionDescription}
+          </p>
+        )}
         <p className={styles.typed}>{inspection.typed_text}</p>
       </div>
 

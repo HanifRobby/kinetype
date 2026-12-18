@@ -1,6 +1,9 @@
 from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
+from sqlalchemy import text
 from sqlmodel import Session
 
+from kinetype.app import prepare_database
+from kinetype.database import build_engine
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, max_typos_for
 from kinetype.modules.samples import service as samples_service
@@ -61,6 +64,7 @@ def test_same_rhythm_is_verified(client):
     assert outcome["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS
     result = outcome["result"]
     assert result["accepted"] is True
+    assert result["label"] == "owner"
     assert result["score"] >= result["threshold"]
     assert result["shared_pairs"] == len(result["pairs"])
     assert set(result["pairs"][0]) == {
@@ -254,3 +258,34 @@ def test_too_many_typos_keeps_sentence_for_retyping(client):
 
     assert first["status"] == "too_many_typos"
     assert retyped["status"] == "verified"
+
+
+OLD_ATTEMPTS_TABLE = """
+CREATE TABLE attempts (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    sample_id INTEGER NOT NULL UNIQUE,
+    score FLOAT NOT NULL,
+    threshold FLOAT NOT NULL,
+    accepted BOOLEAN NOT NULL,
+    details JSON NOT NULL,
+    created_at DATETIME NOT NULL
+)
+"""
+
+
+def test_attempts_from_an_older_database_get_the_owner_label(tmp_path):
+    engine = build_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with engine.begin() as connection:
+        connection.execute(text(OLD_ATTEMPTS_TABLE))
+        connection.execute(
+            text("INSERT INTO attempts VALUES (1, 1, 1, 0.5, 0.4, 1, '{}', '2026-01-01 00:00:00')")
+        )
+
+    prepare_database(engine)
+    prepare_database(engine)
+
+    with engine.connect() as connection:
+        labels = connection.execute(text("SELECT label FROM attempts")).scalars().all()
+    engine.dispose()
+    assert labels == ["owner"]

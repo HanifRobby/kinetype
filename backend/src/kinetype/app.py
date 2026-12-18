@@ -7,6 +7,7 @@ from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.router import router as challenge_router
 from kinetype.modules.enrollment.router import router as enrollment_router
 from kinetype.modules.export.router import router as export_router
@@ -15,6 +16,7 @@ from kinetype.modules.inspector.router import router as inspector_router
 from kinetype.modules.lab.router import router as lab_router
 from kinetype.modules.profile.router import router as profile_router
 from kinetype.modules.sentences import service as sentences_service
+from kinetype.modules.someone_else.router import router as someone_else_router
 from kinetype.settings import Settings, get_settings
 
 MAX_BODY_SIZE = 1_000_000
@@ -23,6 +25,7 @@ MAX_BODY_SIZE = 1_000_000
 def prepare_database(engine: Engine) -> None:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as db:
+        challenge_service.add_label_column(db)
         sentences_service.seed_sentences(db)
 
 
@@ -47,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(lab_router)
     app.include_router(inspector_router)
     app.include_router(export_router)
+    app.include_router(someone_else_router)
 
     if settings.frontend_dist:
         app.frontend("/", directory=settings.frontend_dist)

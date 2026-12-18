@@ -44,6 +44,7 @@ def attempt_summaries(
             score=attempt.score,
             accepted=attempt.accepted,
             tags=tags.get(attempt.id, []),
+            label=attempt.label,
         )
         for attempt in challenge_service.list_attempts(
             db, user_id, limit, attempt_ids, oldest_first

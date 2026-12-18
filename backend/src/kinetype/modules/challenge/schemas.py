@@ -3,11 +3,17 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+AttemptLabel = Literal["owner", "someone_else"]
+Verdict = Literal["accepted", "rejected", "too_many_typos", "not_enough_data"]
 
-class ChallengeSentence(BaseModel):
+
+class IssuedSentence(BaseModel):
     sentence_id: int
     text: str
     max_typos: int
+
+
+class ChallengeSentence(IssuedSentence):
     attempts_left: int
 
 
@@ -26,6 +32,7 @@ class AttemptResult(BaseModel):
     score: float
     threshold: float
     accepted: bool
+    label: AttemptLabel
     shared_pairs: int
     pairs_within_range: int
     pace_ratio: float | None

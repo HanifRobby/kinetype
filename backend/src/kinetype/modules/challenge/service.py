@@ -1,17 +1,20 @@
 import random
 from dataclasses import asdict
 from datetime import datetime
-from typing import Literal
 
+from sqlalchemy import inspect, text
 from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
 from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import (
     AttemptCounts,
+    AttemptLabel,
     AttemptResult,
     ChallengeSentence,
+    IssuedSentence,
     PairComparisonView,
+    Verdict,
 )
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
@@ -24,8 +27,6 @@ from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
 MAX_FAILED_ATTEMPTS = 3
-
-Verdict = Literal["accepted", "rejected", "too_many_typos", "not_enough_data"]
 
 
 class NotEnrolledError(Exception):
@@ -44,17 +45,20 @@ def require_threshold(db: Session, user_id: int) -> float:
     return user.threshold
 
 
-def issue_challenge(
-    db: Session, user_id: int, attempts_left: int, rng: random.Random | None = None
-) -> ChallengeSentence:
+def issue_sentence(db: Session, user_id: int, rng: random.Random | None = None) -> IssuedSentence:
     require_threshold(db, user_id)
     enrollment_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids, rng=rng)
-    return ChallengeSentence(
+    return IssuedSentence(
         sentence_id=sentence.id,
         text=sentence.text,
         max_typos=max_typos_for(sentence.text, TYPO_RATIO),
-        attempts_left=attempts_left,
+    )
+
+
+def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeSentence:
+    return ChallengeSentence(
+        **issue_sentence(db, user_id).model_dump(), attempts_left=attempts_left
     )
 
 
@@ -64,6 +68,7 @@ def check_attempt(
     submission: TypingSubmission,
     issued_sentence_id: int | None,
     created_at: datetime | None = None,
+    label: AttemptLabel = "owner",
 ) -> tuple[Verdict, AttemptResult | None]:
     threshold = require_threshold(db, user_id)
     if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
@@ -91,6 +96,7 @@ def check_attempt(
         score=scored.score,
         threshold=threshold,
         accepted=scored.score >= threshold,
+        label=label,
         created_at=created_at or utc_now(),
         details={
             "shared_pairs": scored.shared_pairs,
@@ -103,6 +109,19 @@ def check_attempt(
     db.commit()
     db.refresh(attempt)
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
+
+
+def add_label_column(db: Session) -> None:
+    columns = inspect(db.connection()).get_columns(Attempt.__tablename__)
+    if "label" in {column["name"] for column in columns}:
+        return
+
+    db.connection().execute(
+        text(
+            f"ALTER TABLE {Attempt.__tablename__} ADD COLUMN label VARCHAR NOT NULL DEFAULT 'owner'"
+        )
+    )
+    db.commit()
 
 
 def list_attempts(
@@ -128,10 +147,11 @@ def delete_attempts(db: Session, user_id: int) -> None:
 
 def attempt_counts(db: Session, user_id: int, since: datetime) -> AttemptCounts:
     is_recent = col(Attempt.created_at) >= since
+    is_owner = col(Attempt.label) == "owner"
     query = select(
         func.count(),
-        func.count().filter(is_recent),
-        func.count().filter(is_recent, col(Attempt.accepted).is_(True)),
+        func.count().filter(is_recent, is_owner),
+        func.count().filter(is_recent, is_owner, col(Attempt.accepted).is_(True)),
     ).where(Attempt.user_id == user_id)
     total, recent, recent_accepted = db.exec(query).one()
     return AttemptCounts(total=total, recent=recent, recent_accepted=recent_accepted)
@@ -149,6 +169,7 @@ def to_result(attempt: Attempt) -> AttemptResult:
         score=attempt.score,
         threshold=attempt.threshold,
         accepted=attempt.accepted,
+        label=attempt.label,
         shared_pairs=attempt.details["shared_pairs"],
         pairs_within_range=attempt.details["pairs_within_range"],
         pace_ratio=attempt.details["pace_ratio"],

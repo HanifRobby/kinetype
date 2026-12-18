@@ -2,11 +2,15 @@ import type { ComponentProps } from 'react'
 import { Link } from 'react-router'
 import styles from './Button.module.css'
 
-export function ButtonLink({ className, ...rest }: ComponentProps<typeof Link>) {
+type ButtonLinkProps = ComponentProps<typeof Link> & {
+  variant?: 'primary' | 'secondary'
+}
+
+export function ButtonLink({ variant = 'primary', className, ...rest }: ButtonLinkProps) {
   return (
     <Link
       {...rest}
-      className={[styles.button, styles.primary, className].filter(Boolean).join(' ')}
+      className={[styles.button, styles[variant], className].filter(Boolean).join(' ')}
     />
   )
 }

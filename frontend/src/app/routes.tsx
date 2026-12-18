@@ -3,6 +3,7 @@ import { RegisterPage } from '../features/auth/RegisterPage'
 import { SignInPage } from '../features/auth/SignInPage'
 import { ChallengePage } from '../features/challenge/ChallengePage'
 import { ResultPage } from '../features/challenge/ResultPage'
+import { SomeoneElsePage } from '../features/challenge/SomeoneElsePage'
 import { EnrollmentPage } from '../features/enrollment/EnrollmentPage'
 import { InspectPage } from '../features/inspect/InspectPage'
 import { LandingPage } from '../features/landing/LandingPage'
@@ -30,6 +31,7 @@ export function AppRoutes() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/lab" element={<LabPage />} />
         <Route path="/inspect/:source/:id" element={<InspectPage />} />
+        <Route path="/someone-else" element={<SomeoneElsePage />} />
       </Route>
     </Routes>
   )

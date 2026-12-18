@@ -230,3 +230,17 @@ def test_unknown_method_or_tolerance_out_of_range_is_rejected(client):
     for changes in ({"methods": ["euclid"]}, {"ratio_tolerance": 1}, {"ratio_tolerance": 4}):
         response = client.post("/api/lab/replay", json={**DEFAULT_PARAMETERS, **changes})
         assert response.status_code == 422, changes
+
+
+def test_replay_labels_someone_else_attempts(client):
+    enroll_and_check_twice(client)
+    sentence = client.get("/api/someone-else").json()
+    client.post("/api/someone-else", json=submission_for(sentence, 9, 2 * RHYTHM_MS))
+
+    result = replay(client)
+
+    assert [attempt["label"] for attempt in result["attempts"]] == [
+        "someone_else",
+        "owner",
+        "owner",
+    ]

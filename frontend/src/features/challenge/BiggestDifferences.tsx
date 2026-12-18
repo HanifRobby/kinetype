@@ -6,12 +6,13 @@ import styles from './BiggestDifferences.module.css'
 type BiggestDifferencesProps = {
   pairs: PairComparisonView[]
   paceText?: string
+  typist?: string
 }
 
 const shownPairs = 3
 const scaleHeadroom = 1.1
 
-export function BiggestDifferences({ pairs, paceText }: BiggestDifferencesProps) {
+export function BiggestDifferences({ pairs, paceText, typist = 'You' }: BiggestDifferencesProps) {
   const headingId = useId()
   const biggest = [...pairs]
     .sort((first, second) => second.distance - first.distance)
@@ -63,7 +64,7 @@ export function BiggestDifferences({ pairs, paceText }: BiggestDifferencesProps)
       <div className={styles.legend}>
         <span className={styles.legendYou}>
           <span className={styles.dot} aria-hidden="true" />
-          You, this check
+          {typist}, this check
         </span>
         <span className={styles.legendUsual}>
           <span className={styles.swatch} aria-hidden="true" />

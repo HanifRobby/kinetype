@@ -15,6 +15,7 @@ const result: AttemptResult = {
   score: 0.82,
   threshold: 0.71,
   accepted: true,
+  label: 'owner',
   shared_pairs: 38,
   pairs_within_range: 31,
   pace_ratio: 1.02,

@@ -29,10 +29,24 @@ const profile: ProfileSummary = {
 }
 
 const attempts: AttemptSummary[] = [
-  { id: 9, created_at: daysAgo(1), score: 0.82, accepted: true, tags: [] },
-  { id: 8, created_at: daysAgo(2), score: 0.43, accepted: false, tags: ['tired'] },
-  { id: 7, created_at: daysAgo(3), score: 0.77, accepted: true, tags: [] },
-  { id: 6, created_at: daysAgo(10), score: 0.79, accepted: true, tags: ['tired', 'cold-hands'] },
+  { id: 9, created_at: daysAgo(1), score: 0.82, accepted: true, tags: [], label: 'owner' },
+  {
+    id: 8,
+    created_at: daysAgo(2),
+    score: 0.43,
+    accepted: false,
+    tags: ['tired'],
+    label: 'someone_else',
+  },
+  { id: 7, created_at: daysAgo(3), score: 0.77, accepted: true, tags: [], label: 'owner' },
+  {
+    id: 6,
+    created_at: daysAgo(10),
+    score: 0.79,
+    accepted: true,
+    tags: ['tired', 'cold-hands'],
+    label: 'owner',
+  },
 ]
 
 function pair(label: string, distance: number): PairComparisonView {
@@ -46,6 +60,7 @@ function attemptResult(id: number, score: number, pairs: PairComparisonView[]): 
     score,
     threshold: 0.71,
     accepted: score >= 0.71,
+    label: id === 8 ? 'someone_else' : 'owner',
     shared_pairs: pairs.length,
     pairs_within_range: pairs.filter((item) => item.distance <= 1).length,
     pace_ratio: 1,
@@ -188,6 +203,19 @@ describe('ProfilePage', () => {
     )
   })
 
+  it('labels who typed each check and offers to let someone else try', async () => {
+    renderProfile()
+
+    expect(await screen.findByRole('button', { name: /You · score 0\.82/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Someone else · score 0\.43/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Let someone else try' })).toHaveAttribute(
+      'href',
+      '/someone-else',
+    )
+  })
+
   it('shows the weekly counts from the profile, not from the listed checks', async () => {
     renderProfile({ profileOverrides: { week_checks: 40, week_verified: 31, attempts_total: 90 } })
 
@@ -238,6 +266,9 @@ describe('ProfilePage', () => {
     expect(newest).not.toHaveAttribute('aria-current')
     expect(
       await screen.findByRole('heading', { name: 'Why this check scored 0.43' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Distance is how far they were from your usual pause/),
     ).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/attempts/8', expect.anything())
     expect(pairLabels()).toEqual(['q→u'])

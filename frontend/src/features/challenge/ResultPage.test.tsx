@@ -14,6 +14,7 @@ const accepted: AttemptResult = {
   score: 0.82,
   threshold: 0.71,
   accepted: true,
+  label: 'owner',
   shared_pairs: 38,
   pairs_within_range: 31,
   pace_ratio: 1.02,
@@ -177,5 +178,46 @@ describe('ResultPage', () => {
     renderResult({ session: verifiedSession, attempt: jsonResponse({ detail: 'Not found' }, 404) })
 
     expect(await screen.findByText('Now at /challenge')).toBeInTheDocument()
+  })
+
+  it('labels a passing attempt as someone else', async () => {
+    renderResult({
+      session: verifiedSession,
+      state: { result: { ...accepted, label: 'someone_else' }, attemptsLeft: 0 },
+    })
+
+    expect(await screen.findByText('Someone else passed as ana')).toBeInTheDocument()
+    expect(screen.getByText('Accepted')).toBeInTheDocument()
+    expect(
+      screen.getByText("31 of 38 key pairs were within ana's usual range, so this attempt got in."),
+    ).toBeInTheDocument()
+    expect(screen.getByText('0.11 above threshold')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Let someone else try again' })).toHaveAttribute(
+      'href',
+      '/someone-else',
+    )
+    expect(screen.getByRole('link', { name: 'Back to your profile' })).toHaveAttribute(
+      'href',
+      '/profile',
+    )
+  })
+
+  it('labels a rejected attempt as someone else without attempts left', async () => {
+    renderResult({
+      session: verifiedSession,
+      state: { result: { ...rejected, label: 'someone_else' }, attemptsLeft: 0 },
+    })
+
+    expect(await screen.findByText("Someone else didn't pass as ana")).toBeInTheDocument()
+    expect(screen.getByText('Rejected')).toBeInTheDocument()
+    expect(
+      screen.getByText("Only 14 of 36 key pairs were within ana's usual range."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/attempts left/)).toBeNull()
+    expect(
+      screen.getByText('They paused about 35% longer between keys than you usually do.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Someone else, this check')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Try a new sentence' })).toBeNull()
   })
 })

@@ -8,6 +8,7 @@ import { InspectPage } from './InspectPage'
 const inspection: Inspection = {
   source: 'attempt',
   id: 9,
+  label: 'someone_else',
   created_at: '2026-12-17T10:00:00Z',
   sentence: 'the',
   typed_text: 'the',
@@ -52,7 +53,14 @@ function renderAt(path: string, status = 200) {
   const fetchMock = vi.fn(async (requestPath: string) =>
     requestPath === '/api/session'
       ? new Response(JSON.stringify({ stage: 'verified', username: 'ana', enrolled: true }))
-      : new Response(JSON.stringify(inspection), { status }),
+      : new Response(
+          JSON.stringify(
+            path.includes('/sample/')
+              ? { ...inspection, source: 'sample', label: null }
+              : inspection,
+          ),
+          { status },
+        ),
   )
   vi.stubGlobal('fetch', fetchMock)
 
@@ -77,6 +85,7 @@ describe('InspectPage', () => {
     const facts = await screen.findByRole('region', { name: 'Facts' })
 
     expect(fetchMock).toHaveBeenCalledWith('/api/inspect/attempts/9', expect.anything())
+    expect(screen.getByText('Someone else typed this')).toBeInTheDocument()
     expect(within(facts).getByText('about 8 ms (125 Hz)')).toBeInTheDocument()
     expect(within(facts).getByText('0.95 over 180 intervals')).toBeInTheDocument()
     expect(within(facts).getByText('0.1 ms')).toBeInTheDocument()

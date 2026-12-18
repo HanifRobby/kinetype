@@ -7,7 +7,14 @@ describe('ScoreTrend', () => {
     const { container } = render(
       <ScoreTrend
         points={[
-          { id: 1, created_at: '2026-12-01T10:00:00Z', score: 0.5, accepted: false, tags: [] },
+          {
+            id: 1,
+            created_at: '2026-12-01T10:00:00Z',
+            score: 0.5,
+            accepted: false,
+            tags: [],
+            label: 'owner',
+          },
         ]}
         threshold={0.7}
         activeTag={null}

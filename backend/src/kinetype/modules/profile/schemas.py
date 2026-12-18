@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from kinetype.modules.challenge.schemas import AttemptLabel
+
 
 class ProfileSummary(BaseModel):
     username: str
@@ -19,3 +21,4 @@ class AttemptSummary(BaseModel):
     score: float
     accepted: bool
     tags: list[str] = []
+    label: AttemptLabel

@@ -37,12 +37,19 @@ export type EnrollmentProgress = {
   profile_ready: boolean
 }
 
-export type ChallengeSentence = {
+export type AttemptLabel = 'owner' | 'someone_else'
+
+export type IssuedSentence = {
   sentence_id: number
   text: string
   max_typos: number
+}
+
+export type ChallengeSentence = IssuedSentence & {
   attempts_left: number
 }
+
+export type Verdict = 'accepted' | 'rejected' | 'too_many_typos' | 'not_enough_data'
 
 export type PairComparisonView = {
   pair_code: string
@@ -59,6 +66,7 @@ export type AttemptResult = {
   score: number
   threshold: number
   accepted: boolean
+  label: AttemptLabel
   shared_pairs: number
   pairs_within_range: number
   pace_ratio: number | null
@@ -68,6 +76,13 @@ export type AttemptResult = {
 export type ChallengeOutcome = {
   status: 'verified' | 'rejected' | 'locked_out' | 'too_many_typos' | 'not_enough_data'
   attempts_left: number
+  result: AttemptResult | null
+}
+
+export type SomeoneElseSentence = IssuedSentence
+
+export type SomeoneElseOutcome = {
+  status: Verdict
   result: AttemptResult | null
 }
 
@@ -87,6 +102,7 @@ export type AttemptSummary = {
   score: number
   accepted: boolean
   tags: string[]
+  label: AttemptLabel
 }
 
 export type Feature = 'down_down' | 'up_down' | 'hold'
@@ -148,6 +164,7 @@ export type AttemptReplay = {
   created_at: string
   original_score: number
   original_accepted: boolean
+  label: AttemptLabel
   new_score: number | null
   new_accepted: boolean | null
   changed: boolean
@@ -187,11 +204,7 @@ export type Anomaly = {
 }
 
 export type PairStatus =
-  | 'used'
-  | 'not_in_profile'
-  | 'too_few_shared_pairs'
-  | 'excluded_key'
-  | 'long_pause'
+  'used' | 'not_in_profile' | 'too_few_shared_pairs' | 'excluded_key' | 'long_pause'
 
 export type QuantizationEstimate = {
   step_ms: number | null
@@ -210,6 +223,7 @@ export type InspectedPair = {
 export type Inspection = {
   source: 'attempt' | 'sample'
   id: number
+  label: AttemptLabel | null
   created_at: string
   sentence: string
   typed_text: string

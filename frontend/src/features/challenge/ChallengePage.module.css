@@ -2,32 +2,6 @@
   display: contents;
 }
 
-.hiddenNote {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-muted);
-}
-
-.rules {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-muted);
-}
-
-.overLimit {
-  color: var(--danger);
-}
-
 .attempts {
   display: flex;
   flex-direction: column;
