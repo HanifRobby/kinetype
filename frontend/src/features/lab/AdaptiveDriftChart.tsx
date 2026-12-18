@@ -6,6 +6,7 @@ import labStyles from './LabPage.module.css'
 
 type AdaptiveDriftChartProps = {
   adaptive: AdaptiveReplaySummary
+  poisonAttemptId?: number | null
 }
 
 const width = 640
@@ -27,7 +28,7 @@ function xOf(index: number, total: number) {
   return plotLeft + (index / (total - 1)) * (plotRight - plotLeft)
 }
 
-export function AdaptiveDriftChart({ adaptive }: AdaptiveDriftChartProps) {
+export function AdaptiveDriftChart({ adaptive, poisonAttemptId = null }: AdaptiveDriftChartProps) {
   const { steps } = adaptive
   if (steps.length === 0) {
     return null
@@ -102,15 +103,13 @@ export function AdaptiveDriftChart({ adaptive }: AdaptiveDriftChartProps) {
 
             const cx = xOf(index, steps.length)
             const cy = yOf(step.new_score)
-            return (
-              <circle
-                key={step.attempt_id}
-                cx={cx}
-                cy={cy}
-                r={4.5}
-                className={step.learned ? styles.learned : styles.notLearned}
-              />
-            )
+            const isPoisoned = step.attempt_id === poisonAttemptId
+            const pointClass = isPoisoned
+              ? styles.poisoned
+              : step.learned
+                ? styles.learned
+                : styles.notLearned
+            return <circle key={step.attempt_id} cx={cx} cy={cy} r={4.5} className={pointClass} />
           })}
 
           <text x={plotLeft} y={plotBottom + 18} className={styles.xStart}>
@@ -148,6 +147,14 @@ export function AdaptiveDriftChart({ adaptive }: AdaptiveDriftChartProps) {
             </svg>
             Not learned
           </span>
+          {poisonAttemptId !== null && (
+            <span className={styles.key}>
+              <svg width="16" height="16" aria-hidden="true">
+                <circle cx="8" cy="8" r="4.5" className={styles.poisoned} />
+              </svg>
+              Poisoned
+            </span>
+          )}
         </figcaption>
       </figure>
     </Card>

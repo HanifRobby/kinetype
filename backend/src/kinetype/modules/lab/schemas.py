@@ -47,6 +47,7 @@ class LabParameters(BaseModel):
     features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
     methods: list[MethodName] = Field(default=list(METHOD_ORDER), max_length=3)
     learn_from_verified: bool = False
+    poison_attempt_id: int | None = None
 
 
 class LabDefaults(BaseModel):
@@ -106,6 +107,28 @@ class AdaptiveReplaySummary(BaseModel):
     steps: list[AdaptiveStepReplay]
 
 
+class PoisonedLaterCheck(BaseModel):
+    attempt_id: int
+    created_at: datetime
+    label: AttemptLabel
+    clean_score: float | None
+    clean_accepted: bool | None
+    poisoned_score: float | None
+    poisoned_accepted: bool | None
+    score_delta: float | None
+    decision_flipped: bool
+
+
+class PoisonReplaySummary(BaseModel):
+    poison_attempt_id: int
+    poison_created_at: datetime
+    original_score: float
+    threshold_before: float
+    threshold_after: float
+    threshold_delta: float
+    later_checks: list[PoisonedLaterCheck]
+
+
 class LabReplay(BaseModel):
     threshold: ThresholdReplay
     attempts: list[AttemptReplay]
@@ -113,3 +136,4 @@ class LabReplay(BaseModel):
     older_attempts: int
     missing_samples: int
     adaptive: AdaptiveReplaySummary | None = None
+    poison: PoisonReplaySummary | None = None

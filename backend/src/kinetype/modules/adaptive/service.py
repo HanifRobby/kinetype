@@ -4,6 +4,7 @@ from sqlmodel import Session, col, delete, select
 
 from kinetype.modules.adaptive.models import LearnedCheck
 from kinetype.modules.adaptive.schemas import AdaptiveProfileState, ProfileChangeView
+from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import (
     ADAPTIVE_WINDOW_SIZE,
@@ -19,8 +20,8 @@ from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
 
-def may_learn_check(accepted: bool) -> bool:
-    return accepted
+def may_learn_check(accepted: bool, label: AttemptLabel = "owner") -> bool:
+    return accepted and label != "someone_else"
 
 
 def learned_checks(db: Session, user_id: int) -> list[LearnedCheck]:
@@ -53,11 +54,12 @@ def learn_from_attempt(
     sample_id: int,
     accepted: bool,
     created_at: datetime,
+    label: AttemptLabel = "owner",
 ) -> LearnedCheck | None:
     if not identity_service.is_learning_enabled(db, user_id):
         return None
 
-    if not may_learn_check(accepted):
+    if not may_learn_check(accepted, label):
         return None
 
     user = identity_service.get_user(db, user_id)

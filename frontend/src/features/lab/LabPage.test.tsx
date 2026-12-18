@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -281,5 +281,101 @@ describe('LabPage', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('2 learned, threshold 0.60 to 0.68')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Threshold moved from 0.60 to 0.68/ })).toBeInTheDocument()
+  })
+
+  it('selects a someone-else check for the poisoning demo and shows threshold and score shifts', async () => {
+    const user = userEvent.setup()
+    const strangerAttempt = attempt(4, 0.35, 0.36, 'someone_else')
+    const baseWithStranger: LabReplay = {
+      ...replay,
+      attempts: [...replay.attempts, strangerAttempt],
+    }
+    const poisonedReplay: LabReplay = {
+      ...baseWithStranger,
+      threshold: {
+        ...replay.threshold,
+        value: 0.42,
+      },
+      adaptive: {
+        initial_threshold: 0.6,
+        final_threshold: 0.42,
+        learned_count: 1,
+        steps: [
+          {
+            attempt_id: 4,
+            created_at: '2026-12-09T09:30:00Z',
+            original_score: 0.35,
+            new_score: 0.36,
+            threshold_before: 0.6,
+            threshold_after: 0.42,
+            learned: true,
+          },
+          {
+            attempt_id: 3,
+            created_at: '2026-12-13T09:30:00Z',
+            original_score: 0.82,
+            new_score: 0.77,
+            threshold_before: 0.42,
+            threshold_after: 0.42,
+            learned: false,
+          },
+        ],
+      },
+      poison: {
+        poison_attempt_id: 4,
+        poison_created_at: '2026-12-09T09:30:00Z',
+        original_score: 0.35,
+        threshold_before: 0.6,
+        threshold_after: 0.42,
+        threshold_delta: -0.18,
+        later_checks: [
+          {
+            attempt_id: 3,
+            created_at: '2026-12-13T09:30:00Z',
+            label: 'someone_else',
+            clean_score: 0.5,
+            clean_accepted: false,
+            poisoned_score: 0.56,
+            poisoned_accepted: true,
+            score_delta: 0.06,
+            decision_flipped: true,
+          },
+        ],
+      },
+    }
+
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/api/session') {
+        return jsonResponse({ stage: 'verified', username: 'ana', enrolled: true })
+      }
+      if (path === '/api/lab/defaults') {
+        return jsonResponse({ parameters: defaults, bounds })
+      }
+      const body = JSON.parse(String(init?.body)) as LabParameters
+      return jsonResponse(body.poison_attempt_id === 4 ? poisonedReplay : baseWithStranger)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/lab']}>
+        <SessionProvider>
+          <Routes>
+            <Route path="/lab" element={<LabPage />} />
+          </Routes>
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+
+    const select = await screen.findByLabelText('Someone-else check to treat as learned')
+    await user.selectOptions(select, '4')
+
+    await waitFor(() =>
+      expect(replayBodies(fetchMock).at(-1)).toEqual({ ...defaults, poison_attempt_id: 4 }),
+    )
+    const demo = screen.getByRole('region', { name: 'Profile poisoning demo' })
+    expect(within(demo).getByText('-0.18')).toBeInTheDocument()
+    const table = within(demo).getByRole('table', { name: 'Later checks after poisoning' })
+    expect(table).toHaveTextContent('+0.06')
+    expect(table).toHaveTextContent('Flipped')
   })
 })

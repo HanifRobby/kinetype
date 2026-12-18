@@ -120,11 +120,12 @@ export type LabParameters = {
   features: Feature[]
   methods: MethodName[]
   learn_from_verified: boolean
+  poison_attempt_id: number | null
 }
 
 export type NumericParameter = Exclude<
   keyof LabParameters,
-  'features' | 'methods' | 'learn_from_verified'
+  'features' | 'methods' | 'learn_from_verified' | 'poison_attempt_id'
 >
 
 export type ParameterBounds = {
@@ -191,6 +192,28 @@ export type AdaptiveReplaySummary = {
   steps: AdaptiveStepReplay[]
 }
 
+export type PoisonedLaterCheck = {
+  attempt_id: number
+  created_at: string
+  label: AttemptLabel
+  clean_score: number | null
+  clean_accepted: boolean | null
+  poisoned_score: number | null
+  poisoned_accepted: boolean | null
+  score_delta: number | null
+  decision_flipped: boolean
+}
+
+export type PoisonReplaySummary = {
+  poison_attempt_id: number
+  poison_created_at: string
+  original_score: number
+  threshold_before: number
+  threshold_after: number
+  threshold_delta: number
+  later_checks: PoisonedLaterCheck[]
+}
+
 export type LabReplay = {
   threshold: ThresholdReplay
   attempts: AttemptReplay[]
@@ -198,6 +221,7 @@ export type LabReplay = {
   older_attempts: number
   missing_samples: number
   adaptive: AdaptiveReplaySummary | null
+  poison: PoisonReplaySummary | null
 }
 
 export type ProfileChangeView = {

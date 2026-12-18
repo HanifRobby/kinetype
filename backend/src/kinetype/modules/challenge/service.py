@@ -115,6 +115,7 @@ def check_attempt(
         sample_id=sample.id,
         accepted=attempt.accepted,
         created_at=attempt.created_at,
+        label=attempt.label,
     )
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
 

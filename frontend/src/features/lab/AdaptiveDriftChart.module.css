@@ -61,6 +61,10 @@
   stroke-width: 2;
 }
 
+.poisoned {
+  fill: var(--danger);
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;

@@ -19,6 +19,7 @@ import { fetchLabDefaults } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
 import { featureFields, parameterFields } from './parameterFields'
+import { PoisoningDemo } from './PoisoningDemo'
 import { ScoreStrip } from './ScoreStrip'
 import { SomeoneElseComparison } from './SomeoneElseComparison'
 import { ThresholdSummary } from './ThresholdSummary'
@@ -143,7 +144,16 @@ function Lab({ defaults, bounds }: LabProps) {
       <div className={styles.results} aria-busy={pending}>
         {replay !== null && <LeftOutNotes replay={replay} />}
 
-        <Results replay={replay} failed={failed} pending={pending} onRetry={retry} />
+        <Results
+          replay={replay}
+          failed={failed}
+          pending={pending}
+          poisonAttemptId={parameters.poison_attempt_id}
+          onPoisonSelect={(poisonAttemptId) =>
+            setParameters({ ...parameters, poison_attempt_id: poisonAttemptId })
+          }
+          onRetry={retry}
+        />
       </div>
     </div>
   )
@@ -153,10 +163,19 @@ type ResultsProps = {
   replay: LabReplay | null
   failed: boolean
   pending: boolean
+  poisonAttemptId: number | null
+  onPoisonSelect: (attemptId: number | null) => void
   onRetry: () => void
 }
 
-function Results({ replay, failed, pending, onRetry }: ResultsProps) {
+function Results({
+  replay,
+  failed,
+  pending,
+  poisonAttemptId,
+  onPoisonSelect,
+  onRetry,
+}: ResultsProps) {
   if (failed) {
     return <LoadError message="Your checks could not be replayed." onRetry={onRetry} />
   }
@@ -181,7 +200,9 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
       {enoughOwnerAttempts ? (
         <>
           <ThresholdSummary threshold={replay.threshold} adaptive={replay.adaptive} />
-          {replay.adaptive && <AdaptiveDriftChart adaptive={replay.adaptive} />}
+          {replay.adaptive && (
+            <AdaptiveDriftChart adaptive={replay.adaptive} poisonAttemptId={poisonAttemptId} />
+          )}
         </>
       ) : (
         <Card className={styles.empty}>
@@ -223,6 +244,15 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
           ownerAttempts={ownerAttempts}
           someoneElseAttempts={someoneElseAttempts}
           threshold={replay.threshold.value}
+        />
+      )}
+
+      {(enoughOwnerAttempts || someoneElseAttempts.length > 0) && (
+        <PoisoningDemo
+          someoneElseAttempts={someoneElseAttempts}
+          poisonAttemptId={poisonAttemptId}
+          poison={replay.poison}
+          onSelectAttempt={onPoisonSelect}
         />
       )}
 

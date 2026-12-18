@@ -128,3 +128,31 @@ def test_rebuild_profile_clears_learned_checks(client):
     assert client.delete("/api/enroll").status_code == 204
     with Session(client.app.state.engine) as db:
         assert adaptive_service.learned_checks(db, USER_ID) == []
+
+
+def test_may_learn_check_refuses_someone_else():
+    assert adaptive_service.may_learn_check(True, "owner") is True
+    assert adaptive_service.may_learn_check(False, "owner") is False
+    assert adaptive_service.may_learn_check(True, "someone_else") is False
+
+
+def test_learning_never_uses_someone_else_checks(client):
+    register_and_enroll(client)
+    with Session(client.app.state.engine) as db:
+        initial_threshold = identity_service.get_user(db, USER_ID).threshold
+        initial_profile = enrollment_service.load_profile(db, USER_ID)
+
+    client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
+    sentence = client.get("/api/someone-else").json()
+    someone_else = client.post("/api/someone-else", json=submission_for(sentence, 50, RHYTHM_MS))
+
+    assert someone_else.status_code == 200
+    assert someone_else.json()["status"] == "accepted"
+    assert someone_else.json()["result"]["label"] == "someone_else"
+
+    state = client.get("/api/adaptive").json()
+    assert state["learned_count"] == 0
+    assert state["changes"] == []
+    with Session(client.app.state.engine) as db:
+        assert identity_service.get_user(db, USER_ID).threshold == initial_threshold
+        assert adaptive_service.active_profile(db, USER_ID) == initial_profile

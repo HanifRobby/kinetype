@@ -426,7 +426,6 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
   })
 
-<<<<<<< HEAD
   it('links to the json and csv data downloads', async () => {
     renderProfile()
 
