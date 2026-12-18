@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio } from './contrast'
 
-const sources = import.meta.glob<string>('./*.css', {
+const sources = import.meta.glob<string>('./?*.css', {
   query: '?raw',
   import: 'default',
   eager: true,
