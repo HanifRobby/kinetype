@@ -1,0 +1,73 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.heading {
+  font: var(--title-sm);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-full);
+  font: var(--meta);
+}
+
+.remove {
+  display: inline-flex;
+  padding: 2px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-full);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-hover) var(--ease-out),
+    color var(--duration-hover) var(--ease-out);
+}
+
+.remove:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
+.remove:disabled {
+  color: var(--ink-disabled);
+  cursor: default;
+}
+
+.form {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.form > :first-child {
+  flex: 0 1 280px;
+}
+
+.form > button {
+  height: var(--control-md);
+  margin-top: calc(18px + var(--space-2));
+}
+
+.hint {
+  font: var(--caption);
+  color: var(--ink-muted);
+}

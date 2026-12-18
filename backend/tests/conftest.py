@@ -1,14 +1,18 @@
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlmodel import Session
 from typing_factory import typed_events_for
 
 from kinetype.app import create_app
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.settings import Settings
 
 RHYTHM_MS = 150.0
+PASSWORD = "correct horse"
 
 
 @pytest.fixture
@@ -25,7 +29,7 @@ def register_and_login(
     assert response.status_code == 201
 
 
-def submission_for(step: dict, seed: int, rhythm_ms: float = RHYTHM_MS) -> dict:
+def submission_for(step: dict[str, Any], seed: int, rhythm_ms: float = RHYTHM_MS) -> dict[str, Any]:
     return {
         "sentence_id": step["sentence_id"],
         "typed_text": step["text"],
@@ -33,7 +37,7 @@ def submission_for(step: dict, seed: int, rhythm_ms: float = RHYTHM_MS) -> dict:
     }
 
 
-def enroll_one(client: TestClient, seed: int) -> dict:
+def enroll_one(client: TestClient, seed: int) -> dict[str, Any]:
     step = client.get("/api/enroll/next").json()
     response = client.post("/api/enroll", json=submission_for(step, seed))
     assert response.status_code == 200
@@ -44,3 +48,28 @@ def register_and_enroll(client: TestClient) -> None:
     register_and_login(client)
     for seed in range(DEFAULT_VERIFIER_SETTINGS.enrollment_samples):
         enroll_one(client, seed)
+
+
+def enroll_and_verify(client: TestClient, username: str = "nadia") -> list[dict[str, Any]]:
+    register_and_login(client, username, PASSWORD)
+    for seed in range(DEFAULT_VERIFIER_SETTINGS.enrollment_samples):
+        enroll_one(client, seed)
+    client.post("/api/logout")
+    client.post("/api/login", json={"username": username, "password": PASSWORD})
+
+    rejected_challenge = client.get("/api/challenge").json()
+    rejected = client.post(
+        "/api/challenge", json=submission_for(rejected_challenge, 1, 2 * RHYTHM_MS)
+    )
+    verified_challenge = client.get("/api/challenge").json()
+    verified = client.post("/api/challenge", json=submission_for(verified_challenge, 2))
+    assert verified.json()["status"] == "verified"
+    return [rejected.json()["result"], verified.json()["result"]]
+
+
+def user_id_of(client: TestClient, username: str = "nadia") -> int:
+    with Session(client.app.state.engine) as db:
+        user = identity_service.find_user_by_username(db, username)
+
+    assert user is not None
+    return user.id

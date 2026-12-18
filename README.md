@@ -35,6 +35,10 @@ uv run kinetype-seed
 
 Sign in as `demo` with password `demo-typing`. The command stops if the user exists. Run `uv run kinetype-seed --reset` to replace the demo user. Other users stay untouched.
 
+### Your data
+
+On the profile page, "Download my data (JSON)" saves your enrollment samples and checks with raw key events, scores, decisions, tags and the verifier settings. "Check summary (CSV)" saves one row per check. Tag checks in the check details (for example `tired` or `laptop-keyboard`) to compare conditions.
+
 ## Frontend
 
 Needs Node 22.12 or later. Start the backend on port 8000 first; the dev server proxies `/api` to it.

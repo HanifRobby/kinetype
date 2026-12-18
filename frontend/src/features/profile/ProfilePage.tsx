@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
-import { fetchAttempts, fetchProfile } from '../../shared/api/profileApi'
+import { fetchAttempts, fetchProfile, fetchTrend } from '../../shared/api/profileApi'
 import { useLoad } from '../../shared/api/useLoad'
 import { formatDay } from '../../shared/format/formatDate'
 import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
@@ -15,12 +15,9 @@ import { AttemptList } from './AttemptList'
 import { CheckDetails } from './CheckDetails'
 import styles from './ProfilePage.module.css'
 import { SampleList } from './SampleList'
+import { ScoreTrend } from './ScoreTrend'
 
 const enrollmentSentences = 5
-
-function loadOverview() {
-  return Promise.all([fetchProfile(), fetchAttempts()])
-}
 
 export function ProfilePage() {
   const {
@@ -28,6 +25,11 @@ export function ProfilePage() {
     pending: rebuildPending,
     failed: rebuildFailed,
   } = useRebuildProfile()
+  const [activeTag, setActiveTag] = useState<string | null>(null)
+  const loadOverview = useCallback(
+    () => Promise.all([fetchProfile(), fetchAttempts(activeTag), fetchTrend()]),
+    [activeTag],
+  )
   const { data, failed, retry } = useLoad(loadOverview)
   const [pickedId, setPickedId] = useState<number | null>(null)
 
@@ -44,8 +46,12 @@ export function ProfilePage() {
     )
   }
 
-  const [profile, attempts] = data
+  const [profile, attempts, trend] = data
   const selectedId = pickedId ?? attempts[0]?.id
+  const allTags = [
+    ...new Set([...trend.flatMap((point) => point.tags), ...(activeTag ? [activeTag] : [])]),
+  ].sort()
+  const taggedCount = trend.filter((point) => activeTag && point.tags.includes(activeTag)).length
 
   return (
     <PageShell headerMode="app" wide>
@@ -68,6 +74,14 @@ export function ProfilePage() {
           <p className={styles.subtitle}>
             Curious how other verifier settings would decide your checks? Open the{' '}
             <Link to="/lab">verifier lab</Link>.
+          </p>
+          <p className={styles.downloads}>
+            <a href="/api/export.json" download>
+              Download my data (JSON)
+            </a>
+            <a href="/api/export.csv" download>
+              Check summary (CSV)
+            </a>
           </p>
         </div>
 
@@ -94,22 +108,42 @@ export function ProfilePage() {
 
       {rebuildFailed && <Alert>{genericErrorMessage}</Alert>}
 
-      {selectedId === undefined ? (
+      {trend.length === 0 ? (
         <Card>
           <p className={styles.empty}>
             No checks yet. Run a practice check to see how your typing compares.
           </p>
         </Card>
       ) : (
-        <div className={styles.columns}>
-          <AttemptList
-            attempts={attempts}
-            totalCount={profile.attempts_total}
+        <>
+          <ScoreTrend
+            points={trend}
+            threshold={profile.threshold}
+            activeTag={activeTag}
             selectedId={selectedId}
             onSelect={setPickedId}
           />
-          <CheckDetails key={selectedId} attemptId={selectedId} />
-        </div>
+
+          <div className={styles.columns}>
+            <AttemptList
+              attempts={attempts}
+              totalCount={activeTag ? taggedCount : profile.attempts_total}
+              selectedId={selectedId}
+              onSelect={setPickedId}
+              tags={allTags}
+              activeTag={activeTag}
+              onTagChange={setActiveTag}
+            />
+            {selectedId !== undefined && (
+              <CheckDetails
+                key={selectedId}
+                attemptId={selectedId}
+                tags={trend.find((point) => point.id === selectedId)?.tags ?? []}
+                onTagsSaved={retry}
+              />
+            )}
+          </div>
+        </>
       )}
 
       <SampleList />
