@@ -11,6 +11,11 @@ import { jitter, stripWidth, xOf } from './stripLayout'
 const firstRowY = 40
 const rowGap = 72
 const baselineLabel = methodFields.median_mad.label
+const dotClassNames = {
+  ring: stripStyles.ring,
+  accepted: stripStyles.accepted,
+  rejected: stripStyles.rejected,
+}
 
 function stripLabel(methods: MethodReplay[]) {
   const rows = methods.map(
@@ -37,8 +42,21 @@ function MethodStrips({ replay }: { replay: LabReplay }) {
 
           return (
             <g key={method.name}>
-              <Row y={y} label={methodFields[method.name].label} />
-              <ThresholdMark value={method.threshold.value} y={y} label="Threshold" />
+              <Row
+                y={y}
+                label={methodFields[method.name].label}
+                labelClassName={stripStyles.rowLabel}
+                railClassName={stripStyles.rail}
+              />
+              <ThresholdMark
+                value={method.threshold.value}
+                lineStart={y - 18}
+                lineEnd={y + 18}
+                labelY={y - 24}
+                label="Threshold"
+                lineClassName={stripStyles.threshold}
+                labelClassName={stripStyles.thresholdLabel}
+              />
               {method.attempts.map(
                 (attempt, index) =>
                   attempt.score !== null && (
@@ -48,6 +66,7 @@ function MethodStrips({ replay }: { replay: LabReplay }) {
                       y={y + jitter(index)}
                       accepted={attempt.accepted === true}
                       changed={method.disagreements.includes(attempt.id)}
+                      classNames={dotClassNames}
                       title={`${formatDateTime(checkedAt.get(attempt.id) ?? '')}: ${attempt.score.toFixed(2)}, ${attempt.accepted ? 'verified' : 'not verified'}`}
                     />
                   ),
@@ -56,13 +75,35 @@ function MethodStrips({ replay }: { replay: LabReplay }) {
           )
         })}
 
-        <Axis y={axisY} />
+        <Axis
+          y={axisY}
+          axisClassName={stripStyles.axis}
+          tickLabelClassName={stripStyles.tickLabel}
+        />
       </svg>
 
       <figcaption className={stripStyles.legend}>
-        <LegendKey accepted changed={false} label="Verified" />
-        <LegendKey accepted={false} changed={false} label="Not verified" />
-        <LegendKey accepted={false} changed label={`Decision differs from ${baselineLabel}`} />
+        <LegendKey
+          accepted
+          changed={false}
+          label="Verified"
+          className={stripStyles.key}
+          dotClassNames={dotClassNames}
+        />
+        <LegendKey
+          accepted={false}
+          changed={false}
+          label="Not verified"
+          className={stripStyles.key}
+          dotClassNames={dotClassNames}
+        />
+        <LegendKey
+          accepted={false}
+          changed
+          label={`Decision differs from ${baselineLabel}`}
+          className={stripStyles.key}
+          dotClassNames={dotClassNames}
+        />
         <span>Each row uses its own threshold. Checks with no score are left out of a row.</span>
       </figcaption>
     </figure>
