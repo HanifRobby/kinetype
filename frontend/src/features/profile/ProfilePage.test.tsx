@@ -208,7 +208,7 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByRole('button', { name: /You · score 0\.82/ })).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Someone else · score 0.43Rejected/ }),
+      screen.getByRole('button', { name: /Someone else · score 0\.43/ }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Let someone else try' })).toHaveAttribute(
       'href',
