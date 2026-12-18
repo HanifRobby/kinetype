@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from sqlmodel import Session
 
 from kinetype.database import utc_now
+from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.enrollment import service as enrollment_service
@@ -80,6 +81,7 @@ def typed_submission(
 
 def remove_demo_user(db: Session, user_id: int) -> None:
     tags_service.delete_tags_of_user(db, user_id)
+    adaptive_service.clear_learned(db, user_id)
     challenge_service.delete_attempts(db, user_id)
     samples_service.delete_samples_of_user(db, user_id)
     identity_service.delete_user(db, user_id)

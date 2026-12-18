@@ -1,4 +1,4 @@
-import type { ThresholdReplay } from '../../shared/api/types'
+import type { AdaptiveReplaySummary, ThresholdReplay } from '../../shared/api/types'
 import { Card } from '../../shared/ui/Card'
 import styles from './LabPage.module.css'
 
@@ -6,10 +6,18 @@ function formatScore(score: number | null) {
   return score === null ? 'no score' : score.toFixed(2)
 }
 
-export function ThresholdSummary({ threshold }: { threshold: ThresholdReplay }) {
+type ThresholdSummaryProps = {
+  threshold: ThresholdReplay
+  adaptive?: AdaptiveReplaySummary | null
+}
+
+export function ThresholdSummary({ threshold, adaptive = null }: ThresholdSummaryProps) {
   const scored = threshold.leave_one_out_scores.filter((score) => score !== null)
   const lowest = Math.min(...scored)
   const others = threshold.leave_one_out_scores.length - 1
+  const sampleDescription = adaptive
+    ? `Each sample in the ${threshold.leave_one_out_scores.length}-sample window was scored against the other ${others}:`
+    : `Each enrollment sentence was scored against a profile built from the other ${others}:`
 
   return (
     <Card aria-labelledby="lab-threshold">
@@ -22,6 +30,14 @@ export function ThresholdSummary({ threshold }: { threshold: ThresholdReplay }) 
           <span className={styles.statLabel}>Lab</span>
           <span className={styles.statValue}>{threshold.value.toFixed(2)}</span>
         </div>
+        {adaptive && (
+          <div className={styles.stat}>
+            <span className={styles.statLabel}>Initial</span>
+            <span className={`${styles.statValue} ${styles.muted}`}>
+              {adaptive.initial_threshold.toFixed(2)}
+            </span>
+          </div>
+        )}
         <div className={styles.stat}>
           <span className={styles.statLabel}>Default</span>
           <span className={`${styles.statValue} ${styles.muted}`}>
@@ -32,7 +48,7 @@ export function ThresholdSummary({ threshold }: { threshold: ThresholdReplay }) 
 
       {threshold.method === 'leave_one_out' ? (
         <p className={styles.explain}>
-          Each enrollment sentence was scored against a profile built from the other {others}:{' '}
+          {sampleDescription}{' '}
           <span className={styles.mono}>
             {threshold.leave_one_out_scores.map(formatScore).join(', ')}
           </span>

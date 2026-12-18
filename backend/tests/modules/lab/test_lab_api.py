@@ -8,6 +8,8 @@ from conftest import (
 from sqlalchemy import text
 from sqlmodel import Session
 
+from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE
+
 DEFAULT_PARAMETERS = {
     "min_shared_pairs": 10,
     "distance_clip": 3.0,
@@ -16,6 +18,8 @@ DEFAULT_PARAMETERS = {
     "fallback_threshold": 0.6,
     "outlier_gap_ms": 1500.0,
     "features": ["down_down", "up_down", "hold"],
+    "learn_from_verified": False,
+    "poison_attempt_id": None,
 }
 
 
@@ -244,3 +248,84 @@ def test_replay_labels_someone_else_attempts(client):
         "owner",
         "owner",
     ]
+
+
+def test_learning_replay_processes_in_time_order_without_saving(client):
+    register_and_enroll(client)
+    check_once(client, 1, 2 * RHYTHM_MS)
+    check_once(client, 2, RHYTHM_MS)
+    check_once(client, 3, RHYTHM_MS)
+    stored_me = client.get("/api/me").json()
+    stored_adaptive = client.get("/api/adaptive").json()
+
+    result = replay(client, learn_from_verified=True)
+
+    adaptive = result["adaptive"]
+    assert adaptive is not None
+    steps = adaptive["steps"]
+    assert len(steps) == 3
+    assert [step["created_at"] for step in steps] == sorted(step["created_at"] for step in steps)
+    assert [step["learned"] for step in steps] == [False, True, True]
+    assert adaptive["learned_count"] == 2
+    assert adaptive["final_threshold"] == result["threshold"]["value"]
+    assert len(result["threshold"]["leave_one_out_scores"]) == 7
+    assert client.get("/api/me").json() == stored_me
+    assert client.get("/api/adaptive").json() == stored_adaptive
+
+
+def test_learning_replay_caps_window_at_n_samples(client):
+    register_and_enroll(client)
+    for seed in range(1, ADAPTIVE_WINDOW_SIZE + 2):
+        check_once(client, seed, RHYTHM_MS)
+
+    result = replay(client, learn_from_verified=True)
+
+    assert result["adaptive"]["learned_count"] == ADAPTIVE_WINDOW_SIZE + 1
+    assert len(result["threshold"]["leave_one_out_scores"]) == ADAPTIVE_WINDOW_SIZE
+
+
+def test_learning_replay_never_learns_someone_else_checks(client):
+    register_and_enroll(client)
+    sentence = client.get("/api/someone-else").json()
+    someone_else = client.post(
+        "/api/someone-else", json=submission_for(sentence, 8, RHYTHM_MS)
+    ).json()
+    assert someone_else["status"] == "accepted"
+    check_once(client, 9, RHYTHM_MS)
+
+    result = replay(client, learn_from_verified=True)
+
+    steps = result["adaptive"]["steps"]
+    assert [step["learned"] for step in steps] == [False, True]
+    assert result["adaptive"]["learned_count"] == 1
+
+
+def test_poisoning_demo_learns_chosen_someone_else_check_and_reports_drift(client):
+    register_and_enroll(client)
+    first_sentence = client.get("/api/someone-else").json()
+    poison_check = client.post(
+        "/api/someone-else", json=submission_for(first_sentence, 10, 2 * RHYTHM_MS)
+    ).json()
+    second_sentence = client.get("/api/someone-else").json()
+    later_stranger = client.post(
+        "/api/someone-else", json=submission_for(second_sentence, 11, 1.8 * RHYTHM_MS)
+    ).json()
+    check_once(client, 12, RHYTHM_MS)
+    stored_me = client.get("/api/me").json()
+
+    poison_id = poison_check["result"]["id"]
+    result = replay(client, poison_attempt_id=poison_id)
+
+    poison = result["poison"]
+    assert poison is not None
+    assert poison["poison_attempt_id"] == poison_id
+    assert poison["threshold_after"] < poison["threshold_before"]
+    assert poison["threshold_delta"] == round(
+        poison["threshold_after"] - poison["threshold_before"], 2
+    )
+    assert [item["attempt_id"] for item in poison["later_checks"]] == [
+        later_stranger["result"]["id"],
+        result["attempts"][0]["id"],
+    ]
+    assert poison["later_checks"][0]["poisoned_score"] != poison["later_checks"][0]["clean_score"]
+    assert client.get("/api/me").json() == stored_me

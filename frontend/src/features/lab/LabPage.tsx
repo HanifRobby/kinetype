@@ -8,6 +8,7 @@ import { LoadError } from '../../shared/ui/LoadError'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
+import { AdaptiveDriftChart } from './AdaptiveDriftChart'
 import { ChangedDecisions } from './ChangedDecisions'
 import { LeftOutNotes } from './LeftOutNotes'
 import { MethodComparison } from './MethodComparison'
@@ -18,6 +19,7 @@ import { fetchLabDefaults } from './labApi'
 import styles from './LabPage.module.css'
 import { ParameterControl } from './ParameterControl'
 import { featureFields, parameterFields } from './parameterFields'
+import { PoisoningDemo } from './PoisoningDemo'
 import { ScoreStrip } from './ScoreStrip'
 import { SomeoneElseComparison } from './SomeoneElseComparison'
 import { ThresholdSummary } from './ThresholdSummary'
@@ -115,6 +117,25 @@ function Lab({ defaults, bounds }: LabProps) {
           onChange={(methods) => setParameters({ ...parameters, methods })}
         />
 
+        <label className={styles.feature}>
+          <input
+            type="checkbox"
+            checked={parameters.learn_from_verified}
+            onChange={() =>
+              setParameters({
+                ...parameters,
+                learn_from_verified: !parameters.learn_from_verified,
+              })
+            }
+          />
+          <span>
+            <span className={styles.featureLabel}>Replay as if learning was on</span>
+            <span className={styles.help}>
+              Replays checks in time order, adding each verified check to a 15-sample window.
+            </span>
+          </span>
+        </label>
+
         <Button variant="secondary" disabled={isDefault} onClick={() => setParameters(defaults)}>
           Reset to defaults
         </Button>
@@ -123,7 +144,16 @@ function Lab({ defaults, bounds }: LabProps) {
       <div className={styles.results} aria-busy={pending}>
         {replay !== null && <LeftOutNotes replay={replay} />}
 
-        <Results replay={replay} failed={failed} pending={pending} onRetry={retry} />
+        <Results
+          replay={replay}
+          failed={failed}
+          pending={pending}
+          poisonAttemptId={parameters.poison_attempt_id}
+          onPoisonSelect={(poisonAttemptId) =>
+            setParameters({ ...parameters, poison_attempt_id: poisonAttemptId })
+          }
+          onRetry={retry}
+        />
       </div>
     </div>
   )
@@ -133,10 +163,19 @@ type ResultsProps = {
   replay: LabReplay | null
   failed: boolean
   pending: boolean
+  poisonAttemptId: number | null
+  onPoisonSelect: (attemptId: number | null) => void
   onRetry: () => void
 }
 
-function Results({ replay, failed, pending, onRetry }: ResultsProps) {
+function Results({
+  replay,
+  failed,
+  pending,
+  poisonAttemptId,
+  onPoisonSelect,
+  onRetry,
+}: ResultsProps) {
   if (failed) {
     return <LoadError message="Your checks could not be replayed." onRetry={onRetry} />
   }
@@ -159,7 +198,12 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
   return (
     <>
       {enoughOwnerAttempts ? (
-        <ThresholdSummary threshold={replay.threshold} />
+        <>
+          <ThresholdSummary threshold={replay.threshold} adaptive={replay.adaptive} />
+          {replay.adaptive && (
+            <AdaptiveDriftChart adaptive={replay.adaptive} poisonAttemptId={poisonAttemptId} />
+          )}
+        </>
       ) : (
         <Card className={styles.empty}>
           <h2 className={styles.heading}>Too few checks to replay</h2>
@@ -200,6 +244,15 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
           ownerAttempts={ownerAttempts}
           someoneElseAttempts={someoneElseAttempts}
           threshold={replay.threshold.value}
+        />
+      )}
+
+      {(enoughOwnerAttempts || someoneElseAttempts.length > 0) && (
+        <PoisoningDemo
+          someoneElseAttempts={someoneElseAttempts}
+          poisonAttemptId={poisonAttemptId}
+          poison={replay.poison}
+          onSelectAttempt={onPoisonSelect}
         />
       )}
 

@@ -6,6 +6,7 @@ from sqlalchemy import inspect, text
 from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
+from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import (
     AttemptCounts,
@@ -16,7 +17,6 @@ from kinetype.modules.challenge.schemas import (
     PairComparisonView,
     Verdict,
 )
-from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import validate_events
@@ -83,7 +83,7 @@ def check_attempt(
         return "too_many_typos", None
 
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
-    scored = score_attempt(digraphs, enrollment_service.load_profile(db, user_id))
+    scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
     sample = samples_service.save_sample(
         db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
@@ -108,6 +108,15 @@ def check_attempt(
     db.add(attempt)
     db.commit()
     db.refresh(attempt)
+    adaptive_service.learn_from_attempt(
+        db,
+        user_id,
+        attempt_id=attempt.id,
+        sample_id=sample.id,
+        accepted=attempt.accepted,
+        created_at=attempt.created_at,
+        label=attempt.label,
+    )
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
 
 

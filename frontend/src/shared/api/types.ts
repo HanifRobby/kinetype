@@ -119,9 +119,14 @@ export type LabParameters = {
   ratio_tolerance: number
   features: Feature[]
   methods: MethodName[]
+  learn_from_verified: boolean
+  poison_attempt_id: number | null
 }
 
-export type NumericParameter = Exclude<keyof LabParameters, 'features' | 'methods'>
+export type NumericParameter = Exclude<
+  keyof LabParameters,
+  'features' | 'methods' | 'learn_from_verified' | 'poison_attempt_id'
+>
 
 export type ParameterBounds = {
   min: number
@@ -170,12 +175,73 @@ export type AttemptReplay = {
   changed: boolean
 }
 
+export type AdaptiveStepReplay = {
+  attempt_id: number
+  created_at: string
+  original_score: number
+  new_score: number | null
+  threshold_before: number
+  threshold_after: number
+  learned: boolean
+}
+
+export type AdaptiveReplaySummary = {
+  initial_threshold: number
+  final_threshold: number
+  learned_count: number
+  steps: AdaptiveStepReplay[]
+}
+
+export type PoisonedLaterCheck = {
+  attempt_id: number
+  created_at: string
+  label: AttemptLabel
+  clean_score: number | null
+  clean_accepted: boolean | null
+  poisoned_score: number | null
+  poisoned_accepted: boolean | null
+  score_delta: number | null
+  decision_flipped: boolean
+}
+
+export type PoisonReplaySummary = {
+  poison_attempt_id: number
+  poison_created_at: string
+  original_score: number
+  threshold_before: number
+  threshold_after: number
+  threshold_delta: number
+  later_checks: PoisonedLaterCheck[]
+}
+
 export type LabReplay = {
   threshold: ThresholdReplay
   attempts: AttemptReplay[]
   methods: MethodReplay[]
   older_attempts: number
   missing_samples: number
+  adaptive: AdaptiveReplaySummary | null
+  poison: PoisonReplaySummary | null
+}
+
+export type ProfileChangeView = {
+  id: number
+  attempt_id: number
+  created_at: string
+  threshold_before: number
+  threshold_after: number
+  sentence: string
+}
+
+export type AdaptiveProfileState = {
+  learn_from_verified: boolean
+  window_size: number
+  enrollment_count: number
+  learned_count: number
+  active_count: number
+  current_threshold: number
+  profile_pairs: number
+  changes: ProfileChangeView[]
 }
 
 export type InspectedEvent = KeyEvent & {

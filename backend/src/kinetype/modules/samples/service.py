@@ -5,6 +5,7 @@ from sqlmodel import Session, col, delete, select
 
 from kinetype.database import utc_now
 from kinetype.modules.keystrokes.events import KeyEvent
+from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.samples.models import Sample
 
 SamplePurpose = Literal["enroll", "challenge"]
@@ -78,3 +79,20 @@ def get_sample(db: Session, user_id: int, sample_id: int, purpose: SamplePurpose
     sample = db.get(Sample, sample_id)
     is_match = sample is not None and sample.user_id == user_id and sample.purpose == purpose
     return sample if is_match else None
+
+
+def samples_by_ids(db: Session, user_id: int, sample_ids: list[int]) -> list[Sample]:
+    if not sample_ids:
+        return []
+
+    rows = db.exec(
+        select(Sample).where(Sample.user_id == user_id, col(Sample.id).in_(sample_ids))
+    ).all()
+    by_id = {sample.id: sample for sample in rows}
+    return [by_id[sample_id] for sample_id in sample_ids if sample_id in by_id]
+
+
+def digraphs_of(
+    samples: list[Sample], outlier_gap_ms: float
+) -> list[dict[str, list[DigraphTiming]]]:
+    return [extract_digraphs(events_of(sample), outlier_gap_ms) for sample in samples]

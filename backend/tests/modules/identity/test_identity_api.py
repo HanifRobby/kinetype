@@ -108,3 +108,20 @@ def test_find_user_by_username_returns_the_user_or_nothing(client):
     assert found is not None
     assert found.username == "nadia"
     assert missing is None
+
+
+def test_learning_setting_is_off_by_default_and_can_be_toggled(client):
+    register_and_login(client)
+
+    with Session(client.app.state.engine) as db:
+        user = identity_service.find_user_by_username(db, "nadia")
+        assert user is not None
+        assert user.learn_from_verified is False
+
+        updated = identity_service.set_learning_enabled(db, user.id, True)
+        assert updated is True
+        assert identity_service.get_user(db, user.id).learn_from_verified is True
+
+        updated = identity_service.set_learning_enabled(db, user.id, False)
+        assert updated is False
+        assert identity_service.get_user(db, user.id).learn_from_verified is False

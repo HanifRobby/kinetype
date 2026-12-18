@@ -1,0 +1,81 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--line-control);
+  stroke-width: 1;
+}
+
+.yLabel {
+  font: var(--meta);
+  fill: var(--ink-muted);
+  text-anchor: end;
+}
+
+.xStart {
+  font: var(--meta);
+  fill: var(--ink-muted);
+  text-anchor: start;
+}
+
+.xEnd {
+  font: var(--meta);
+  fill: var(--ink-muted);
+  text-anchor: end;
+}
+
+.thresholdLine {
+  fill: none;
+  stroke: var(--profile);
+  stroke-width: 2;
+}
+
+.scoreLine {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 2;
+}
+
+.learned {
+  fill: var(--success);
+}
+
+.notLearned {
+  fill: var(--surface-card);
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+
+.poisoned {
+  fill: var(--danger);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  font: var(--caption);
+  color: var(--ink-muted);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
