@@ -1,0 +1,30 @@
+[data-theme='vscode-light'] {
+  color-scheme: light;
+
+  --surface: #ffffff;
+  --surface-raised: #f8f8f8;
+  --surface-card: #ffffff;
+  --surface-sunken: #f3f3f3;
+  --grid-line: #eeeeee;
+  --line: #e5e5e5;
+  --line-control: #868686;
+  --ink: #3b3b3b;
+  --ink-strong: #1f1f1f;
+  --ink-muted: #616161;
+  --ink-disabled: #a0a0a0;
+  --accent: #005fb8;
+  --accent-hover: #0258a8;
+  --on-accent: #ffffff;
+  --accent-ink: #005fb8;
+  --accent-soft: #dcebfc;
+  --profile: #795e26;
+  --profile-soft: #f5efd9;
+  --success: #1e6b1e;
+  --success-soft: #e6f4e6;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --danger-soft: #f2dede;
+
+  --shadow-md: 0 8px 24px -4px #00000029;
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #005fb8;
+}

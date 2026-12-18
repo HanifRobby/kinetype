@@ -1,0 +1,30 @@
+[data-theme='catppuccin-latte'] {
+  color-scheme: light;
+
+  --surface: #eff1f5;
+  --surface-raised: #e6e9ef;
+  --surface-card: #eff1f5;
+  --surface-sunken: #dce0e8;
+  --grid-line: #e6e9ef;
+  --line: #ccd0da;
+  --line-control: #6c6f85;
+  --ink: #4c4f69;
+  --ink-strong: #313344;
+  --ink-muted: #5c5f77;
+  --ink-disabled: #9ca0b0;
+  --accent: #1e66f5;
+  --accent-hover: #1a57d4;
+  --on-accent: #ffffff;
+  --accent-ink: #1e58cc;
+  --accent-soft: #d2def5;
+  --profile: #7a5210;
+  --profile-soft: #f5e8cc;
+  --success: #286e1c;
+  --success-soft: #dcf0db;
+  --danger: #be1940;
+  --on-danger: #ffffff;
+  --danger-soft: #f2dce2;
+
+  --shadow-md: 0 8px 24px -4px #4c4f6933;
+  --focus-ring: 0 0 0 2px #eff1f5, 0 0 0 4px #1e66f5;
+}
