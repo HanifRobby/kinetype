@@ -1,7 +1,6 @@
 import random
 from dataclasses import asdict
 from datetime import datetime
-from typing import Literal
 
 from sqlalchemy import inspect, text
 from sqlmodel import Session, col, delete, func, select
@@ -13,7 +12,9 @@ from kinetype.modules.challenge.schemas import (
     AttemptLabel,
     AttemptResult,
     ChallengeSentence,
+    IssuedSentence,
     PairComparisonView,
+    Verdict,
 )
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
@@ -26,8 +27,6 @@ from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
 MAX_FAILED_ATTEMPTS = 3
-
-Verdict = Literal["accepted", "rejected", "too_many_typos", "not_enough_data"]
 
 
 class NotEnrolledError(Exception):
@@ -46,17 +45,20 @@ def require_threshold(db: Session, user_id: int) -> float:
     return user.threshold
 
 
-def issue_challenge(
-    db: Session, user_id: int, attempts_left: int, rng: random.Random | None = None
-) -> ChallengeSentence:
+def issue_sentence(db: Session, user_id: int, rng: random.Random | None = None) -> IssuedSentence:
     require_threshold(db, user_id)
     enrollment_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
     sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids, rng=rng)
-    return ChallengeSentence(
+    return IssuedSentence(
         sentence_id=sentence.id,
         text=sentence.text,
         max_typos=max_typos_for(sentence.text, TYPO_RATIO),
-        attempts_left=attempts_left,
+    )
+
+
+def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeSentence:
+    return ChallengeSentence(
+        **issue_sentence(db, user_id).model_dump(), attempts_left=attempts_left
     )
 
 
@@ -115,7 +117,9 @@ def add_label_column(db: Session) -> None:
         return
 
     db.connection().execute(
-        text("ALTER TABLE attempts ADD COLUMN label VARCHAR NOT NULL DEFAULT 'owner'")
+        text(
+            f"ALTER TABLE {Attempt.__tablename__} ADD COLUMN label VARCHAR NOT NULL DEFAULT 'owner'"
+        )
     )
     db.commit()
 

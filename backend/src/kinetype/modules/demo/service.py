@@ -98,9 +98,7 @@ def enroll(db: Session, user_id: int, started_at: datetime, rng: random.Random) 
 
 def attempt_days(db: Session, user_id: int, now: datetime, rng: random.Random) -> None:
     for days_ago, typist in ATTEMPT_PLAN:
-        challenge = challenge_service.issue_challenge(
-            db, user_id, challenge_service.MAX_FAILED_ATTEMPTS, rng
-        )
+        challenge = challenge_service.issue_sentence(db, user_id, rng)
         challenge_service.check_attempt(
             db,
             user_id,

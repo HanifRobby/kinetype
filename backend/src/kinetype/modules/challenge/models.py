@@ -1,10 +1,11 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON
+from sqlalchemy import JSON, String
 from sqlmodel import Field, SQLModel
 
 from kinetype.database import UtcDateTime, utc_now
+from kinetype.modules.challenge.schemas import AttemptLabel
 
 
 class Attempt(SQLModel, table=True):
@@ -16,6 +17,8 @@ class Attempt(SQLModel, table=True):
     score: float
     threshold: float
     accepted: bool
-    label: str = Field(default="owner", sa_column_kwargs={"server_default": "owner"})
+    label: AttemptLabel = Field(
+        default="owner", sa_type=String, sa_column_kwargs={"server_default": "owner"}
+    )
     details: dict[str, Any] = Field(sa_type=JSON)
     created_at: datetime = Field(default_factory=utc_now, sa_type=UtcDateTime)
