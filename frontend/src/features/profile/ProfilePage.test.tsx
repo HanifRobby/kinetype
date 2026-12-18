@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type {
+  AdaptiveProfileState,
   AttemptResult,
   AttemptSummary,
   PairComparisonView,
@@ -91,6 +92,17 @@ const samples: SampleSummary[] = [
   { id: 32, created_at: '2026-12-08T11:52:00Z', sentence: 'A calm river', key_count: 48 },
 ]
 
+const defaultAdaptive: AdaptiveProfileState = {
+  learn_from_verified: false,
+  window_size: 15,
+  enrollment_count: 5,
+  learned_count: 0,
+  active_count: 5,
+  current_threshold: 0.712,
+  profile_pairs: 312,
+  changes: [],
+}
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
@@ -98,19 +110,25 @@ function jsonResponse(body: unknown, status = 200) {
 type Setup = {
   attemptList?: AttemptSummary[]
   profileOverrides?: Partial<ProfileSummary>
+  adaptiveState?: AdaptiveProfileState
   failMe?: number
   deleteResponse?: Promise<Response>
   listLimit?: number
   refuseTags?: string
+  onAdaptivePatch?: (enabled: boolean) => AdaptiveProfileState
+  onAdaptiveReset?: () => AdaptiveProfileState
 }
 
 function renderProfile({
   attemptList = attempts,
   profileOverrides = {},
+  adaptiveState = defaultAdaptive,
   failMe = 0,
   deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
   listLimit,
   refuseTags,
+  onAdaptivePatch,
+  onAdaptiveReset,
 }: Setup = {}) {
   let meFailuresLeft = failMe
   const tagsById = new Map(attemptList.map((attempt) => [attempt.id, attempt.tags]))
@@ -129,6 +147,27 @@ function renderProfile({
         return jsonResponse({ detail: 'Server error' }, 500)
       }
       return jsonResponse(profileForTest)
+    }
+
+    if (path === '/api/adaptive') {
+      return jsonResponse(adaptiveState)
+    }
+
+    if (path === '/api/adaptive/setting' && init?.method === 'PATCH') {
+      const body = JSON.parse(String(init.body)) as { learn_from_verified: boolean }
+      return jsonResponse(
+        onAdaptivePatch
+          ? onAdaptivePatch(body.learn_from_verified)
+          : { ...adaptiveState, learn_from_verified: body.learn_from_verified },
+      )
+    }
+
+    if (path === '/api/adaptive/reset' && init?.method === 'POST') {
+      return jsonResponse(
+        onAdaptiveReset
+          ? onAdaptiveReset()
+          : { ...adaptiveState, learned_count: 0, active_count: 5, changes: [] },
+      )
     }
 
     if (path === '/api/inspect/samples') {
@@ -387,6 +426,7 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
   })
 
+<<<<<<< HEAD
   it('links to the json and csv data downloads', async () => {
     renderProfile()
 
@@ -489,5 +529,76 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByText('No checks have this tag.')).toBeInTheDocument()
     expect(screen.getByLabelText('Filter by tag')).toHaveValue('tired')
+  })
+
+  it('shows the adaptive learning toggle, poisoning explanation, and updates the setting', async () => {
+    const user = userEvent.setup()
+    const fetchMock = renderProfile()
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Learn from verified checks' })
+    expect(checkbox).not.toBeChecked()
+    expect(screen.getByText(/poison your profile/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset to enrollment only' })).toBeDisabled()
+
+    await user.click(checkbox)
+
+    expect(checkbox).toBeChecked()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/adaptive/setting',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ learn_from_verified: true }),
+      }),
+    )
+  })
+
+  it('lists profile change history and resets learned samples to enrollment only', async () => {
+    const user = userEvent.setup()
+    renderProfile({
+      adaptiveState: {
+        learn_from_verified: true,
+        window_size: 15,
+        enrollment_count: 5,
+        learned_count: 1,
+        active_count: 6,
+        current_threshold: 0.74,
+        profile_pairs: 325,
+        changes: [
+          {
+            id: 1,
+            attempt_id: 9,
+            created_at: daysAgo(1),
+            threshold_before: 0.71,
+            threshold_after: 0.74,
+            sentence: 'The quick brown fox',
+          },
+        ],
+      },
+      onAdaptiveReset: () => ({
+        learn_from_verified: true,
+        window_size: 15,
+        enrollment_count: 5,
+        learned_count: 0,
+        active_count: 5,
+        current_threshold: 0.712,
+        profile_pairs: 312,
+        changes: [],
+      }),
+    })
+
+    const changesTable = await screen.findByRole('table', { name: 'Profile changes' })
+    expect(within(changesTable).getByText('0.71 → 0.74')).toBeInTheDocument()
+    expect(within(changesTable).getByRole('link', { name: /Check #9/ })).toHaveAttribute(
+      'href',
+      '/inspect/attempt/9',
+    )
+
+    const resetButton = screen.getByRole('button', { name: 'Reset to enrollment only' })
+    expect(resetButton).toBeEnabled()
+
+    await user.click(resetButton)
+
+    expect(await screen.findByText('No learned checks yet.')).toBeInTheDocument()
+    expect(resetButton).toBeDisabled()
   })
 })

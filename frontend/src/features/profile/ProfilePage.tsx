@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { fetchAttempts, fetchProfile, fetchTrend } from '../../shared/api/profileApi'
+import type { AdaptiveProfileState } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
 import { formatDay } from '../../shared/format/formatDate'
 import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
@@ -11,6 +12,7 @@ import { LoadError } from '../../shared/ui/LoadError'
 import { genericErrorMessage } from '../../shared/ui/messages'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
+import { AdaptiveProfileSection } from './AdaptiveProfileSection'
 import { AttemptList } from './AttemptList'
 import { CheckDetails } from './CheckDetails'
 import styles from './ProfilePage.module.css'
@@ -32,6 +34,7 @@ export function ProfilePage() {
   )
   const { data, failed, retry } = useLoad(loadOverview)
   const [pickedId, setPickedId] = useState<number | null>(null)
+  const [adaptiveOverride, setAdaptiveOverride] = useState<AdaptiveProfileState | null>(null)
 
   if (failed || !data) {
     return (
@@ -47,6 +50,8 @@ export function ProfilePage() {
   }
 
   const [profile, attempts, trend] = data
+  const displayedThreshold = adaptiveOverride?.current_threshold ?? profile.threshold
+  const displayedPairs = adaptiveOverride?.profile_pairs ?? profile.profile_pairs
   const selectedId = pickedId ?? attempts[0]?.id
   const allTags = [
     ...new Set([...trend.flatMap((point) => point.tags), ...(activeTag ? [activeTag] : [])]),
@@ -88,11 +93,11 @@ export function ProfilePage() {
         <div className={styles.stats}>
           <div className={styles.stat}>
             <span className={styles.statLabel}>Threshold</span>
-            <span className={styles.statValue}>{profile.threshold.toFixed(2)}</span>
+            <span className={styles.statValue}>{displayedThreshold.toFixed(2)}</span>
           </div>
           <div className={styles.stat}>
             <span className={styles.statLabel}>Key pairs in profile</span>
-            <span className={styles.statValue}>{profile.profile_pairs}</span>
+            <span className={styles.statValue}>{displayedPairs}</span>
           </div>
           <div className={styles.stat}>
             <span className={styles.statLabel}>Verified this week</span>
@@ -121,7 +126,7 @@ export function ProfilePage() {
         <>
           <ScoreTrend
             points={trend}
-            threshold={profile.threshold}
+            threshold={displayedThreshold}
             activeTag={activeTag}
             selectedId={selectedId}
             onSelect={setPickedId}
@@ -148,6 +153,8 @@ export function ProfilePage() {
           </div>
         </>
       )}
+
+      <AdaptiveProfileSection onProfileChange={setAdaptiveOverride} />
 
       <SampleList />
     </PageShell>

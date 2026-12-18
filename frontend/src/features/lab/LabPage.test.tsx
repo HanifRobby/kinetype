@@ -1,13 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import type { LabParameters, LabReplay } from '../../shared/api/types'
+import { SessionProvider } from '../../shared/session/SessionProvider'
 import {
+  labBounds as bounds,
   labDefaults as defaults,
   labReplay as replay,
   renderLab,
   replayBodies,
   replayedAttempt as attempt,
 } from '../../test/labFixtures'
+import { jsonResponse } from '../../test/stubApi'
+import { LabPage } from './LabPage'
 
 describe('LabPage', () => {
   it('replays with the defaults and explains the threshold', async () => {
@@ -194,5 +200,86 @@ describe('LabPage', () => {
 
     expect(await screen.findByText('Too few checks to replay')).toBeInTheDocument()
     expect(await screen.findByRole('region', { name: 'You and someone else' })).toBeInTheDocument()
+  })
+
+  it('toggles learning replay and renders the score and threshold drift chart', async () => {
+    const user = userEvent.setup()
+    const adaptiveReplay: LabReplay = {
+      ...replay,
+      threshold: {
+        ...replay.threshold,
+        value: 0.68,
+        leave_one_out_scores: [0.73, 0.74, 0.8, 0.77, 0.9, 0.81, 0.75],
+      },
+      adaptive: {
+        initial_threshold: 0.6,
+        final_threshold: 0.68,
+        learned_count: 2,
+        steps: [
+          {
+            attempt_id: 1,
+            created_at: '2026-12-09T09:30:00Z',
+            original_score: 0.3,
+            new_score: 0.32,
+            threshold_before: 0.6,
+            threshold_after: 0.6,
+            learned: false,
+          },
+          {
+            attempt_id: 2,
+            created_at: '2026-12-10T09:30:00Z',
+            original_score: 0.63,
+            new_score: 0.64,
+            threshold_before: 0.6,
+            threshold_after: 0.64,
+            learned: true,
+          },
+          {
+            attempt_id: 3,
+            created_at: '2026-12-11T09:30:00Z',
+            original_score: 0.82,
+            new_score: 0.85,
+            threshold_before: 0.64,
+            threshold_after: 0.68,
+            learned: true,
+          },
+        ],
+      },
+    }
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/api/session') {
+        return jsonResponse({ stage: 'verified', username: 'ana', enrolled: true })
+      }
+      if (path === '/api/lab/defaults') {
+        return jsonResponse({ parameters: defaults, bounds })
+      }
+      const body = JSON.parse(String(init?.body)) as LabParameters
+      return jsonResponse(body.learn_from_verified ? adaptiveReplay : replay)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MemoryRouter initialEntries={['/lab']}>
+        <SessionProvider>
+          <Routes>
+            <Route path="/lab" element={<LabPage />} />
+          </Routes>
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+
+    const toggle = await screen.findByRole('checkbox', { name: /Replay as if learning was on/ })
+    expect(toggle).not.toBeChecked()
+
+    await user.click(toggle)
+
+    await waitFor(() =>
+      expect(replayBodies(fetchMock).at(-1)).toEqual({ ...defaults, learn_from_verified: true }),
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Score and threshold drift' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('2 learned, threshold 0.60 to 0.68')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Threshold moved from 0.60 to 0.68/ })).toBeInTheDocument()
   })
 })

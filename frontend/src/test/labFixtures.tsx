@@ -22,6 +22,7 @@ export const labDefaults: LabParameters = {
   ratio_tolerance: 1.25,
   features: ['down_down', 'up_down', 'hold'],
   methods: ['median_mad', 'scaled_manhattan', 'gunetti_picardi'],
+  learn_from_verified: false,
 }
 
 export const labBounds = {
@@ -105,6 +106,7 @@ export const labReplay: LabReplay = {
   ],
   older_attempts: 0,
   missing_samples: 0,
+  adaptive: null,
 }
 
 export function renderLab(replayed: LabReplay = labReplay) {

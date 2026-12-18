@@ -8,6 +8,7 @@ import { LoadError } from '../../shared/ui/LoadError'
 import { PageShell } from '../../shared/ui/PageShell'
 import { Spinner } from '../../shared/ui/Spinner'
 import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
+import { AdaptiveDriftChart } from './AdaptiveDriftChart'
 import { ChangedDecisions } from './ChangedDecisions'
 import { LeftOutNotes } from './LeftOutNotes'
 import { MethodComparison } from './MethodComparison'
@@ -115,6 +116,25 @@ function Lab({ defaults, bounds }: LabProps) {
           onChange={(methods) => setParameters({ ...parameters, methods })}
         />
 
+        <label className={styles.feature}>
+          <input
+            type="checkbox"
+            checked={parameters.learn_from_verified}
+            onChange={() =>
+              setParameters({
+                ...parameters,
+                learn_from_verified: !parameters.learn_from_verified,
+              })
+            }
+          />
+          <span>
+            <span className={styles.featureLabel}>Replay as if learning was on</span>
+            <span className={styles.help}>
+              Replays checks in time order, adding each verified check to a 15-sample window.
+            </span>
+          </span>
+        </label>
+
         <Button variant="secondary" disabled={isDefault} onClick={() => setParameters(defaults)}>
           Reset to defaults
         </Button>
@@ -159,7 +179,10 @@ function Results({ replay, failed, pending, onRetry }: ResultsProps) {
   return (
     <>
       {enoughOwnerAttempts ? (
-        <ThresholdSummary threshold={replay.threshold} />
+        <>
+          <ThresholdSummary threshold={replay.threshold} adaptive={replay.adaptive} />
+          {replay.adaptive && <AdaptiveDriftChart adaptive={replay.adaptive} />}
+        </>
       ) : (
         <Card className={styles.empty}>
           <h2 className={styles.heading}>Too few checks to replay</h2>
