@@ -156,3 +156,29 @@ def test_learning_never_uses_someone_else_checks(client):
     with Session(client.app.state.engine) as db:
         assert identity_service.get_user(db, USER_ID).threshold == initial_threshold
         assert adaptive_service.active_profile(db, USER_ID) == initial_profile
+
+
+def test_setting_off_after_learning_scores_with_enrollment_only(client):
+    register_and_enroll(client)
+    with Session(client.app.state.engine) as db:
+        enrollment_threshold = identity_service.get_user(db, USER_ID).threshold
+        enrollment_profile = enrollment_service.load_profile(db, USER_ID)
+
+    client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
+    submit_check(client, 60, RHYTHM_MS)
+    learned_state = submit_check(client, 61, RHYTHM_MS)
+    assert learned_state["status"] == "verified"
+    learned_threshold = client.get("/api/adaptive").json()["current_threshold"]
+
+    off_state = client.patch("/api/adaptive/setting", json={"learn_from_verified": False}).json()
+
+    assert off_state["learned_count"] == 2
+    assert off_state["active_count"] == DEFAULT_VERIFIER_SETTINGS.enrollment_samples
+    assert off_state["current_threshold"] == enrollment_threshold
+    with Session(client.app.state.engine) as db:
+        assert adaptive_service.active_profile(db, USER_ID) == enrollment_profile
+
+    on_state = client.patch("/api/adaptive/setting", json={"learn_from_verified": True}).json()
+
+    assert on_state["learned_count"] == 2
+    assert on_state["current_threshold"] == learned_threshold

@@ -35,7 +35,11 @@ def active_digraphs(
     db: Session, user_id: int, settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> list[Sample]:
     enrollment = samples_service.enrollment_samples(db, user_id)
-    learned_ids = [row.sample_id for row in learned_checks(db, user_id)]
+    learned_ids = (
+        [row.sample_id for row in learned_checks(db, user_id)]
+        if identity_service.is_learning_enabled(db, user_id)
+        else []
+    )
     learned = samples_service.samples_by_ids(db, user_id, learned_ids)
     window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
     return samples_service.digraphs_of(window, settings.outlier_gap_ms)
@@ -106,6 +110,9 @@ def reset_to_enrollment(db: Session, user_id: int) -> AdaptiveProfileState:
 
 def set_learning_enabled(db: Session, user_id: int, enabled: bool) -> AdaptiveProfileState:
     identity_service.set_learning_enabled(db, user_id, enabled)
+    if identity_service.get_user(db, user_id).threshold is not None:
+        identity_service.set_threshold(db, user_id, compute_threshold(active_digraphs(db, user_id)))
+
     return profile_state(db, user_id)
 
 
@@ -138,7 +145,7 @@ def profile_state(db: Session, user_id: int) -> AdaptiveProfileState:
         window_size=ADAPTIVE_WINDOW_SIZE,
         enrollment_count=len(enrollment),
         learned_count=len(rows),
-        active_count=min(len(enrollment) + len(rows), ADAPTIVE_WINDOW_SIZE),
+        active_count=len(active_digraphs(db, user_id)),
         current_threshold=0.0 if user.threshold is None else user.threshold,
         profile_pairs=len(active_profile(db, user_id)),
         changes=changes,
