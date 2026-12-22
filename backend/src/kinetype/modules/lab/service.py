@@ -234,7 +234,7 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
     enrollment = enrollment_service.enrollment_digraphs(db, user_id, settings)
 
     profile_built_at = samples_service.enrollment_samples(db, user_id)[-1].created_at
-    stored_attempts = challenge_service.history(db, user_id)
+    stored_attempts = challenge_service.latest_attempts(db, user_id)
     challenge_samples = {
         sample.id: sample
         for sample in samples_service.samples_by_ids(

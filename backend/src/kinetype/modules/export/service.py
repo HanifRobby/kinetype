@@ -47,7 +47,7 @@ def sample_fields(db: Session, sample: samples_service.Sample) -> dict[str, Any]
 
 def export_data(db: Session, user_id: int) -> dict[str, Any]:
     user = identity_service.get_user(db, user_id)
-    attempts = challenge_service.history(db, user_id, oldest_first=True)
+    attempts = challenge_service.latest_attempts(db, user_id, oldest_first=True)
     challenge_samples = {
         sample.id: sample
         for sample in samples_service.samples_by_ids(

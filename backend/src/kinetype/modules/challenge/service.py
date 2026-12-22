@@ -140,7 +140,7 @@ def list_attempts(
     return attempts[::-1] if oldest_first else attempts
 
 
-def history(db: Session, user_id: int, oldest_first: bool = False) -> list[Attempt]:
+def latest_attempts(db: Session, user_id: int, oldest_first: bool = False) -> list[Attempt]:
     return list_attempts(db, user_id, HISTORY_LIMIT, oldest_first=oldest_first)
 
 
