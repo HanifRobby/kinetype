@@ -1,3 +1,6 @@
+import pytest
+from pydantic import ValidationError
+
 from kinetype.settings import Settings
 
 
@@ -19,3 +22,22 @@ def test_environment_wins_over_env_file(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     assert Settings().secret_key == "from-environment"
+
+
+PUBLIC_KEY = "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa"
+
+
+def test_public_mode_is_off_by_default(monkeypatch):
+    monkeypatch.delenv("KINETYPE_PUBLIC", raising=False)
+
+    assert Settings(secret_key="test").public is False
+
+
+@pytest.mark.parametrize("secret_key", ["test", "change-me", "ci-only-not-secret", "x" * 31])
+def test_public_mode_refuses_a_short_or_placeholder_key(secret_key):
+    with pytest.raises(ValidationError):
+        Settings(secret_key=secret_key, public=True)
+
+
+def test_public_mode_accepts_a_long_own_key():
+    assert Settings(secret_key=PUBLIC_KEY, public=True).public is True

@@ -24,6 +24,8 @@ uv run pytest -q
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
+Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
+
 ### Existing SQLite database without migrations
 
 This SQLite database has no Alembic version and was not changed. If its data is not needed, rename the database file and start again. To keep the data, start the backend once using commit `f48c934` to bring the file to the current schema, then from `backend` run `uv run alembic -c pyproject.toml stamp 0001_initial_schema`, and start the new version.

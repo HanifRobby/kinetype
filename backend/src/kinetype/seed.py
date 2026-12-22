@@ -14,7 +14,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reset", action="store_true", help="replace the demo user if it exists")
     arguments = parser.parse_args(argv)
 
-    engine = build_engine(get_settings().database_url)
+    settings = get_settings()
+    if settings.public:
+        print("The demo user is not created when KINETYPE_PUBLIC is on.", file=sys.stderr)
+        return 1
+
+    engine = build_engine(settings.database_url)
     prepare_database(engine)
     with Session(engine) as db:
         try:

@@ -159,6 +159,7 @@ def test_too_many_typos_does_not_count_as_attempt(client):
         "status": "too_many_typos",
         "attempts_left": check_limits_service.MAX_TRIES,
         "wait_seconds": 0,
+        "attempt_id": None,
         "result": None,
     }
     assert challenge_samples(client) == []
@@ -184,6 +185,7 @@ def test_not_enough_data_counts_as_attempt_and_is_not_stored(client):
         "status": "not_enough_data",
         "attempts_left": check_limits_service.MAX_TRIES - 1,
         "wait_seconds": 0,
+        "attempt_id": None,
         "result": None,
     }
     assert challenge_samples(client) == []
@@ -202,6 +204,7 @@ def test_third_not_enough_data_locks_out(client):
         "status": "locked_out",
         "attempts_left": 0,
         "wait_seconds": 60,
+        "attempt_id": None,
         "result": None,
     }
     assert client.get("/api/session").json()["stage"] == "anonymous"

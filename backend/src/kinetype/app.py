@@ -41,9 +41,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
-    app = FastAPI(title="KineType", lifespan=lifespan, max_body_size=MAX_BODY_SIZE)
+    docs_off = {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(
+        title="KineType",
+        lifespan=lifespan,
+        max_body_size=MAX_BODY_SIZE,
+        **(docs_off if settings.public else {}),
+    )
     app.state.engine = build_engine(settings.database_url)
-    app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax")
+    app.state.public = settings.public
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,
+        same_site="lax",
+        https_only=settings.public,
+    )
     app.middleware("http")(refuse_other_origins)
 
     app.include_router(identity_router)

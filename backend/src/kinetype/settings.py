@@ -1,8 +1,12 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PUBLIC_KEY_LENGTH = 32
+PLACEHOLDER_KEYS = {"change-me", "ci-only-not-secret", "test", "migration-test"}
 
 
 class Settings(BaseSettings):
@@ -11,6 +15,19 @@ class Settings(BaseSettings):
     secret_key: str = Field(min_length=1)
     database_url: str = "sqlite:///./kinetype.db"
     frontend_dist: Path | None = None
+    public: bool = False
+
+    @model_validator(mode="after")
+    def require_own_key_in_public(self) -> Self:
+        if self.public and (
+            len(self.secret_key) < PUBLIC_KEY_LENGTH or self.secret_key in PLACEHOLDER_KEYS
+        ):
+            raise ValueError(
+                f"KINETYPE_PUBLIC needs a KINETYPE_SECRET_KEY of {PUBLIC_KEY_LENGTH} or more "
+                "characters that is not a placeholder"
+            )
+
+        return self
 
 
 @lru_cache

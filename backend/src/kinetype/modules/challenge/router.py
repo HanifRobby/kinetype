@@ -1,14 +1,17 @@
 from fastapi import APIRouter, Request
+from sqlmodel import Session
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.challenge import service
-from kinetype.modules.challenge.schemas import ChallengeOutcome, ChallengeSentence
+from kinetype.modules.challenge.schemas import AttemptResult, ChallengeOutcome, ChallengeSentence
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.web_errors import typing_check_errors
 from kinetype.web_session import (
     PasswordUserIdDep,
+    SessionStage,
     clear_session,
+    current_stage,
     forget_challenge_sentence,
     issued_challenge_sentence,
     mark_verified,
@@ -16,6 +19,20 @@ from kinetype.web_session import (
 )
 
 router = APIRouter(prefix="/api/challenge", tags=["challenge"])
+
+
+def outcome_for(
+    request: Request, db: Session, user_id: int, status: str, result: AttemptResult | None
+) -> ChallengeOutcome:
+    tries = check_limits_service.try_state(db, user_id)
+    hidden = request.app.state.public and current_stage(request) != SessionStage.VERIFIED
+    return ChallengeOutcome(
+        status=status,
+        attempts_left=tries.attempts_left,
+        wait_seconds=tries.wait_seconds,
+        attempt_id=None if result is None else result.id,
+        result=None if hidden else result,
+    )
 
 
 @router.get("")
@@ -43,25 +60,13 @@ def submit_challenge(
     if verdict != "too_many_typos":
         forget_challenge_sentence(request)
 
-    tries = check_limits_service.try_state(db, user_id)
     if verdict == "accepted":
         mark_verified(request)
-        return ChallengeOutcome(
-            status="verified",
-            attempts_left=tries.attempts_left,
-            wait_seconds=tries.wait_seconds,
-            result=result,
-        )
+        return outcome_for(request, db, user_id, "verified", result)
 
+    tries = check_limits_service.try_state(db, user_id)
     if verdict != "too_many_typos" and tries.wait_seconds:
         clear_session(request)
-        return ChallengeOutcome(
-            status="locked_out", attempts_left=0, wait_seconds=tries.wait_seconds, result=result
-        )
+        return outcome_for(request, db, user_id, "locked_out", result)
 
-    return ChallengeOutcome(
-        status=verdict,
-        attempts_left=tries.attempts_left,
-        wait_seconds=tries.wait_seconds,
-        result=result,
-    )
+    return outcome_for(request, db, user_id, verdict, result)

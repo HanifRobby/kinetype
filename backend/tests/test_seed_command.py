@@ -36,3 +36,12 @@ def test_refuses_second_run_and_allows_reset(seed_database_url, capsys):
     assert main([]) == 1
     assert "--reset" in capsys.readouterr().err
     assert main(["--reset"]) == 0
+
+
+def test_refuses_to_run_in_public_mode(seed_database_url, monkeypatch, capsys):
+    monkeypatch.setenv("KINETYPE_PUBLIC", "true")
+    monkeypatch.setenv("KINETYPE_SECRET_KEY", "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa")
+    get_settings.cache_clear()
+
+    assert main([]) == 1
+    assert "KINETYPE_PUBLIC" in capsys.readouterr().err
