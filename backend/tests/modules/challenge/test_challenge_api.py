@@ -330,3 +330,19 @@ def test_timings_already_stored_are_refused(client):
     assert response.status_code == 422
     assert response.json()["detail"] == "These key timings were already sent."
     assert len(challenge_samples(client)) == 1
+
+
+def test_stored_timings_with_an_extra_key_are_refused(client):
+    enroll_and_login_again(client)
+    first = client.get("/api/challenge").json()
+    submission = submission_for(first, 100)
+    assert client.post("/api/challenge", json=submission).json()["status"] == "verified"
+
+    extra_key = {"code": "ShiftLeft", "key": "Shift", "down": 0.0, "up": 0.0}
+    replay = submission | {"events": [extra_key, *submission["events"]]}
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    challenge_for_sentence(client, first["sentence_id"])
+    response = client.post("/api/challenge", json=replay)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "These key timings were already sent."
