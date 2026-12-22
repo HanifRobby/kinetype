@@ -190,3 +190,41 @@ def test_database_from_a_newer_app_version_still_starts(database_url: str) -> No
         assert version == "9999_newer_app"
     finally:
         engine.dispose()
+
+
+def test_newer_database_gives_a_warning_and_gets_no_sentences(database_url: str, caplog) -> None:
+    engine = build_engine(database_url)
+    try:
+        prepare_database(engine)
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM sentences"))
+            connection.execute(text("UPDATE alembic_version SET version_num = '9999_newer_app'"))
+
+        prepare_database(engine)
+
+        with engine.connect() as connection:
+            sentences = connection.execute(text("SELECT count(*) FROM sentences")).scalar_one()
+
+        assert sentences == 0
+        assert "9999_newer_app" in caplog.text
+    finally:
+        engine.dispose()
+
+
+def test_unknown_database_without_the_needed_columns_is_refused(database_url: str) -> None:
+    engine = build_engine(database_url)
+    try:
+        prepare_database(engine)
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE alembic_version SET version_num = '9999_other_app'"))
+            connection.execute(text("ALTER TABLE users DROP COLUMN session_version"))
+            connection.execute(text("DROP TABLE check_limits"))
+
+        with pytest.raises(RuntimeError) as error:
+            prepare_database(engine)
+
+        assert "9999_other_app" in str(error.value)
+        assert "users.session_version" in str(error.value)
+        assert "check_limits.user_id" in str(error.value)
+    finally:
+        engine.dispose()

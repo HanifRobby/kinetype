@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import text
 from sqlmodel import Session
 
 from kinetype.database import build_engine
@@ -45,3 +46,15 @@ def test_refuses_to_run_in_public_mode(seed_database_url, monkeypatch, capsys):
 
     assert main([]) == 1
     assert "KINETYPE_PUBLIC" in capsys.readouterr().err
+
+
+def test_refuses_to_run_on_a_newer_database(seed_database_url, capsys):
+    assert main([]) == 0
+    engine = build_engine(seed_database_url)
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = '9999_newer_app'"))
+
+    engine.dispose()
+
+    assert main(["--reset"]) == 1
+    assert "newer" in capsys.readouterr().err

@@ -25,10 +25,13 @@ MAX_BODY_SIZE = 1_000_000
 metadata = SQLModel.metadata
 
 
-def prepare_database(engine: Engine) -> None:
-    run_migrations(engine)
-    with Session(engine) as db:
-        sentences_service.seed_sentences(db)
+def prepare_database(engine: Engine) -> bool:
+    schema_is_known = run_migrations(engine)
+    if schema_is_known:
+        with Session(engine) as db:
+            sentences_service.seed_sentences(db)
+
+    return schema_is_known
 
 
 @asynccontextmanager

@@ -20,7 +20,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     engine = build_engine(settings.database_url)
-    prepare_database(engine)
+    if not prepare_database(engine):
+        print("The demo user is not created in a database from a newer version.", file=sys.stderr)
+        return 1
+
     with Session(engine) as db:
         try:
             demo_service.seed_demo_user(db, reset=arguments.reset)
