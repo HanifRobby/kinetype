@@ -61,6 +61,23 @@ npm run build
 
 ## Deploy
 
+Set up `/srv/kinetype` on the Ubuntu VPS in this order:
+
+1. Create `/srv/kinetype` owned by `deploy`, with `/srv/infra` running PostgreSQL on the external Docker network `infra`.
+2. Run `sudo /srv/infra/new-database.sh kinetype` and save the printed PostgreSQL URL privately.
+3. Create `/srv/kinetype/kinetype.env` with mode `600`, including `KINETYPE_SECRET_KEY`, `KINETYPE_DATABASE_URL`, `KINETYPE_INVITE_CODE`, and `KINETYPE_FRONTEND_DIST=/app/frontend/dist`.
+4. Generate the secret and invite code on the VPS. Do not print, commit or share them.
+5. Add a second restricted `kinetype-deploy` line to `/home/deploy/.ssh/authorized_keys`; keep any existing deploy entries unchanged.
+6. Install `deploy/host/kinetype-deploy` as `/usr/local/bin/kinetype-deploy`.
+7. Install `deploy/host/nginx-kinetype-limits.conf`, the HTTP site, and then the HTTPS site. Run certbot for `kinetype.hanifrobby.my.id`.
+8. Add `DEPLOY_HOST`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` to the GitHub `production` environment. Make the `ghcr.io/hanifrobby/kinetype` package public, or rely on the deployment token.
+
+Merge to `main` to redeploy the newest passing commit. Run the GitHub Actions workflow by hand with a commit ID to roll back or redeploy that image.
+
+Back up PostgreSQL with `sudo docker exec postgres pg_dump -U postgres kinetype > kinetype.sql`. Migrations only add things older images can ignore, so an application rollback does not undo database migrations.
+
+## Deploy
+
 The Ubuntu deployment uses Docker Compose with nginx in front of KineType. From the VPS, clone the repository into `~/kinetype`, then prepare the environment:
 
 ```bash

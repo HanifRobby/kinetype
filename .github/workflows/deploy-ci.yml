@@ -1,0 +1,30 @@
+name: deploy-ci
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "Dockerfile"
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/deploy-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: docker build -t kinetype:test -f deploy/Dockerfile .
+      - run: docker network create infra
+      - run: docker run -d --name postgres --network infra -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kinetype postgres:16
+      - run: for i in $(seq 1 30); do docker exec postgres pg_isready -U postgres -d kinetype && exit 0; sleep 2; done; exit 1
+      - run: docker run -d --name kinetype --network infra -p 127.0.0.1:8082:8000 -e KINETYPE_PUBLIC=on -e KINETYPE_SECRET_KEY=k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa -e KINETYPE_INVITE_CODE=friends-only -e KINETYPE_DATABASE_URL=postgresql+psycopg://postgres:postgres@postgres:5432/kinetype kinetype:test
+      - run: bash deploy/smoke-test.sh http://127.0.0.1:8082
+      - run: docker restart postgres
+      - run: for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8082/api/health && exit 0; sleep 2; done; exit 1
+      - run: bash deploy/test-resolve-commit.sh
+      - run: bash deploy/host/test-kinetype-deploy.sh
+      - run: bash deploy/host/test-nginx.sh mirror.gcr.io/library/nginx:1.24.0-alpine
