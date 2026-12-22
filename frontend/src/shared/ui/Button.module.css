@@ -50,6 +50,16 @@
   color: var(--on-danger);
 }
 
+.dangerOutline {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.dangerOutline:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
 .button:disabled {
   cursor: not-allowed;
 }

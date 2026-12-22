@@ -2,20 +2,34 @@ import { themes, type ThemeId } from '../theme/themes'
 import { useTheme } from '../theme/useTheme'
 import styles from './ThemeSelect.module.css'
 
-export function ThemeSelect() {
+const groups = [
+  { label: 'Dark', options: themes.filter((option) => option.mode === 'dark') },
+  { label: 'Light', options: themes.filter((option) => option.mode === 'light') },
+]
+
+type ThemeSelectProps = {
+  id?: string
+}
+
+export function ThemeSelect({ id }: ThemeSelectProps) {
   const { theme, chooseTheme } = useTheme()
 
   return (
     <select
-      aria-label="Theme"
+      id={id}
+      aria-label={id ? undefined : 'Theme'}
       className={styles.select}
       value={theme}
       onChange={(event) => chooseTheme(event.target.value as ThemeId)}
     >
-      {themes.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.label}
-        </option>
+      {groups.map((group) => (
+        <optgroup key={group.label} label={group.label}>
+          {group.options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </optgroup>
       ))}
     </select>
   )

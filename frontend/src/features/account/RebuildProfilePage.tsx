@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router'
+import { Link } from 'react-router'
 import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
 import { useSession } from '../../shared/session/useSession'
 import { Alert } from '../../shared/ui/Alert'
@@ -13,18 +13,15 @@ import styles from './DeleteAccountPage.module.css'
 
 export function RebuildProfilePage() {
   const { session } = useSession()
-  const { rebuildNow, pending, failed } = useRebuildProfile()
+  const { rebuild, pending, failed } = useRebuildProfile()
 
-  if (!session.public) {
-    return <Navigate to="/profile" replace />
-  }
+  const intro = session.public
+    ? 'This deletes your typing samples and your check history with its scores and tags, and signs you out on other devices. It cannot be undone. Then you type five new sentences.'
+    : 'This deletes your typing samples and learned checks. Your other checks stay. Then you type five new sentences.'
 
   return (
     <PageShell headerMode="app">
-      <PageHeading
-        title="Rebuild your typing profile"
-        intro="This deletes your typing samples and your check history with its scores and tags, and signs you out on other devices. It cannot be undone. Then you type five new sentences."
-      />
+      <PageHeading title="Rebuild your typing profile" intro={intro} />
 
       <Card>
         <h2 className={styles.title}>Keep a copy first</h2>
@@ -33,7 +30,7 @@ export function RebuildProfilePage() {
 
       <Card>
         <h2 className={styles.title}>Confirm the rebuild</h2>
-        <p className={styles.note}>{backupNote}</p>
+        {session.public && <p className={styles.note}>{backupNote}</p>}
         <p className={styles.note}>
           If somebody else may know your password,{' '}
           <Link to="/change-password">change it first</Link>.
@@ -41,10 +38,10 @@ export function RebuildProfilePage() {
         {failed && <Alert>{genericErrorMessage}</Alert>}
 
         <div className={styles.actions}>
-          <Button variant="danger" busy={pending} onClick={() => void rebuildNow()}>
+          <Button variant="danger" busy={pending} onClick={() => void rebuild()}>
             Delete and rebuild
           </Button>
-          <ButtonLink to="/profile" variant="secondary">
+          <ButtonLink to="/settings" variant="secondary">
             Keep my profile
           </ButtonLink>
         </div>

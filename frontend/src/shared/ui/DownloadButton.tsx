@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { ApiError, apiDownload } from '../api/client'
 import { Alert } from './Alert'
+import buttonStyles from './Button.module.css'
 import styles from './DownloadButton.module.css'
 
 type DownloadButtonProps = {
   path: string
+  variant?: 'link' | 'button'
   children: string
 }
 
@@ -17,7 +19,7 @@ function saveFile(file: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export function DownloadButton({ path, children }: DownloadButtonProps) {
+export function DownloadButton({ path, variant = 'link', children }: DownloadButtonProps) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
 
@@ -43,11 +45,14 @@ export function DownloadButton({ path, children }: DownloadButtonProps) {
     setBusy(false)
   }
 
+  const buttonClassName =
+    variant === 'button' ? `${buttonStyles.button} ${buttonStyles.secondary}` : styles.link
+
   return (
     <div className={styles.download}>
       <button
         type="button"
-        className={styles.button}
+        className={buttonClassName}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
         onClick={() => void download()}

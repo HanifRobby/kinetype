@@ -1,5 +1,5 @@
 import { startTransition, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useSession } from '../../shared/session/useSession'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
@@ -17,7 +17,10 @@ import { usePasswordAction } from './usePasswordAction'
 
 export function DeleteAccountPage() {
   const { session, verified, pending, signedInPath = '/', forget } = useSession()
+  const location = useLocation()
   const navigate = useNavigate()
+  const from = (location.state as { from?: string } | null)?.from
+  const backPath = verified || from === '/settings' ? '/settings' : signedInPath
 
   const form = useFormFields<'password'>({
     password: (value) => (!value ? 'Enter your password.' : undefined),
@@ -85,7 +88,7 @@ export function DeleteAccountPage() {
             <Button type="submit" variant="danger" busy={busy}>
               Delete my account
             </Button>
-            <ButtonLink to={signedInPath} variant="secondary">
+            <ButtonLink to={backPath} variant="secondary">
               Keep my account
             </ButtonLink>
           </div>

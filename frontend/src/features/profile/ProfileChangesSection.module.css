@@ -1,0 +1,39 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.heading {
+  font: var(--title-sm);
+}
+
+.table {
+  composes: table from '../../shared/ui/Table.module.css';
+}
+
+.table thead tr {
+  font: var(--caption);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.date {
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.sentence {
+  color: var(--ink-muted);
+}
+
+.threshold {
+  font: var(--numeric);
+  white-space: nowrap;
+}

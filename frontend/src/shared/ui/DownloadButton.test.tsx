@@ -85,4 +85,16 @@ describe('DownloadButton', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No file was saved.')
     expect(savedNames).toEqual([])
   })
+
+  it('supports a secondary button look', () => {
+    render(
+      <DownloadButton path="/api/export.json" variant="button">
+        Download data
+      </DownloadButton>,
+    )
+
+    const button = screen.getByRole('button', { name: 'Download data' })
+    expect(button.className).toMatch(/button/)
+    expect(button.className).toMatch(/secondary/)
+  })
 })

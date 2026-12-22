@@ -1,268 +1,182 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { profileResponse, stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { AccountMenu } from './AccountMenu'
 
-afterEach(() => {
-  localStorage.clear()
-  document.documentElement.dataset.theme = 'vscode-dark'
-})
-
-function renderMenu() {
+function renderMenu(entry = '/profile') {
   render(
-    <MemoryRouter initialEntries={['/profile']}>
+    <MemoryRouter initialEntries={[entry]}>
       <SessionProvider>
         <Routes>
           <Route path="/" element={<h1>Landing</h1>} />
-          <Route path="/enroll" element={<h1>Enroll</h1>} />
-          <Route
-            path="/profile"
-            element={
-              <>
-                <button type="button">Before</button>
-                <AccountMenu />
-                <button type="button">After</button>
-              </>
-            }
-          />
+          <Route path="/profile" element={<MenuHost />} />
+          <Route path="/lab" element={<MenuHost />} />
+          <Route path="/settings" element={<MenuHost />} />
+          <Route path="/enroll" element={<MenuHost />} />
         </Routes>
       </SessionProvider>
     </MemoryRouter>,
   )
 }
 
-async function openMenu() {
+function MenuHost() {
+  return (
+    <>
+      <button type="button">Before</button>
+      <AccountMenu />
+      <button type="button">After</button>
+    </>
+  )
+}
+
+async function openMenu(entry = '/profile') {
   const user = userEvent.setup()
-  renderMenu()
+  renderMenu(entry)
   const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
 
-  trigger.focus()
-  await user.keyboard('{Enter}')
+  await user.click(trigger)
 
   return { user, trigger }
 }
 
 describe('AccountMenu', () => {
-  it('account menu opens with Enter and closes with Escape', async () => {
+  it('shows profile, lab, settings and sign out for a verified user and marks current page', async () => {
+    stubApi('verified')
+    await openMenu('/settings')
+
+    const nav = screen.getByRole('navigation', { name: 'Account' })
+    const links = within(nav).getAllByRole('link')
+
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Your profile',
+      'Verifier lab',
+      'Settings',
+    ])
+    expect(links[0]).toHaveAttribute('href', '/profile')
+    expect(links[1]).toHaveAttribute('href', '/lab')
+    expect(links[2]).toHaveAttribute('href', '/settings')
+    expect(links[2]).toHaveAttribute('aria-current', 'page')
+    expect(links[0]).not.toHaveAttribute('aria-current')
+    expect(within(nav).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument()
+    expect(screen.queryByText('Rebuild typing profile')).not.toBeInTheDocument()
+  })
+
+  it('shows only settings and sign out before the session is verified', async () => {
+    stubApi('password_ok', { enrolled: false })
+    await openMenu('/enroll')
+
+    const nav = screen.getByRole('navigation', { name: 'Account' })
+    const links = within(nav).getAllByRole('link')
+
+    expect(links.map((link) => link.textContent)).toEqual(['Settings'])
+    expect(links[0]).toHaveAttribute('href', '/settings')
+    expect(within(nav).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Your profile' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Verifier lab' })).not.toBeInTheDocument()
+  })
+
+  it('links the trigger to the open nav with aria-controls only when open', async () => {
+    stubApi('verified')
+    const user = userEvent.setup()
+    renderMenu()
+
+    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).not.toHaveAttribute('aria-controls')
+    expect(trigger).not.toHaveAttribute('aria-haspopup')
+
+    await user.click(trigger)
+
+    const nav = screen.getByRole('navigation', { name: 'Account' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).toHaveAttribute('aria-controls', nav.id)
+  })
+
+  it('closes on Escape and returns focus to the trigger button', async () => {
     stubApi('verified')
     const { user, trigger } = await openMenu()
 
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('menu')).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
-
-    await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('menuitem', { name: 'Rebuild typing profile' })).toHaveFocus()
-
-    await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('menuitem', { name: 'Verifier lab' })).toHaveFocus()
-
-    await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('menuitemradio', { name: 'VS Code Dark Modern' })).toHaveFocus()
-
-    await user.keyboard('{ArrowUp}{ArrowUp}')
-    expect(screen.getByRole('menuitem', { name: 'Rebuild typing profile' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Your profile' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(trigger).toHaveFocus()
   })
 
-  it('opens from the closed trigger with ArrowDown and focuses the first item', async () => {
-    stubApi('verified')
-    const user = userEvent.setup()
-    renderMenu()
-    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
-
-    trigger.focus()
-    await user.keyboard('{ArrowDown}')
-
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
-  })
-
-  it('opens from the closed trigger with ArrowUp and focuses the last item', async () => {
-    stubApi('verified')
-    const user = userEvent.setup()
-    renderMenu()
-    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
-
-    trigger.focus()
-    await user.keyboard('{ArrowUp}')
-
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
-  })
-
   it('closes on outside click', async () => {
     stubApi('verified')
-    const user = userEvent.setup()
-    renderMenu()
-
-    await user.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
-    expect(screen.getByRole('menu')).toBeInTheDocument()
+    const { user } = await openMenu()
 
     await user.click(document.body)
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
   })
 
-  it('lists the four themes with the current one checked', async () => {
-    stubApi('verified')
-    document.documentElement.dataset.theme = 'catppuccin-mocha'
-    await openMenu()
-
-    const themes = screen.getAllByRole('menuitemradio')
-
-    expect(themes.map((theme) => theme.textContent)).toEqual([
-      'VS Code Dark Modern',
-      'VS Code Light Modern',
-      'Catppuccin Mocha',
-      'Catppuccin Latte',
-    ])
-    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Mocha' })).toBeChecked()
-    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' })).not.toBeChecked()
-  })
-
-  it('choosing a theme applies and stores it and keeps focus on that item', async () => {
+  it('stays open when clicking the username inside the menu', async () => {
     stubApi('verified')
     const { user } = await openMenu()
 
-    await user.click(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' }))
+    await user.click(screen.getByText('nadia'))
 
-    expect(document.documentElement.dataset.theme).toBe('catppuccin-latte')
-    expect(localStorage.getItem('kinetype-theme')).toBe('catppuccin-latte')
-    expect(screen.getByRole('menu')).toBeInTheDocument()
-    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' })).toBeChecked()
-    expect(screen.getByRole('menuitemradio', { name: 'Catppuccin Latte' })).toHaveFocus()
+    expect(screen.getByRole('navigation', { name: 'Account' })).toBeInTheDocument()
   })
 
-  it('Enter on a focused theme chooses it', async () => {
+  it('closes when a link is clicked', async () => {
+    stubApi('verified')
+    const { user } = await openMenu('/profile')
+
+    await user.click(screen.getByRole('link', { name: 'Settings' }))
+
+    expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Account menu for nadia' })).toBeInTheDocument()
+  })
+
+  it('follows normal Tab order and closes when tabbing out of the last entry or before the trigger', async () => {
     stubApi('verified')
     const { user } = await openMenu()
 
-    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Your profile' })).toHaveFocus()
 
-    expect(document.documentElement.dataset.theme).toBe('vscode-light')
-  })
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Verifier lab' })).toHaveFocus()
 
-  it('shows the themes before the session is verified', async () => {
-    stubApi('password_ok')
-    await openMenu()
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveFocus()
 
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(4)
-  })
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus()
 
-  it('hides your profile and rebuild typing profile before the session is verified', async () => {
-    stubApi('password_ok')
-    const user = userEvent.setup()
-    renderMenu()
+    await user.tab()
+    expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus()
 
-    await user.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
+    await user.click(screen.getByRole('button', { name: 'Account menu for nadia' }))
+    await user.tab({ shift: true })
 
-    expect(screen.queryByRole('menuitem', { name: 'Your profile' })).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('menuitem', { name: 'Rebuild typing profile' }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('rebuild deletes the profile, refreshes the session and goes to enroll', async () => {
-    const fetchMock = stubApi('verified')
-    const user = userEvent.setup()
-    renderMenu()
-
-    await user.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Rebuild typing profile' }))
-
-    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
-
-    const paths = fetchMock.mock.calls.map(([path]) => path)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/enroll',
-      expect.objectContaining({ method: 'DELETE' }),
-    )
-    expect(paths.slice(paths.indexOf('/api/enroll'))).toContain('/api/session')
+    expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus()
   })
 
   it('sign out calls logout and goes to landing', async () => {
     const fetchMock = stubApi('verified')
-    const user = userEvent.setup()
-    renderMenu()
+    const { user } = await openMenu()
 
-    await user.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
     expect(await screen.findByRole('heading', { name: 'Landing' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenLastCalledWith(
       '/api/logout',
       expect.objectContaining({ method: 'POST' }),
     )
-  })
-
-  it('Home and End move focus to the first and last item', async () => {
-    stubApi('verified')
-    const { user } = await openMenu()
-
-    await user.keyboard('{End}')
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
-
-    await user.keyboard('{Home}')
-    expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
-  })
-
-  it('ArrowDown on the last item wraps to the first and ArrowUp wraps back', async () => {
-    stubApi('verified')
-    const { user } = await openMenu()
-
-    await user.keyboard('{ArrowUp}')
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
-
-    await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('menuitem', { name: 'Your profile' })).toHaveFocus()
-  })
-
-  it('links the trigger to the open menu with aria-controls', async () => {
-    stubApi('verified')
-    const { trigger } = await openMenu()
-
-    const menu = screen.getByRole('menu')
-
-    expect(trigger).toHaveAttribute('aria-controls', menu.id)
-    expect(menu).toHaveAccessibleName('Account menu for nadia')
-  })
-
-  it('does not point aria-controls at a menu that is closed', async () => {
-    stubApi('verified')
-    renderMenu()
-
-    const trigger = await screen.findByRole('button', { name: 'Account menu for nadia' })
-
-    expect(trigger).not.toHaveAttribute('aria-controls')
-  })
-
-  it('Tab closes the menu and moves focus on from the trigger', async () => {
-    stubApi('verified')
-    const { user } = await openMenu()
-
-    await user.tab()
-
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus()
-  })
-
-  it('Shift+Tab closes the menu and moves focus back from the trigger', async () => {
-    stubApi('verified')
-    const { user } = await openMenu()
-
-    await user.tab({ shift: true })
-
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus()
   })
 
   it('shows when the profile was built under the username', async () => {
@@ -287,34 +201,6 @@ describe('AccountMenu', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/me', expect.anything()))
 
     expect(screen.queryByText(/Profile built/)).not.toBeInTheDocument()
-  })
-
-  it('keeps focus in the menu while the profile rebuilds', async () => {
-    let finishDelete = () => {}
-    const deleteResponse = new Promise<Response>((resolve) => {
-      finishDelete = () => resolve(new Response(null, { status: 204 }))
-    })
-    const fetchMock = stubApi('verified', { deleteResponse })
-    const { user, trigger } = await openMenu()
-
-    await user.keyboard('{ArrowDown}{Enter}')
-    const rebuild = screen.getByRole('menuitem', { name: 'Rebuild typing profile' })
-
-    expect(rebuild).toHaveAttribute('aria-disabled', 'true')
-    expect(rebuild).toHaveFocus()
-
-    await user.keyboard('{Enter}')
-    await user.keyboard('{ArrowDown}')
-
-    expect(screen.getByRole('menuitem', { name: 'Verifier lab' })).toHaveFocus()
-
-    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}{Escape}')
-
-    expect(trigger).toHaveFocus()
-    expect(fetchMock.mock.calls.filter(([path]) => path === '/api/enroll')).toHaveLength(1)
-
-    finishDelete()
-    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
   })
 
   it('does not show an old profile date while the new one loads', async () => {

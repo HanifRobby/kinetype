@@ -1,0 +1,108 @@
+.notice {
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.groups {
+  margin-top: var(--space-1);
+}
+
+.group {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  gap: 0 var(--space-6);
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--line);
+}
+
+.groupTitle {
+  font: var(--title-sm);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.rowText {
+  max-width: 46ch;
+}
+
+.rowTitle {
+  display: block;
+  font: var(--label);
+  font-size: 14px;
+}
+
+.rowDescription {
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+
+.rowControl {
+  flex: none;
+}
+
+.rowControl button,
+.rowControl a,
+.rowControl select {
+  min-width: 156px;
+  height: var(--control-md);
+}
+
+.rowControl button,
+.rowControl a {
+  padding: 0 var(--space-4);
+  font: var(--label);
+  font-weight: 600;
+}
+
+.rowControl > div {
+  align-items: flex-end;
+}
+
+.checkbox {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.checkbox:disabled {
+  cursor: not-allowed;
+}
+
+.privacyLink {
+  align-self: flex-start;
+}
+
+@media (max-width: 600px) {
+  .group {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .keepRow {
+    flex-wrap: nowrap;
+  }
+
+  .rowControl > div {
+    align-items: flex-start;
+  }
+}

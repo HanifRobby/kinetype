@@ -38,7 +38,7 @@ export function ChangePasswordPage() {
     void run(
       () => changePassword(form.values.currentPassword, form.values.newPassword),
       () => {
-        navigate('/profile', {
+        navigate('/settings', {
           replace: true,
           state: { notice: 'Your password is changed. Your other devices are signed out.' },
         })
@@ -80,7 +80,7 @@ export function ChangePasswordPage() {
             <Button type="submit" busy={busy}>
               Change password
             </Button>
-            <ButtonLink to="/profile" variant="secondary">
+            <ButtonLink to="/settings" variant="secondary">
               Keep my password
             </ButtonLink>
           </div>

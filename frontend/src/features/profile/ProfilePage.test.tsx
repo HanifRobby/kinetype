@@ -240,12 +240,33 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByText('0.71')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
-    expect(screen.getByText(/Built from 5 sentences on 8 Dec 2026/)).toBeInTheDocument()
+    expect(screen.getByText('Built from 5 sentences on 8 Dec 2026.')).toBeInTheDocument()
     expect(screen.getByText('312')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Run a practice check' })).toHaveAttribute(
       'href',
       '/challenge',
     )
+  })
+
+  it('does not show the moved settings, downloads, or rebuild controls', async () => {
+    renderProfile()
+
+    await screen.findByRole('heading', { name: 'Your typing profile' })
+
+    expect(screen.queryByRole('button', { name: 'Rebuild your profile' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Download my data (JSON)' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Check summary (CSV)' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('checkbox', { name: 'Learn from verified checks' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Reset to enrollment only' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Change my password' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Delete my account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Profile changes' })).not.toBeInTheDocument()
   })
 
   it('labels who typed each check and offers to let someone else try', async () => {
@@ -386,60 +407,6 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('312')).toBeInTheDocument()
   })
 
-  it('rebuild your profile deletes the profile and goes to enroll', async () => {
-    const fetchMock = renderProfile()
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Rebuild your profile' }))
-
-    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/enroll',
-      expect.objectContaining({ method: 'DELETE' }),
-    )
-  })
-
-  it('asks for a confirmation before the rebuild on a public server', async () => {
-    const fetchMock = renderProfile({ isPublic: true })
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Rebuild your profile' }))
-
-    expect(await screen.findByRole('heading', { name: 'Confirm the rebuild' })).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalledWith('/api/enroll', expect.anything())
-  })
-
-  it('shows an alert when the rebuild fails', async () => {
-    renderProfile({
-      deleteResponse: Promise.resolve(jsonResponse({ detail: 'Server error' }, 500)),
-    })
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Rebuild your profile' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
-    expect(screen.getByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
-  })
-
-  it('disables rebuild your profile while the rebuild is pending', async () => {
-    let finishDelete: (response: Response) => void = () => undefined
-    renderProfile({
-      deleteResponse: new Promise((resolve) => {
-        finishDelete = resolve
-      }),
-    })
-    const user = userEvent.setup()
-    const rebuild = await screen.findByRole('button', { name: 'Rebuild your profile' })
-
-    await user.click(rebuild)
-
-    expect(rebuild).toBeDisabled()
-
-    finishDelete(new Response(null, { status: 204 }))
-
-    expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
-  })
-
   it('says the history limit when there are more checks than it holds', async () => {
     renderProfile({ profileOverrides: { attempts_total: 2001 } })
 
@@ -454,26 +421,6 @@ describe('ProfilePage', () => {
     await screen.findByText('Verified this week')
 
     expect(screen.queryByText(/use your latest/)).not.toBeInTheDocument()
-  })
-
-  it('offers the json and csv data downloads', async () => {
-    renderProfile()
-
-    expect(
-      await screen.findByRole('button', { name: 'Download my data (JSON)' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Check summary (CSV)' })).toBeInTheDocument()
-  })
-
-  it('links to the change password page above account delete', async () => {
-    renderProfile()
-
-    const changeLink = await screen.findByRole('link', { name: 'Change my password' })
-    const deleteLink = screen.getByRole('link', { name: 'Delete my account' })
-
-    expect(changeLink).toHaveAttribute('href', '/change-password')
-    expect(deleteLink).toHaveAttribute('href', '/delete-account')
-    expect(changeLink.compareDocumentPosition(deleteLink)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('filters the recent checks by tag', async () => {
@@ -585,29 +532,7 @@ describe('ProfilePage', () => {
     expect(screen.getByLabelText('Filter by tag')).toHaveValue('tired')
   })
 
-  it('shows the adaptive learning toggle, poisoning explanation, and updates the setting', async () => {
-    const user = userEvent.setup()
-    const fetchMock = renderProfile()
-
-    const checkbox = await screen.findByRole('checkbox', { name: 'Learn from verified checks' })
-    expect(checkbox).not.toBeChecked()
-    expect(screen.getByText(/poison your profile/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reset to enrollment only' })).toBeDisabled()
-
-    await user.click(checkbox)
-
-    expect(checkbox).toBeChecked()
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/adaptive/setting',
-      expect.objectContaining({
-        method: 'PATCH',
-        body: JSON.stringify({ learn_from_verified: true }),
-      }),
-    )
-  })
-
-  it('lists profile change history and resets learned samples to enrollment only', async () => {
-    const user = userEvent.setup()
+  it('lists profile change history when there are changes', async () => {
     renderProfile({
       adaptiveState: {
         learn_from_verified: true,
@@ -628,16 +553,6 @@ describe('ProfilePage', () => {
           },
         ],
       },
-      onAdaptiveReset: () => ({
-        learn_from_verified: true,
-        window_size: 15,
-        enrollment_count: 5,
-        learned_count: 0,
-        active_count: 5,
-        current_threshold: 0.712,
-        profile_pairs: 312,
-        changes: [],
-      }),
     })
 
     const changesTable = await screen.findByRole('table', { name: 'Profile changes' })
@@ -646,13 +561,5 @@ describe('ProfilePage', () => {
       'href',
       '/inspect/attempt/9',
     )
-
-    const resetButton = screen.getByRole('button', { name: 'Reset to enrollment only' })
-    expect(resetButton).toBeEnabled()
-
-    await user.click(resetButton)
-
-    expect(await screen.findByText('No learned checks yet.')).toBeInTheDocument()
-    expect(resetButton).toBeDisabled()
   })
 })

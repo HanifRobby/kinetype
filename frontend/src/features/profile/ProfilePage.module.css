@@ -17,43 +17,6 @@
   color: var(--ink-muted);
 }
 
-.accountSection {
-  composes: section from './AdaptiveProfileSection.module.css';
-}
-
-.sectionTitle {
-  composes: heading from './AdaptiveProfileSection.module.css';
-}
-
-.notice {
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.rebuild {
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: var(--radius-xs);
-  color: var(--accent-ink);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.rebuild:disabled {
-  color: var(--ink-disabled);
-  cursor: default;
-}
-
-.downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  font-size: 13px;
-}
-
 .stats {
   display: flex;
   gap: var(--space-6);

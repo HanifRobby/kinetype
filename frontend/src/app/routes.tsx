@@ -13,6 +13,7 @@ import { InspectPage } from '../features/inspect/InspectPage'
 import { LandingPage } from '../features/landing/LandingPage'
 import { LabPage } from '../features/lab/LabPage'
 import { ProfilePage } from '../features/profile/ProfilePage'
+import { SettingsPage } from '../features/settings/SettingsPage'
 import { RedirectSignedIn } from './RedirectSignedIn'
 import { RequireStage } from './RequireStage'
 
@@ -30,6 +31,7 @@ export function AppRoutes() {
         <Route path="/enroll" element={<EnrollmentPage />} />
         <Route path="/challenge" element={<ChallengePage />} />
         <Route path="/result/:attemptId" element={<ResultPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/delete-account" element={<DeleteAccountPage />} />
       </Route>
 

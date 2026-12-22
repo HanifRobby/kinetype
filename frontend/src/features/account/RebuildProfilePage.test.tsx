@@ -34,12 +34,35 @@ describe('RebuildProfilePage', () => {
     expect(download.compareDocumentPosition(confirm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(screen.getByRole('link', { name: 'Keep my profile' })).toHaveAttribute(
       'href',
-      '/profile',
+      '/settings',
     )
     expect(screen.getByRole('link', { name: 'change it first' })).toHaveAttribute(
       'href',
       '/change-password',
     )
+  })
+
+  it('shows local rebuild copy without backup note and deletes nothing before confirmation', async () => {
+    const fetchMock = renderPage({ isPublic: false })
+
+    expect(
+      await screen.findByText(
+        'This deletes your typing samples and learned checks. Your other checks stay. Then you type five new sentences.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/backups/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Keep my profile' })).toHaveAttribute(
+      'href',
+      '/settings',
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/enroll', anyReset)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete and rebuild' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Build your typing profile' }),
+    ).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/enroll', anyReset)
   })
 
   it('says when the server is busy with another download', async () => {
@@ -65,6 +88,27 @@ describe('RebuildProfilePage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/enroll', anyReset)
   })
 
+  it('disables the button while the rebuild is pending', async () => {
+    let finishDelete: (response: Response) => void = () => undefined
+    renderPage({
+      isPublic: false,
+      deleteResponse: new Promise((resolve) => {
+        finishDelete = resolve
+      }),
+    })
+
+    const confirm = await screen.findByRole('button', { name: 'Delete and rebuild' })
+    await userEvent.click(confirm)
+
+    expect(confirm).toBeDisabled()
+
+    finishDelete(new Response(null, { status: 204 }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Build your typing profile' }),
+    ).toBeInTheDocument()
+  })
+
   it('shows an alert when the reset fails', async () => {
     renderPage({ deleteResponse: Promise.resolve(jsonResponse({ detail: 'boom' }, 500)) })
 
@@ -74,21 +118,14 @@ describe('RebuildProfilePage', () => {
     expect(screen.getByRole('button', { name: 'Delete and rebuild' })).toBeEnabled()
   })
 
-  it('opens from the account menu without a reset', async () => {
-    const fetchMock = renderPage({}, '/profile')
+  it('opens from settings without a reset in local mode', async () => {
+    const fetchMock = renderPage({ isPublic: false }, '/settings')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Account menu for nadia' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Rebuild typing profile' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Rebuild profile' }))
 
     expect(
       await screen.findByRole('heading', { name: 'Rebuild your typing profile' }),
     ).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith('/api/enroll', anyReset)
-  })
-
-  it('sends a local user back to the profile', async () => {
-    renderPage({ isPublic: false })
-
-    expect(await screen.findByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
   })
 })

@@ -1,8 +1,8 @@
 export const themes = [
-  { id: 'vscode-dark', label: 'VS Code Dark Modern' },
-  { id: 'vscode-light', label: 'VS Code Light Modern' },
-  { id: 'catppuccin-mocha', label: 'Catppuccin Mocha' },
-  { id: 'catppuccin-latte', label: 'Catppuccin Latte' },
+  { id: 'vscode-dark', label: 'VS Code Dark Modern', mode: 'dark' },
+  { id: 'vscode-light', label: 'VS Code Light Modern', mode: 'light' },
+  { id: 'catppuccin-mocha', label: 'Catppuccin Mocha', mode: 'dark' },
+  { id: 'catppuccin-latte', label: 'Catppuccin Latte', mode: 'light' },
 ] as const
 
 export type ThemeId = (typeof themes)[number]['id']

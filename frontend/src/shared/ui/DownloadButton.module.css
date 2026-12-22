@@ -5,7 +5,7 @@
   gap: var(--space-2);
 }
 
-.button {
+.link {
   padding: 0;
   background: none;
   border: none;
@@ -17,7 +17,7 @@
   cursor: pointer;
 }
 
-.button[aria-disabled='true'] {
+.link[aria-disabled='true'] {
   color: var(--ink-disabled);
   cursor: progress;
 }
