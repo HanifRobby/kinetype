@@ -162,7 +162,7 @@ def test_failed_threshold_save_does_not_store_fifth_sample(client, monkeypatch):
     assert enroll_one(client, REQUIRED)["profile_ready"] is True
 
 
-def test_failed_sample_delete_still_clears_enrollment(client, monkeypatch):
+def test_failed_reset_keeps_the_enrollment(client, monkeypatch):
     register_and_login(client)
     for seed in range(REQUIRED):
         enroll_one(client, seed)
@@ -174,7 +174,8 @@ def test_failed_sample_delete_still_clears_enrollment(client, monkeypatch):
         client.delete("/api/enroll")
 
     monkeypatch.undo()
-    assert client.get("/api/session").json()["enrolled"] is False
+    assert client.get("/api/session").json()["stage"] == "verified"
+    assert client.get("/api/enroll/next").json()["completed"] == REQUIRED
     assert client.delete("/api/enroll").status_code == 204
     assert client.get("/api/enroll/next").json()["completed"] == 0
 

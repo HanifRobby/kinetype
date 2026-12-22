@@ -65,9 +65,9 @@ def current_user(request: Request, db: Session) -> User | None:
     return user
 
 
-def end_all_sessions(request: Request, db: Session) -> None:
+def sign_out(request: Request, db: Session) -> None:
     user = current_user(request, db)
-    if user is not None:
+    if user is not None and current_stage(request) == SessionStage.VERIFIED:
         identity_service.next_session_version(db, user.id)
 
     clear_session(request)
@@ -97,9 +97,10 @@ def user_in_stages(
     if current_stage(request) not in allowed_stages or current_user(request, db) is None:
         raise not_authenticated()
 
+    identity_service.expect_session_version(db, request.session[SESSION_VERSION_KEY])
     try:
         yield request.session[USER_ID_KEY]
-    except SQLAlchemyError as error:
+    except (SQLAlchemyError, identity_service.SessionEndedError) as error:
         db.rollback()
         if current_user(request, db) is None:
             raise not_authenticated() from error

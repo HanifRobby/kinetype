@@ -25,13 +25,13 @@ def _enable_sqlite_foreign_keys(connection: sqlite3.Connection, _: object) -> No
 def build_engine(database_url: str) -> Engine:
     url = normalize_database_url(database_url)
     if url.get_backend_name() != "sqlite":
-        return create_engine(url, pool_pre_ping=True)
+        return create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
-    connect_args = {"check_same_thread": False}
+    options = {"connect_args": {"check_same_thread": False}, "hide_parameters": True}
     if database_url in {"sqlite://", "sqlite:///:memory:"}:
-        engine = create_engine(url, connect_args=connect_args, poolclass=StaticPool)
+        engine = create_engine(url, poolclass=StaticPool, **options)
     else:
-        engine = create_engine(url, connect_args=connect_args)
+        engine = create_engine(url, **options)
 
     event.listen(engine, "connect", _enable_sqlite_foreign_keys)
     return engine

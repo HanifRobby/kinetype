@@ -1,5 +1,3 @@
-from collections.abc import Iterator
-
 import pytest
 from conftest import PASSWORD, RHYTHM_MS, enroll_one, submission_for
 from fastapi.testclient import TestClient
@@ -8,22 +6,6 @@ from kinetype.app import create_app
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.settings import Settings
-
-PUBLIC_KEY = "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa"
-
-
-@pytest.fixture
-def public_client(database_url: str) -> Iterator[TestClient]:
-    app = create_app(
-        Settings(
-            secret_key=PUBLIC_KEY,
-            database_url=database_url,
-            public=True,
-            invite_code="friends-only",
-        )
-    )
-    with TestClient(app, base_url="https://testserver") as test_client:
-        yield test_client
 
 
 def enroll_and_sign_in_again(client: TestClient) -> None:
