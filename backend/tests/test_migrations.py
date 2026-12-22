@@ -14,16 +14,14 @@ from kinetype.database import build_engine
 from kinetype.modules.identity.models import User
 
 
-def test_migrated_schema_matches_models() -> None:
-    database_url = os.environ.get("KINETYPE_TEST_DATABASE_URL", "sqlite://")
+def test_migrated_schema_matches_models(database_url: str) -> None:
     engine = build_engine(database_url)
     try:
         prepare_database(engine)
 
         with engine.connect() as connection:
-            differences = compare_metadata(
-                MigrationContext.configure(connection), SQLModel.metadata
-            )
+            context = MigrationContext.configure(connection, opts={"compare_server_default": True})
+            differences = compare_metadata(context, SQLModel.metadata)
 
         assert differences == []
     finally:
