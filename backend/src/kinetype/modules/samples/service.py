@@ -105,7 +105,7 @@ def challenge_sentence_ids(db: Session, user_id: int) -> dict[int, int]:
 def digraphs_by_sample(
     db: Session, user_id: int, sample_ids: list[int], outlier_gap_ms: float
 ) -> Iterator[tuple[int, dict[str, list[DigraphTiming]]]]:
-    for group_ids in batched(sample_ids, SAMPLES_PER_READ, strict=False):
+    for group_ids in batched(sample_ids, SAMPLES_PER_READ):
         group = samples_by_ids(db, user_id, list(group_ids))
         digraphs = digraphs_of(group, outlier_gap_ms)
         found_ids = [sample.id for sample in group]

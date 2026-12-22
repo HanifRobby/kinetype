@@ -113,7 +113,7 @@ def attempt_group(db: Session, user_id: int, attempt_ids: set[int]) -> list[dict
 
 def attempt_groups(db: Session, user_id: int) -> Iterator[list[dict[str, Any]]]:
     attempt_ids = challenge_service.all_attempt_ids(db, user_id)
-    for group_ids in batched(attempt_ids, BATCH_SIZE, strict=False):
+    for group_ids in batched(attempt_ids, BATCH_SIZE):
         group = attempt_group(db, user_id, set(group_ids))
         db.rollback()
         yield group
