@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
 import { Button } from '../../shared/ui/Button'
+import { LoadError } from '../../shared/ui/LoadError'
 import { genericErrorMessage } from '../../shared/ui/messages'
 import { TextField } from '../../shared/ui/TextField'
 import { register } from './authApi'
@@ -12,7 +13,7 @@ import { DataConsent } from './DataConsent'
 const usernameTaken = 'Username is taken'
 
 export function RegisterPage() {
-  const { refresh, session } = useSession()
+  const { refresh, session, loadFailed } = useSession()
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -61,41 +62,47 @@ export function RegisterPage() {
         </>
       }
     >
-      <TextField
-        label="Username"
-        autoComplete="username"
-        required
-        pattern="[a-z0-9_]{3,32}"
-        minLength={3}
-        maxLength={32}
-        value={username}
-        error={usernameError}
-        onChange={(event) => setUsername(event.target.value)}
-      />
-      <TextField
-        label="Password"
-        type="password"
-        autoComplete="new-password"
-        required
-        minLength={8}
-        maxLength={128}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
-      {session.registration_requires_invite && (
-        <TextField
-          label="Invite code"
-          autoComplete="off"
-          required
-          maxLength={128}
-          value={inviteCode}
-          onChange={(event) => setInviteCode(event.target.value)}
-        />
+      {loadFailed ? (
+        <LoadError message="The sign-up form could not load." onRetry={() => void refresh()} />
+      ) : (
+        <>
+          <TextField
+            label="Username"
+            autoComplete="username"
+            required
+            pattern="[a-z0-9_]{3,32}"
+            minLength={3}
+            maxLength={32}
+            value={username}
+            error={usernameError}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={128}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {session.registration_requires_invite && (
+            <TextField
+              label="Invite code"
+              autoComplete="off"
+              required
+              maxLength={128}
+              value={inviteCode}
+              onChange={(event) => setInviteCode(event.target.value)}
+            />
+          )}
+          {session.public && <DataConsent checked={consent} onChange={setConsent} />}
+          <Button type="submit" busy={busy}>
+            Create account
+          </Button>
+        </>
       )}
-      {session.public && <DataConsent checked={consent} onChange={setConsent} />}
-      <Button type="submit" busy={busy}>
-        Create account
-      </Button>
     </AuthPanel>
   )
 }

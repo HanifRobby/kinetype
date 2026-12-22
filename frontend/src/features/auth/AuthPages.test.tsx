@@ -191,6 +191,7 @@ describe('RegisterPage', () => {
     expect(screen.getByText(/not used for research and not shared/)).toBeInTheDocument()
     expect(screen.getByText(/person who runs this server/)).toBeInTheDocument()
     expect(screen.getByText(/backups for up to 8 days/)).toBeInTheDocument()
+    expect(screen.getByText(/logs the IP address/)).toBeInTheDocument()
 
     await userEvent.click(consent)
     await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'friends-only')
@@ -206,6 +207,33 @@ describe('RegisterPage', () => {
         }),
       }),
     )
+  })
+
+  it('shows a load error with a retry when the first session call fails', async () => {
+    const responses = [
+      jsonResponse({ detail: 'Server error' }, 502),
+      jsonResponse({ ...anonymousSession, registration_requires_invite: true, public: true }),
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => responses.shift()),
+    )
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <SessionProvider>
+          <RegisterPage />
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The sign-up form could not load.')
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('checkbox', { name: /I agree/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Invite code')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('does not send a sign-up without consent on a public server', async () => {

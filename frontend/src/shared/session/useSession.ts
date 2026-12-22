@@ -4,6 +4,7 @@ import type { SessionView } from '../api/types'
 export type SessionContextValue = {
   session: SessionView
   loading: boolean
+  loadFailed: boolean
   refresh: () => Promise<void>
   signOut: () => Promise<void>
   forget: () => void
