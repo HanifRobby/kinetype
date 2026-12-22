@@ -6,6 +6,10 @@ on:
       - "backend/**"
       - ".github/workflows/backend.yml"
   workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -39,6 +43,8 @@ jobs:
       KINETYPE_TEST_DATABASE_URL: ${{ matrix.database == 'postgresql' && 'postgresql+psycopg://postgres:postgres@localhost:5432/kinetype_test' || 'sqlite://' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.commit }}
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:

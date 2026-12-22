@@ -4,28 +4,64 @@ on:
   pull_request:
     paths:
       - "deploy/**"
-      - "Dockerfile"
       - "backend/**"
       - "frontend/**"
-      - ".github/workflows/deploy-ci.yml"
+      - ".dockerignore"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
 
 jobs:
-  deploy-ci:
+  scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: docker build -t kinetype:test -f deploy/Dockerfile .
-      - run: docker network create infra
-      - run: docker run -d --name postgres --network infra -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kinetype postgres:16
-      - run: for i in $(seq 1 30); do docker exec postgres pg_isready -U postgres -d kinetype && exit 0; sleep 2; done; exit 1
-      - run: docker run -d --name kinetype --network infra -p 127.0.0.1:8082:8000 -e KINETYPE_PUBLIC=on -e KINETYPE_SECRET_KEY=k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa -e KINETYPE_INVITE_CODE=friends-only -e KINETYPE_DATABASE_URL=postgresql+psycopg://postgres:postgres@postgres:5432/kinetype kinetype:test
-      - run: for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8082/api/health && exit 0; sleep 2; done; docker logs kinetype; exit 1
-      - run: bash deploy/smoke-test.sh http://127.0.0.1:8082
-      - run: docker restart postgres
-      - run: for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8082/api/health && exit 0; sleep 2; done; exit 1
+      - run: shellcheck deploy/*.sh deploy/host/*.sh deploy/host/kinetype-deploy
       - run: bash deploy/test-resolve-commit.sh
       - run: bash deploy/host/test-kinetype-deploy.sh
-      - run: bash deploy/host/test-nginx.sh mirror.gcr.io/library/nginx:1.24.0-alpine
+      - run: bash deploy/host/test-nginx.sh
+
+  image:
+    runs-on: ubuntu-latest
+    env:
+      KINETYPE_DIR: ${{ github.workspace }}/run
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - run: docker build -t "ghcr.io/hanifrobby/kinetype:$GITHUB_SHA" -f deploy/Dockerfile .
+
+      - name: Start PostgreSQL on the infra network
+        run: |
+          docker network create infra
+          docker run -d --name postgres --network infra -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kinetype postgres:16
+          timeout 60 bash -c 'until docker exec postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+
+      - name: Deploy with the server script
+        run: |
+          mkdir "$KINETYPE_DIR"
+          {
+            echo "KINETYPE_DATABASE_URL=postgres://postgres:postgres@postgres:5432/kinetype"
+            echo "KINETYPE_SECRET_KEY=$(openssl rand -hex 32)"
+            echo "KINETYPE_INVITE_CODE=$(openssl rand -hex 8)"
+          } > "$KINETYPE_DIR/kinetype.env"
+          bash deploy/host/kinetype-deploy deploy "$GITHUB_SHA"
+
+      - run: bash deploy/smoke-test.sh http://127.0.0.1:8082
+
+      - name: Health comes back after a PostgreSQL restart
+        run: |
+          docker stop postgres
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/api/health)" = 503
+          docker start postgres
+          timeout 60 bash -c 'until curl -fsS http://127.0.0.1:8082/api/health; do sleep 1; done'
+
+      - name: Parallel sign-ins stay under the memory limit
+        run: |
+          seq 60 | xargs -P 30 -I {} curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
+            -d '{"username":"nobody","password":"not-a-password"}' http://127.0.0.1:8082/api/login | sort | uniq -c
+          docker exec kinetype-kinetype-1 cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
+          docker exec kinetype-kinetype-1 grep -qx 'oom_kill 0' /sys/fs/cgroup/memory.events
+
+      - if: failure()
+        run: docker logs kinetype-kinetype-1
