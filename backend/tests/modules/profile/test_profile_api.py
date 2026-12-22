@@ -1,7 +1,7 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from conftest import enroll_and_verify, register_and_login, user_id_of
-from sqlalchemy import event, text
+from sqlalchemy import event
 from sqlmodel import Session
 
 from kinetype.database import utc_now
@@ -130,13 +130,11 @@ def test_attempts_are_newest_first(client):
     assert detail.json() == verified
 
 
-def set_attempt_time(client, attempt_id: int, created_at: str) -> None:
+def set_attempt_time(client, attempt_id: int, created_at: datetime) -> None:
     with Session(client.app.state.engine) as db:
-        db.exec(
-            text("UPDATE attempts SET created_at = :created_at WHERE id = :id").bindparams(
-                created_at=created_at, id=attempt_id
-            )
-        )
+        attempt = db.get(Attempt, attempt_id)
+        assert attempt is not None
+        attempt.created_at = created_at
         db.commit()
 
 
@@ -146,13 +144,14 @@ def attempt_ids(client) -> list[int]:
 
 def test_attempts_order_by_time_then_id(client):
     rejected, verified = enroll_and_verify(client)
+    first_time = datetime(2026, 1, 1, 10, tzinfo=UTC)
 
-    set_attempt_time(client, rejected["id"], "2026-01-01 10:00:00.000000")
-    set_attempt_time(client, verified["id"], "2026-01-01 10:00:00.000000")
+    set_attempt_time(client, rejected["id"], first_time)
+    set_attempt_time(client, verified["id"], first_time)
 
     assert attempt_ids(client) == [verified["id"], rejected["id"]]
 
-    set_attempt_time(client, rejected["id"], "2026-01-02 10:00:00.000000")
+    set_attempt_time(client, rejected["id"], first_time + timedelta(days=1))
 
     assert attempt_ids(client) == [rejected["id"], verified["id"]]
 
