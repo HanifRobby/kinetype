@@ -1,7 +1,5 @@
 .link {
-  display: inline-flex;
-  align-items: center;
+  composes: target from '../shared/ui/Target.module.css';
   align-self: flex-start;
-  min-height: 24px;
   border-radius: var(--radius-xs);
 }

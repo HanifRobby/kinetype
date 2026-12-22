@@ -27,6 +27,7 @@ export function SampleList() {
               </span>
               <Link
                 to={`/inspect/sample/${sample.id}`}
+                className={styles.inspect}
                 aria-label={`Inspect keystrokes of sample ${index + 1}`}
               >
                 Inspect keystrokes

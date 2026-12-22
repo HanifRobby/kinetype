@@ -18,7 +18,6 @@ const routeTitles: Array<{ path: string; title: string | null }> = [
   { path: '/lab', title: 'Verifier lab' },
   { path: '/inspect/:source/:id', title: 'Inspect keystrokes' },
   { path: '/someone-else', title: 'Let someone else try' },
-  { path: '*', title: 'Page not found' },
 ]
 
 function titleFor(pathname: string) {

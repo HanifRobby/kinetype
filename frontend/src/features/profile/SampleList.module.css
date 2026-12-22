@@ -34,10 +34,8 @@
   border-bottom: none;
 }
 
-.row a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
+.inspect {
+  composes: target from '../../shared/ui/Target.module.css';
   font-size: 13px;
   border-radius: var(--radius-xs);
 }

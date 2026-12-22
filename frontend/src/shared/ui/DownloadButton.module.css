@@ -6,9 +6,7 @@
 }
 
 .link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
+  composes: target from './Target.module.css';
   padding: 0;
   background: none;
   border: none;

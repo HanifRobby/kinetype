@@ -32,9 +32,7 @@
 }
 
 .inspect {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
+  composes: target from '../../shared/ui/Target.module.css';
   border-radius: var(--radius-xs);
 }
 
