@@ -1,8 +1,8 @@
-from collections.abc import Awaitable, Callable
 from urllib.parse import urlsplit
 
-from fastapi import Request, Response, status
+from fastapi import Request, status
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 OWN_FETCH_SITES = {"same-origin", "none"}
@@ -17,13 +17,18 @@ def is_from_another_origin(request: Request) -> bool:
     return origin is not None and urlsplit(origin).netloc != request.headers.get("host")
 
 
-async def refuse_other_origins(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
-    if request.method in UNSAFE_METHODS and is_from_another_origin(request):
-        return JSONResponse(
-            {"detail": "Requests from other sites are not allowed"},
-            status_code=status.HTTP_403_FORBIDDEN,
-        )
+class RefuseOtherOrigins:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
 
-    return await call_next(request)
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        is_unsafe = scope["type"] == "http" and scope["method"] in UNSAFE_METHODS
+        if is_unsafe and is_from_another_origin(Request(scope)):
+            refusal = JSONResponse(
+                {"detail": "Requests from other sites are not allowed"},
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+            await refusal(scope, receive, send)
+            return
+
+        await self.app(scope, receive, send)

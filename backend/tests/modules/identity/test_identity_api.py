@@ -12,6 +12,7 @@ from itsdangerous import TimestampSigner
 from sqlmodel import Session, select
 
 from kinetype.app import create_app
+from kinetype.modules.account import service as account_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.models import User
@@ -193,6 +194,22 @@ def test_sign_out_of_a_verified_session_ends_every_session(client):
     assert client.get("/api/session").json() == ANONYMOUS_SESSION
 
 
+def test_sign_out_while_the_account_is_deleted_is_a_normal_sign_out(client, monkeypatch):
+    register_and_enroll(client)
+    end_sessions = identity_service.next_session_version
+
+    def delete_first(db, user_id):
+        with Session(client.app.state.engine) as other:
+            account_service.delete_account(other, user_id)
+
+        end_sessions(db, user_id)
+
+    monkeypatch.setattr(identity_service, "next_session_version", delete_first)
+
+    assert client.post("/api/logout").status_code == 204
+    assert client.get("/api/session").json() == ANONYMOUS_SESSION
+
+
 def test_sign_out_before_the_typing_check_keeps_other_sessions(client):
     register_and_enroll(client)
     verified_cookie = client.cookies.get("session")
@@ -364,7 +381,9 @@ def test_session_version_never_repeats_when_sessions_end_at_the_same_time(client
         identity_service.next_session_version(second, 1)
         identity_service.next_session_version(second, 1)
 
-        assert identity_service.next_session_version(first, 1).session_version == 3
+        identity_service.next_session_version(first, 1)
+
+        assert identity_service.get_user(first, 1).session_version == 3
 
 
 def test_request_in_flight_during_sign_out_gives_no_valid_cookie(client, monkeypatch):

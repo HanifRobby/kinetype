@@ -1,5 +1,6 @@
+from collections.abc import Iterator
 from datetime import datetime
-from itertools import pairwise
+from itertools import batched, pairwise
 from typing import Any, Literal
 
 from sqlmodel import Session, col, delete, select
@@ -12,6 +13,7 @@ from kinetype.modules.samples.models import Sample
 
 SamplePurpose = Literal["enroll", "challenge"]
 RECENT_SAMPLES = 2000
+SAMPLES_PER_READ = 50
 
 
 def add_sample(
@@ -93,6 +95,24 @@ def samples_by_ids(db: Session, user_id: int, sample_ids: list[int]) -> list[Sam
     return [by_id[sample_id] for sample_id in sample_ids if sample_id in by_id]
 
 
+def challenge_sentence_ids(db: Session, user_id: int) -> dict[int, int]:
+    query = select(Sample.id, Sample.sentence_id).where(
+        Sample.user_id == user_id, Sample.purpose == "challenge"
+    )
+    return dict(db.exec(query).all())
+
+
+def digraphs_by_sample(
+    db: Session, user_id: int, sample_ids: list[int], outlier_gap_ms: float
+) -> Iterator[tuple[int, dict[str, list[DigraphTiming]]]]:
+    for group_ids in batched(sample_ids, SAMPLES_PER_READ):
+        group = samples_by_ids(db, user_id, list(group_ids))
+        digraphs = digraphs_of(group, outlier_gap_ms)
+        found_ids = [sample.id for sample in group]
+        del group
+        yield from zip(found_ids, digraphs, strict=True)
+
+
 def digraphs_of(
     samples: list[Sample], outlier_gap_ms: float
 ) -> list[dict[str, list[DigraphTiming]]]:
@@ -124,7 +144,7 @@ def refuse_stored_timings(
         .order_by(col(Sample.id).desc())
         .limit(RECENT_SAMPLES)
     )
-    for stored in db.exec(query):
+    for stored in db.exec(query.execution_options(yield_per=SAMPLES_PER_READ)):
         repeated_pairs = {pair_code for pair_code, *_ in marks & stored_timing_marks(stored)}
         if repeated_pairs and 2 * len(repeated_pairs) >= len(digraphs):
             raise InvalidEventsError("These key timings were already sent.")

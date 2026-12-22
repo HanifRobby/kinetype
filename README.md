@@ -43,7 +43,9 @@ Sign in as `demo` with password `demo-typing`. The command stops if the user exi
 
 ### Your data
 
-On the profile page, "Download my data (JSON)" saves your enrollment samples and checks with raw key events, scores, decisions, tags and the verifier settings. "Check summary (CSV)" saves one row per check. Tag checks in the check details (for example `tired` or `laptop-keyboard`) to compare conditions.
+On the profile page, "Download my data (JSON)" saves your enrollment samples and checks with raw key events, scores, decisions, tags and the verifier settings. "Check summary (CSV)" saves one row per check. Both files hold all your checks. The server runs one download or lab replay at a time. Tag checks in the check details (for example `tired` or `laptop-keyboard`) to compare conditions.
+
+In public mode an account can save up to 500 checks in 24 hours.
 
 "Delete my account" on the profile page asks for your password and deletes the account with all its data. The typing check page has the same link, so you do not need to pass the check. Deleted data can stay in server backups until those are removed.
 

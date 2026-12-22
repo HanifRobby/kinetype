@@ -56,6 +56,14 @@ jobs:
           docker start postgres
           timeout 60 bash -c 'until curl -fsS http://127.0.0.1:8082/api/health; do sleep 1; done'
 
+      - name: Downloads, a replay and checks stay under the memory limit
+        run: |
+          python3 deploy/test-memory.py http://127.0.0.1:8082 \
+            "$(sed -n 's/^KINETYPE_INVITE_CODE=//p' "$KINETYPE_DIR/kinetype.env")" \
+            docker exec -i postgres psql -q -U postgres kinetype
+          docker exec kinetype-kinetype-1 cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
+          docker exec kinetype-kinetype-1 grep -qx 'oom_kill 0' /sys/fs/cgroup/memory.events
+
       - name: Parallel sign-ins stay under the memory limit
         run: |
           seq 60 | xargs -P 30 -I {} curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \

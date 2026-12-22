@@ -20,7 +20,7 @@ from kinetype.modules.profile.router import router as profile_router
 from kinetype.modules.sentences import service as sentences_service
 from kinetype.modules.someone_else.router import router as someone_else_router
 from kinetype.settings import Settings, get_settings
-from kinetype.web_origin import refuse_other_origins
+from kinetype.web_origin import RefuseOtherOrigins
 
 MAX_BODY_SIZE = 1_000_000
 metadata = SQLModel.metadata
@@ -61,7 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",
         https_only=settings.public,
     )
-    app.middleware("http")(refuse_other_origins)
+    app.add_middleware(RefuseOtherOrigins)
 
     app.include_router(identity_router)
     app.include_router(account_router)

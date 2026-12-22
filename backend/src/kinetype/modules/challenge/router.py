@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session
 
 from kinetype.database import DbSessionDep
@@ -6,7 +6,7 @@ from kinetype.modules.challenge import service
 from kinetype.modules.challenge.schemas import AttemptResult, ChallengeOutcome, ChallengeSentence
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
-from kinetype.web_errors import typing_check_errors
+from kinetype.web_errors import require_daily_checks_left, typing_check_errors
 from kinetype.web_session import (
     PasswordUserIdDep,
     SessionStage,
@@ -18,7 +18,9 @@ from kinetype.web_session import (
     remember_challenge_sentence,
 )
 
-router = APIRouter(prefix="/api/challenge", tags=["challenge"])
+router = APIRouter(
+    prefix="/api/challenge", tags=["challenge"], dependencies=[Depends(require_daily_checks_left)]
+)
 
 
 def outcome_for(

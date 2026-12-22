@@ -1,5 +1,6 @@
 import re
 from collections import defaultdict
+from collections.abc import Collection
 
 from sqlmodel import Session, col, delete, select
 
@@ -39,8 +40,13 @@ def set_tags(db: Session, user_id: int, attempt_id: int, tags: list[str]) -> lis
     return unique_tags
 
 
-def tags_by_attempt(db: Session, user_id: int) -> dict[int, list[str]]:
+def tags_by_attempt(
+    db: Session, user_id: int, attempt_ids: Collection[int] | None = None
+) -> dict[int, list[str]]:
     query = select(AttemptTag).where(AttemptTag.user_id == user_id).order_by(col(AttemptTag.id))
+    if attempt_ids is not None:
+        query = query.where(col(AttemptTag.attempt_id).in_(attempt_ids))
+
     tags: dict[int, list[str]] = defaultdict(list)
     for row in db.exec(query):
         tags[row.attempt_id].append(row.tag)

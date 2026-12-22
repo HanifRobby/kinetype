@@ -1,4 +1,5 @@
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import datetime
 
 from sqlmodel import Session
 
@@ -7,7 +8,6 @@ from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.methods import (
     METHOD_ORDER,
     METHODS,
@@ -43,6 +43,16 @@ from kinetype.modules.lab.schemas import (
 from kinetype.modules.samples import service as samples_service
 
 
+@dataclass(frozen=True)
+class ReplayableAttempt:
+    id: int
+    sample_id: int
+    created_at: datetime
+    score: float
+    accepted: bool
+    label: AttemptLabel
+
+
 def defaults() -> LabDefaults:
     return LabDefaults(parameters=LabParameters(), bounds=PARAMETER_BOUNDS)
 
@@ -74,33 +84,32 @@ def method_threshold(
     return threshold_for_scores(scores, settings)
 
 
-def run_method(
-    name: MethodName,
-    enrollment: list[Sample],
-    attempts: dict[int, Sample],
-    settings: VerifierSettings,
-) -> MethodReplay:
-    method = METHODS[name]
-    profile = method.build(enrollment, settings)
-    threshold = method_threshold(name, enrollment, settings)
-    scores = {
-        attempt_id: method.score(digraphs, profile, settings).score
-        for attempt_id, digraphs in attempts.items()
-    }
+class MethodRun:
+    def __init__(
+        self, name: MethodName, enrollment: list[Sample], settings: VerifierSettings
+    ) -> None:
+        self.name = name
+        self.settings = settings
+        self.method = METHODS[name]
+        self.profile = self.method.build(enrollment, settings)
+        self.threshold = method_threshold(name, enrollment, settings)
+        self.attempts: dict[int, MethodAttempt] = {}
 
-    return MethodReplay(
-        name=name,
-        threshold=threshold,
-        attempts=[
-            MethodAttempt(
-                id=attempt_id,
-                score=score,
-                accepted=None if score is None else score >= threshold.value,
-            )
-            for attempt_id, score in scores.items()
-        ],
-        disagreements=[],
-    )
+    def add(self, attempt: ReplayableAttempt, digraphs: Sample) -> None:
+        score = self.method.score(digraphs, self.profile, self.settings).score
+        self.attempts[attempt.id] = MethodAttempt(
+            id=attempt.id,
+            score=score,
+            accepted=None if score is None else score >= self.threshold.value,
+        )
+
+    def result(self, attempt_ids: list[int]) -> MethodReplay:
+        return MethodReplay(
+            name=self.name,
+            threshold=self.threshold,
+            attempts=[self.attempts[attempt_id] for attempt_id in attempt_ids],
+            disagreements=[],
+        )
 
 
 def with_disagreements(run: MethodReplay, baseline: MethodReplay) -> MethodReplay:
@@ -117,85 +126,91 @@ def with_disagreements(run: MethodReplay, baseline: MethodReplay) -> MethodRepla
     )
 
 
-def replay_adaptive(
-    enrollment: list[Sample],
-    ordered_attempts: list[tuple[int, object, AttemptLabel, Sample]],
-    settings: VerifierSettings,
-    *,
-    learn_verified: bool = True,
-    poison_attempt_id: int | None = None,
-) -> tuple[MethodReplay, AdaptiveReplaySummary]:
-    learned: list[Sample] = []
-    window = profile_window(enrollment, learned)
-    profile = build_profile(window)
-    threshold = compute_threshold(window, settings)
-    initial_threshold = threshold
-    steps: list[AdaptiveStepReplay] = []
-    method_attempts_by_id: dict[int, MethodAttempt] = {}
+class AdaptiveRun:
+    def __init__(
+        self,
+        enrollment: list[Sample],
+        settings: VerifierSettings,
+        learn_verified: bool = True,
+        poison_attempt_id: int | None = None,
+    ) -> None:
+        self.settings = settings
+        self.learn_verified = learn_verified
+        self.poison_attempt_id = poison_attempt_id
+        self.steps: list[AdaptiveStepReplay] = []
+        self.attempts: dict[int, MethodAttempt] = {}
+        self.use_window(profile_window(enrollment, []))
+        self.initial_threshold = self.threshold
 
-    for attempt_id, attempt, label, digraphs in ordered_attempts:
-        is_poisoned = attempt_id == poison_attempt_id
-        new_score = score_attempt(digraphs, profile, settings).score
+    def use_window(self, window: list[Sample]) -> None:
+        self.window = window
+        self.profile = build_profile(window)
+        self.threshold = compute_threshold(window, self.settings)
+
+    def add(self, attempt: ReplayableAttempt, digraphs: Sample) -> None:
+        is_poisoned = attempt.id == self.poison_attempt_id
+        new_score = score_attempt(digraphs, self.profile, self.settings).score
         new_accepted = (
-            True if is_poisoned else (None if new_score is None else new_score >= threshold)
+            True if is_poisoned else (None if new_score is None else new_score >= self.threshold)
         )
-        method_attempts_by_id[attempt_id] = MethodAttempt(
-            id=attempt_id, score=new_score, accepted=new_accepted
+        self.attempts[attempt.id] = MethodAttempt(
+            id=attempt.id, score=new_score, accepted=new_accepted
         )
-        threshold_before = threshold
+        threshold_before = self.threshold
         should_learn = is_poisoned or (
-            learn_verified and adaptive_service.may_learn_check(new_accepted is True, label)
+            self.learn_verified
+            and adaptive_service.may_learn_check(new_accepted is True, attempt.label)
         )
         if should_learn:
-            learned.append(digraphs)
-            window = profile_window(enrollment, learned)
-            profile = build_profile(window)
-            threshold = compute_threshold(window, settings)
+            self.use_window(profile_window(self.window, [digraphs]))
 
-        steps.append(
+        self.steps.append(
             AdaptiveStepReplay(
-                attempt_id=attempt_id,
+                attempt_id=attempt.id,
                 created_at=attempt.created_at,
                 original_score=attempt.score,
                 new_score=new_score,
                 threshold_before=threshold_before,
-                threshold_after=threshold,
+                threshold_after=self.threshold,
                 learned=should_learn,
             )
         )
 
-    final_threshold = threshold_for_scores(leave_one_out_scores(window, settings), settings)
-    baseline = MethodReplay(
-        name="median_mad",
-        threshold=final_threshold,
-        attempts=[method_attempts_by_id[attempt_id] for attempt_id, *_ in ordered_attempts],
-        disagreements=[],
-    )
-    summary = AdaptiveReplaySummary(
-        initial_threshold=initial_threshold,
-        final_threshold=threshold,
-        learned_count=len(learned),
-        steps=steps,
-    )
-    return baseline, summary
+    def result(self) -> MethodReplay:
+        return MethodReplay(
+            name="median_mad",
+            threshold=threshold_for_scores(
+                leave_one_out_scores(self.window, self.settings), self.settings
+            ),
+            attempts=list(self.attempts.values()),
+            disagreements=[],
+        )
+
+    def summary(self) -> AdaptiveReplaySummary:
+        return AdaptiveReplaySummary(
+            initial_threshold=self.initial_threshold,
+            final_threshold=self.threshold,
+            learned_count=sum(step.learned for step in self.steps),
+            steps=self.steps,
+        )
 
 
 def build_poison_summary(
-    poison_target: object,
+    poison_target: ReplayableAttempt,
     clean_baseline: MethodReplay,
     poisoned_baseline: MethodReplay,
-    ordered_attempts: list[tuple[int, object, AttemptLabel, Sample]],
+    ordered_attempts: list[ReplayableAttempt],
 ) -> PoisonReplaySummary:
     clean_by_id = {attempt.id: attempt for attempt in clean_baseline.attempts}
     poisoned_by_id = {attempt.id: attempt for attempt in poisoned_baseline.attempts}
     later_checks: list[PoisonedLaterCheck] = []
 
-    for attempt_id, attempt, label, _ in ordered_attempts:
-        if (attempt.created_at, attempt_id) <= (poison_target.created_at, poison_target.id):
+    for attempt in ordered_attempts:
+        if (attempt.created_at, attempt.id) <= (poison_target.created_at, poison_target.id):
             continue
 
-        clean = clean_by_id[attempt_id]
-        poisoned = poisoned_by_id[attempt_id]
+        clean = clean_by_id[attempt.id]
+        poisoned = poisoned_by_id[attempt.id]
         score_delta = (
             None
             if clean.score is None or poisoned.score is None
@@ -203,9 +218,9 @@ def build_poison_summary(
         )
         later_checks.append(
             PoisonedLaterCheck(
-                attempt_id=attempt_id,
+                attempt_id=attempt.id,
                 created_at=attempt.created_at,
-                label=label,
+                label=attempt.label,
                 clean_score=clean.score,
                 clean_accepted=clean.accepted,
                 poisoned_score=poisoned.score,
@@ -233,27 +248,26 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
     enrollment = enrollment_service.enrollment_digraphs(db, user_id, settings)
 
     profile_built_at = samples_service.enrollment_samples(db, user_id)[-1].created_at
-    stored_attempts = challenge_service.latest_attempts(db, user_id)
-    challenge_samples = {
-        sample.id: sample
-        for sample in samples_service.samples_by_ids(
-            db, user_id, [attempt.sample_id for attempt in stored_attempts]
+    stored_attempts = [
+        ReplayableAttempt(
+            id=attempt.id,
+            sample_id=attempt.sample_id,
+            created_at=attempt.created_at,
+            score=attempt.score,
+            accepted=attempt.accepted,
+            label=attempt.label,
         )
-    }
+        for attempt in challenge_service.latest_attempts(db, user_id)
+    ]
+    sentence_ids = samples_service.challenge_sentence_ids(db, user_id)
     total_attempts = challenge_service.attempt_counts(db, user_id, since=profile_built_at).total
     current_attempts = [
         attempt for attempt in stored_attempts if attempt.created_at > profile_built_at
     ]
     replayable_attempts = [
-        attempt for attempt in current_attempts if attempt.sample_id in challenge_samples
+        attempt for attempt in current_attempts if attempt.sample_id in sentence_ids
     ]
-    attempt_digraphs = {
-        attempt.id: extract_digraphs(
-            samples_service.events_of(challenge_samples[attempt.sample_id]),
-            settings.outlier_gap_ms,
-        )
-        for attempt in replayable_attempts
-    }
+    default_threshold = identity_service.get_user(db, user_id).threshold
 
     names = [name for name in METHOD_ORDER if name == "median_mad" or name in parameters.methods]
     poison_target = next(
@@ -264,51 +278,58 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
         ),
         None,
     )
-
-    if parameters.learn_from_verified or poison_target is not None:
-        chronological = sorted(
-            replayable_attempts, key=lambda attempt: (attempt.created_at, attempt.id)
-        )
-        ordered_entries = [
-            (attempt.id, attempt, attempt.label, attempt_digraphs[attempt.id])
-            for attempt in chronological
-        ]
-        baseline, adaptive = replay_adaptive(
+    learns = parameters.learn_from_verified or poison_target is not None
+    method_runs = [
+        MethodRun(name, enrollment, settings)
+        for name in names
+        if name != "median_mad" or not learns
+    ]
+    adaptive_run = (
+        AdaptiveRun(
             enrollment,
-            ordered_entries,
             settings,
             learn_verified=parameters.learn_from_verified,
             poison_attempt_id=None if poison_target is None else poison_target.id,
         )
-        if poison_target is not None:
-            clean_baseline, _ = replay_adaptive(
-                enrollment,
-                ordered_entries,
-                settings,
-                learn_verified=parameters.learn_from_verified,
-            )
-            poison = build_poison_summary(poison_target, clean_baseline, baseline, ordered_entries)
-        else:
-            poison = None
+        if learns
+        else None
+    )
+    clean_run = (
+        AdaptiveRun(enrollment, settings, learn_verified=parameters.learn_from_verified)
+        if poison_target is not None
+        else None
+    )
 
-        others = [
-            run_method(name, enrollment, attempt_digraphs, settings)
-            for name in names
-            if name != "median_mad"
-        ]
-    else:
-        baseline, *others = [
-            run_method(name, enrollment, attempt_digraphs, settings) for name in names
-        ]
-        adaptive = None
-        poison = None
+    chronological = sorted(
+        replayable_attempts, key=lambda attempt: (attempt.created_at, attempt.id)
+    )
+    attempts_by_sample = {attempt.sample_id: attempt for attempt in chronological}
+    runs = [run for run in (*method_runs, adaptive_run, clean_run) if run is not None]
+    for sample_id, digraphs in samples_service.digraphs_by_sample(
+        db, user_id, list(attempts_by_sample), settings.outlier_gap_ms
+    ):
+        for run in runs:
+            run.add(attempts_by_sample[sample_id], digraphs)
+
+    attempt_ids = [attempt.id for attempt in replayable_attempts]
+    results = [run.result(attempt_ids) for run in method_runs]
+    if adaptive_run is not None:
+        results.insert(0, adaptive_run.result())
+
+    baseline, *others = results
+    adaptive = None if adaptive_run is None else adaptive_run.summary()
+    poison = (
+        None
+        if poison_target is None or clean_run is None
+        else build_poison_summary(poison_target, clean_run.result(), baseline, chronological)
+    )
 
     baseline_attempts = {attempt.id: attempt for attempt in baseline.attempts}
 
     return LabReplay(
         threshold=ThresholdReplay(
             **baseline.threshold.model_dump(),
-            default_value=identity_service.get_user(db, user_id).threshold,
+            default_value=default_threshold,
         ),
         attempts=[
             AttemptReplay(

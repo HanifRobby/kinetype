@@ -23,7 +23,7 @@ type RequestOptions = {
   body?: unknown
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function send(path: string, options: RequestOptions = {}): Promise<Response> {
   const method = options.method ?? 'GET'
   const hasBody = options.body !== undefined
 
@@ -35,7 +35,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   })
 
   if (response.ok) {
-    return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+    return response
   }
 
   const isLoginAttempt = method === 'POST' && path === '/api/login'
@@ -44,6 +44,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   throw new ApiError(response.status, await readDetail(response))
+}
+
+export async function apiRequest<T>(path: string, options?: RequestOptions): Promise<T> {
+  const response = await send(path, options)
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+}
+
+export async function apiDownload(path: string): Promise<{ file: Blob; filename: string }> {
+  const response = await send(path)
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'kinetype-data'
+  return { file: await response.blob(), filename }
 }
 
 async function readDetail(response: Response): Promise<string> {

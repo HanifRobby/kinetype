@@ -36,7 +36,7 @@ def active_digraphs(
 ) -> list[Sample]:
     enrollment = samples_service.enrollment_samples(db, user_id)
     learned_ids = (
-        [row.sample_id for row in learned_checks(db, user_id)]
+        [row.sample_id for row in learned_checks(db, user_id)][-ADAPTIVE_WINDOW_SIZE:]
         if identity_service.is_learning_enabled(db, user_id)
         else []
     )
@@ -74,7 +74,7 @@ def learn_from_attempt(
     enrollment = samples_service.enrollment_samples(db, user_id)
     learned_ids = [row.sample_id for row in learned_checks(db, user_id)]
     learned_ids.append(sample_id)
-    learned = samples_service.samples_by_ids(db, user_id, learned_ids)
+    learned = samples_service.samples_by_ids(db, user_id, learned_ids[-ADAPTIVE_WINDOW_SIZE:])
     window = profile_window(enrollment, learned)
     digraphs = samples_service.digraphs_of(window, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     threshold_after = compute_threshold(digraphs)
@@ -122,15 +122,12 @@ def profile_state(db: Session, user_id: int) -> AdaptiveProfileState:
     user = identity_service.get_user(db, user_id)
     enrollment = samples_service.enrollment_samples(db, user_id)
     rows = learned_checks(db, user_id)
-    learned_samples = {
-        sample.id: sample
-        for sample in samples_service.samples_by_ids(db, user_id, [row.sample_id for row in rows])
-    }
+    sentence_ids = samples_service.challenge_sentence_ids(db, user_id) if rows else {}
 
     changes: list[ProfileChangeView] = []
     for row in reversed(rows):
-        sample = learned_samples.get(row.sample_id)
-        sentence = sentences_service.get_sentence(db, sample.sentence_id) if sample else None
+        sentence_id = sentence_ids.get(row.sample_id)
+        sentence = None if sentence_id is None else sentences_service.get_sentence(db, sentence_id)
         changes.append(
             ProfileChangeView(
                 id=row.id,

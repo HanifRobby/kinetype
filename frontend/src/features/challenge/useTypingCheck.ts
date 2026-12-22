@@ -17,7 +17,7 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
   const inputRef = useRef<HTMLInputElement>(null)
 
   const [sentence, setSentence] = useState<Sentence | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadError, setLoadError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [alertMessage, setAlertMessage] = useState<string>()
   const [typoLimitHit, setTypoLimitHit] = useState(false)
@@ -35,7 +35,11 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
         (error: unknown) => {
           if (!handleLoadError?.(error)) {
             setSentence(null)
-            setLoadFailed(true)
+            setLoadError(
+              error instanceof ApiError && error.status === 429
+                ? error.detail
+                : 'Could not load the sentence.',
+            )
           }
 
           return false
@@ -53,7 +57,7 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
   }, [sentence])
 
   function retryLoad() {
-    setLoadFailed(false)
+    setLoadError(undefined)
     reset()
     void loadSentence()
   }
@@ -101,7 +105,7 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
 
   return {
     sentence,
-    loadFailed,
+    loadError,
     busy,
     alertMessage,
     typoLimitHit,

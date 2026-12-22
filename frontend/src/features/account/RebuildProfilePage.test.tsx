@@ -26,10 +26,9 @@ describe('RebuildProfilePage', () => {
   it('says that the checks are deleted for good and offers the JSON download first', async () => {
     renderPage()
 
-    const download = await screen.findByRole('link', { name: 'Download my data (JSON)' })
+    const download = await screen.findByRole('button', { name: 'Download my data (JSON)' })
     const confirm = screen.getByRole('button', { name: 'Delete and rebuild' })
 
-    expect(download).toHaveAttribute('href', '/api/export.json')
     expect(screen.getByText(/check history.*cannot be undone/)).toBeInTheDocument()
     expect(screen.getByText(/backups for up to 8 days/)).toBeInTheDocument()
     expect(download.compareDocumentPosition(confirm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -37,6 +36,16 @@ describe('RebuildProfilePage', () => {
       'href',
       '/profile',
     )
+  })
+
+  it('says when the server is busy with another download', async () => {
+    const detail = 'Another replay or download is running. Try again soon.'
+    const fetchMock = renderPage({ exportResponse: jsonResponse({ detail }, 429) })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Download my data (JSON)' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    expect(fetchMock).toHaveBeenCalledWith('/api/export.json', expect.anything())
   })
 
   it('resets the profile only after the confirmation', async () => {

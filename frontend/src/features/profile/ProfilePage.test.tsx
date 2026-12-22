@@ -444,7 +444,7 @@ describe('ProfilePage', () => {
     renderProfile({ profileOverrides: { attempts_total: 2001 } })
 
     expect(
-      await screen.findByText('The trend, the downloads and the lab use your latest 2,000 checks.'),
+      await screen.findByText('The trend and the lab use your latest 2,000 checks.'),
     ).toBeInTheDocument()
   })
 
@@ -456,15 +456,13 @@ describe('ProfilePage', () => {
     expect(screen.queryByText(/use your latest/)).not.toBeInTheDocument()
   })
 
-  it('links to the json and csv data downloads', async () => {
+  it('offers the json and csv data downloads', async () => {
     renderProfile()
 
-    const json = await screen.findByRole('link', { name: 'Download my data (JSON)' })
-    const csv = screen.getByRole('link', { name: 'Check summary (CSV)' })
-
-    expect(json).toHaveAttribute('href', '/api/export.json')
-    expect(json).toHaveAttribute('download')
-    expect(csv).toHaveAttribute('href', '/api/export.csv')
+    expect(
+      await screen.findByRole('button', { name: 'Download my data (JSON)' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Check summary (CSV)' })).toBeInTheDocument()
   })
 
   it('links to the account delete page', async () => {

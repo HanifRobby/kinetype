@@ -44,7 +44,7 @@ export function ChallengePage() {
   const check = useTypingCheck(fetchChallenge, goToEnrollment)
   const {
     sentence: challenge,
-    loadFailed,
+    loadError,
     busy,
     alertMessage,
     typoLimitHit,
@@ -121,9 +121,9 @@ export function ChallengePage() {
         intro="Type the sentence below the way you normally type. It is new each time, so there is nothing to memorise."
       />
 
-      {!challenge && !loadFailed && <Spinner label="Loading sentence" />}
+      {!challenge && !loadError && <Spinner label="Loading sentence" />}
 
-      {loadFailed && <LoadError message="Could not load the sentence." onRetry={retryLoad} />}
+      {loadError && <LoadError message={loadError} onRetry={retryLoad} />}
 
       {challenge && (
         <form className={styles.form} onSubmit={handleSubmit}>

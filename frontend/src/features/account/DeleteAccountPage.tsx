@@ -6,6 +6,7 @@ import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { Card } from '../../shared/ui/Card'
+import { DownloadButton } from '../../shared/ui/DownloadButton'
 import { backupNote, genericErrorMessage, serverLogNote } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
@@ -57,11 +58,7 @@ export function DeleteAccountPage() {
       <Card>
         <h2 className={styles.title}>Keep a copy first</h2>
         {verified ? (
-          <p>
-            <a href="/api/export.json" download>
-              Download my data (JSON)
-            </a>
-          </p>
+          <DownloadButton path="/api/export.json">Download my data (JSON)</DownloadButton>
         ) : (
           <p className={styles.note}>
             To download your data, pass the typing check first. You can delete the account without
