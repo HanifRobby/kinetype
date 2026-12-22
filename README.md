@@ -86,6 +86,8 @@ Add these repository Actions secrets: `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_
 
 To back up the SQLite volume, stop the app while archiving it; the subshell trap starts it again if the archive command fails:
 
+The archive contains raw typing data; store it securely.
+
 ```bash
 (
   set -e
