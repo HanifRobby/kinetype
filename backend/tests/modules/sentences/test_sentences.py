@@ -13,11 +13,13 @@ ALLOWED_CHARACTERS = re.compile(r"^[a-z ,.]+$")
 
 
 @pytest.fixture
-def db() -> Iterator[Session]:
-    engine = build_engine("sqlite://")
+def db(database_url: str) -> Iterator[Session]:
+    engine = build_engine(database_url)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         yield session
+
+    engine.dispose()
 
 
 def test_pick_sentence_uses_the_given_random_generator(db):
@@ -70,3 +72,4 @@ def test_pick_sentence_raises_when_all_are_excluded(db: Session):
 
     with pytest.raises(service.NoSentenceLeftError):
         service.pick_sentence(db, all_ids)
+

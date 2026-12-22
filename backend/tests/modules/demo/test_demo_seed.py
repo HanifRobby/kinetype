@@ -2,7 +2,7 @@ import random
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session
 
 from kinetype.app import prepare_database
 from kinetype.database import build_engine
@@ -18,12 +18,13 @@ MIN_PAIRS_WITH_SPREAD = 10
 
 
 @pytest.fixture
-def db():
-    engine = build_engine("sqlite://")
+def db(database_url):
+    engine = build_engine(database_url)
     prepare_database(engine)
     with Session(engine) as session:
         yield session
-    SQLModel.metadata.drop_all(engine)
+
+    engine.dispose()
 
 
 def test_seeds_enrolled_user_with_verified_and_rejected_attempts_over_days(db):
