@@ -50,3 +50,13 @@ def test_refused_settings_do_not_show_their_values():
     assert "KINETYPE_SECRET_KEY" in str(error.value)
     assert "short-key" not in str(error.value)
     assert "db/app" not in str(error.value)
+
+def test_empty_invite_code_is_unset(monkeypatch):
+    monkeypatch.setenv("KINETYPE_INVITE_CODE", "")
+
+    assert Settings(secret_key="test").invite_code is None
+
+
+def test_public_mode_requires_an_invite_code():
+    with pytest.raises(ValidationError):
+        Settings(secret_key=PUBLIC_KEY, public=True)

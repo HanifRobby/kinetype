@@ -10,10 +10,15 @@ class Credentials(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class RegistrationCredentials(Credentials):
+    invite_code: str | None = Field(default=None, max_length=128)
+
+
 class SessionView(BaseModel):
     stage: SessionStage
     username: str | None
     enrolled: bool
+    registration_requires_invite: bool
 
 
 class LoginResult(BaseModel):

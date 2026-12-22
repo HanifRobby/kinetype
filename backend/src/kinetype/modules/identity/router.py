@@ -1,8 +1,15 @@
+from hmac import compare_digest
+
 from fastapi import APIRouter, HTTPException, Request, status
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.identity import service
-from kinetype.modules.identity.schemas import Credentials, LoginResult, SessionView
+from kinetype.modules.identity.schemas import (
+    Credentials,
+    LoginResult,
+    RegistrationCredentials,
+    SessionView,
+)
 from kinetype.web_session import (
     SessionStage,
     current_stage,
@@ -15,7 +22,19 @@ router = APIRouter(prefix="/api", tags=["identity"])
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-def register(credentials: Credentials, request: Request, db: DbSessionDep) -> LoginResult:
+def register(
+    credentials: RegistrationCredentials, request: Request, db: DbSessionDep
+) -> LoginResult:
+    invite_code = request.app.state.settings.invite_code
+    if invite_code and (
+        credentials.invite_code is None
+        or not compare_digest(credentials.invite_code.encode(), invite_code.encode())
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A valid invite code is required",
+        )
+
     try:
         user = service.register_user(db, credentials.username, credentials.password)
     except service.UsernameTakenError as error:
@@ -50,8 +69,16 @@ def logout(request: Request, db: DbSessionDep) -> None:
 def read_session(request: Request, db: DbSessionDep) -> SessionView:
     user = current_user(request, db)
     if user is None:
-        return SessionView(stage=SessionStage.ANONYMOUS, username=None, enrolled=False)
+        return SessionView(
+            stage=SessionStage.ANONYMOUS,
+            username=None,
+            enrolled=False,
+            registration_requires_invite=bool(request.app.state.settings.invite_code),
+        )
 
     return SessionView(
-        stage=current_stage(request), username=user.username, enrolled=service.is_enrolled(user)
+        stage=current_stage(request),
+        username=user.username,
+        enrolled=service.is_enrolled(user),
+        registration_requires_invite=bool(request.app.state.settings.invite_code),
     )
