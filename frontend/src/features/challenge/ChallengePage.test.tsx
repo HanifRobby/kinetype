@@ -138,6 +138,24 @@ describe('ChallengePage', () => {
     expect(screen.queryByText('Attempt 3 of 3')).toBeNull()
   })
 
+  it('reloads the sentence to show the wait when checks became paused', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat')), jsonResponse(sentence('a dog', 0, 60))],
+      submits: [
+        jsonResponse({ detail: 'Checks are paused for this account. Try again later.' }, 429),
+      ],
+    })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+    verify()
+
+    expect(
+      await screen.findByText('Checks are paused for this account. Try again in 1 minute.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
+  })
+
   it('rejected without details goes to the result with the attempt id', async () => {
     renderChallenge({
       sentences: [jsonResponse(sentence('the cat'))],

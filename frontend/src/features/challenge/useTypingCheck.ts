@@ -87,8 +87,10 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
     try {
       await send({ sentence_id: sentence.sentence_id, typed_text: typedText, events })
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 422 || error.status === 429)) {
+      if (error instanceof ApiError && error.status === 422) {
         restart(error.detail)
+      } else if (error instanceof ApiError && error.status === 429) {
+        retryLoad()
       } else {
         setAlertMessage(genericErrorMessage)
       }
