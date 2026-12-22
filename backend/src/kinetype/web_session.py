@@ -11,6 +11,7 @@ from kinetype.modules.identity.models import User
 STAGE_KEY = "stage"
 USER_ID_KEY = "user_id"
 SESSION_VERSION_KEY = "session_version"
+USER_CREATED_KEY = "user_created_at"
 CHALLENGE_SENTENCE_KEY = "challenge_sentence_id"
 SOMEONE_ELSE_SENTENCE_KEY = "someone_else_sentence_id"
 
@@ -30,6 +31,7 @@ def start_password_session(request: Request, user: User) -> None:
     request.session[STAGE_KEY] = SessionStage.PASSWORD_OK.value
     request.session[USER_ID_KEY] = user.id
     request.session[SESSION_VERSION_KEY] = user.session_version
+    request.session[USER_CREATED_KEY] = user.created_at.isoformat()
 
 
 def session_user_id(request: Request) -> int | None:
@@ -44,10 +46,17 @@ def clear_session(request: Request) -> None:
     request.session.clear()
 
 
+def belongs_to(request: Request, user: User) -> bool:
+    return (
+        request.session.get(SESSION_VERSION_KEY) == user.session_version
+        and request.session.get(USER_CREATED_KEY) == user.created_at.isoformat()
+    )
+
+
 def current_user(request: Request, db: Session) -> User | None:
     user_id = session_user_id(request)
     user = None if user_id is None else identity_service.find_user(db, user_id)
-    if user is None or user.session_version != request.session.get(SESSION_VERSION_KEY):
+    if user is None or not belongs_to(request, user):
         clear_session(request)
         return None
 
