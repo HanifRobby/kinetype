@@ -47,11 +47,14 @@ def sample_fields(db: Session, sample: samples_service.Sample) -> dict[str, Any]
 
 def export_data(db: Session, user_id: int) -> dict[str, Any]:
     user = identity_service.get_user(db, user_id)
+    attempts = challenge_service.history(db, user_id, oldest_first=True)
     challenge_samples = {
-        sample.id: sample for sample in samples_service.samples_of(db, user_id, "challenge")
+        sample.id: sample
+        for sample in samples_service.samples_by_ids(
+            db, user_id, [attempt.sample_id for attempt in attempts]
+        )
     }
     tags = tags_service.tags_by_attempt(db, user_id)
-    attempts = challenge_service.list_attempts(db, user_id, limit=None, oldest_first=True)
     return {
         "exported_at": utc_now(),
         "user": {

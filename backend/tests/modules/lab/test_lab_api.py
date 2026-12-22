@@ -1,12 +1,14 @@
 import pytest
 from conftest import (
     RHYTHM_MS,
+    enroll_and_verify,
     enroll_one,
     register_and_enroll,
     register_and_login,
     submission_for,
 )
 
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE
 
 DEFAULT_PARAMETERS = {
@@ -339,3 +341,14 @@ def test_poisoning_demo_learns_chosen_someone_else_check_and_reports_drift(clien
     ]
     assert poison["later_checks"][0]["poisoned_score"] != poison["later_checks"][0]["clean_score"]
     assert client.get("/api/me").json() == stored_me
+
+
+def test_replay_holds_only_the_latest_checks_up_to_the_history_limit(client, monkeypatch):
+    _, verified = enroll_and_verify(client)
+    monkeypatch.setattr(challenge_service, "HISTORY_LIMIT", 1)
+
+    for changes in ({}, {"learn_from_verified": True}):
+        result = replay(client, **changes)
+
+        assert [attempt["id"] for attempt in result["attempts"]] == [verified["id"]]
+        assert result["beyond_limit"] == 1

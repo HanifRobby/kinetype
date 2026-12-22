@@ -233,11 +233,15 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
     settings = to_settings(parameters)
     enrollment = enrollment_service.enrollment_digraphs(db, user_id, settings)
 
-    challenge_samples = {
-        sample.id: sample for sample in samples_service.samples_of(db, user_id, "challenge")
-    }
     profile_built_at = samples_service.enrollment_samples(db, user_id)[-1].created_at
-    stored_attempts = challenge_service.list_attempts(db, user_id, limit=None)
+    stored_attempts = challenge_service.history(db, user_id)
+    challenge_samples = {
+        sample.id: sample
+        for sample in samples_service.samples_by_ids(
+            db, user_id, [attempt.sample_id for attempt in stored_attempts]
+        )
+    }
+    total_attempts = challenge_service.attempt_counts(db, user_id, since=profile_built_at).total
     current_attempts = [
         attempt for attempt in stored_attempts if attempt.created_at > profile_built_at
     ]
@@ -323,6 +327,7 @@ def replay(db: Session, user_id: int, parameters: LabParameters) -> LabReplay:
         methods=[baseline, *(with_disagreements(run, baseline) for run in others)],
         older_attempts=len(stored_attempts) - len(current_attempts),
         missing_samples=len(current_attempts) - len(replayable_attempts),
+        beyond_limit=total_attempts - len(stored_attempts),
         adaptive=adaptive,
         poison=poison,
     )

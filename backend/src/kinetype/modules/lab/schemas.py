@@ -135,5 +135,6 @@ class LabReplay(BaseModel):
     methods: list[MethodReplay]
     older_attempts: int
     missing_samples: int
+    beyond_limit: int
     adaptive: AdaptiveReplaySummary | None = None
     poison: PoisonReplaySummary | None = None

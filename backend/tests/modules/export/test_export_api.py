@@ -4,6 +4,7 @@ import io
 import pytest
 from conftest import enroll_and_verify, register_and_login, submission_for
 
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 
 
@@ -97,3 +98,14 @@ def test_csv_export_cannot_start_a_cell_with_a_formula(client, prefix):
 
     assert rows[-1]["typed_text"] == "'" + formula
     assert client.get("/api/export.json").json()["attempts"][-1]["typed_text"] == formula
+
+
+def test_export_holds_only_the_latest_checks_up_to_the_history_limit(client, monkeypatch):
+    _, verified = enroll_and_verify(client)
+    monkeypatch.setattr(challenge_service, "HISTORY_LIMIT", 1)
+
+    data = client.get("/api/export.json").json()
+    rows = list(csv.DictReader(io.StringIO(client.get("/api/export.csv").text)))
+
+    assert [attempt["id"] for attempt in data["attempts"]] == [verified["id"]]
+    assert [row["attempt_id"] for row in rows] == [str(verified["id"])]

@@ -26,6 +26,7 @@ from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
 MAX_FAILED_ATTEMPTS = 3
+HISTORY_LIMIT = 2000
 
 
 class NotEnrolledError(Exception):
@@ -129,13 +130,17 @@ def list_attempts(
     attempt_ids: set[int] | None = None,
     oldest_first: bool = False,
 ) -> list[Attempt]:
-    created_at, attempt_id = col(Attempt.created_at), col(Attempt.id)
-    order = (created_at, attempt_id) if oldest_first else (created_at.desc(), attempt_id.desc())
-    query = select(Attempt).where(Attempt.user_id == user_id).order_by(*order).limit(limit)
+    newest_first = (col(Attempt.created_at).desc(), col(Attempt.id).desc())
+    query = select(Attempt).where(Attempt.user_id == user_id).order_by(*newest_first).limit(limit)
     if attempt_ids is not None:
         query = query.where(col(Attempt.id).in_(attempt_ids))
 
-    return list(db.exec(query).all())
+    attempts = list(db.exec(query).all())
+    return attempts[::-1] if oldest_first else attempts
+
+
+def history(db: Session, user_id: int, oldest_first: bool = False) -> list[Attempt]:
+    return list_attempts(db, user_id, HISTORY_LIMIT, oldest_first=oldest_first)
 
 
 def delete_attempts(db: Session, user_id: int) -> None:

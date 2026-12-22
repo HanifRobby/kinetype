@@ -25,6 +25,7 @@ def profile_summary(db: Session, user_id: int) -> ProfileSummary:
         attempts_total=counts.total,
         week_checks=counts.recent,
         week_verified=counts.recent_accepted,
+        history_limit=challenge_service.HISTORY_LIMIT,
     )
 
 
@@ -53,7 +54,7 @@ def attempt_summaries(
 
 
 def score_trend(db: Session, user_id: int) -> list[AttemptSummary]:
-    return attempt_summaries(db, user_id, limit=None, oldest_first=True)
+    return attempt_summaries(db, user_id, limit=challenge_service.HISTORY_LIMIT, oldest_first=True)
 
 
 def save_tags(db: Session, user_id: int, attempt_id: int, tags: list[str]) -> list[str] | None:
