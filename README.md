@@ -6,7 +6,7 @@ Keystroke-dynamics verification for free text. Log in with a password, then prov
 
 ## Stack
 
-- Backend: Python, FastAPI, SQLite
+- Backend: Python, FastAPI, SQLite locally or PostgreSQL
 - Frontend: Vite, React, TypeScript
 - Verifier v1: statistical, text-independent (per-digraph hold / inter-key timing)
 - Verifier v2: learned embedding model
@@ -23,6 +23,10 @@ uv run pytest -q
 ```
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
+
+### Existing SQLite database without migrations
+
+This SQLite database has no Alembic version and was not changed. If its data is not needed, rename the database file and start again. To keep the data, start the backend once using commit `f48c934` to bring the file to the current schema, then from `backend` run `uv run alembic -c pyproject.toml stamp 0001_initial_schema`, and start the new version.
 
 ### Demo data
 

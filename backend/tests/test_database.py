@@ -1,7 +1,6 @@
 import pytest
 
-import kinetype.database as database
-from kinetype.database import normalize_database_url
+from kinetype.database import build_engine, normalize_database_url
 
 
 @pytest.mark.parametrize("scheme", ["postgres", "postgresql"])
@@ -24,7 +23,7 @@ def test_keeps_sqlite_url() -> None:
 
 
 def test_sqlite_engine_enables_foreign_keys() -> None:
-    engine = database.build_engine("sqlite://")
+    engine = build_engine("sqlite://")
 
     with engine.connect() as connection:
         foreign_keys_enabled = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()

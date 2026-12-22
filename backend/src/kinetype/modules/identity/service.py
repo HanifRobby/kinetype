@@ -1,6 +1,5 @@
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -84,14 +83,3 @@ def set_learning_enabled(db: Session, user_id: int, enabled: bool) -> bool:
     db.commit()
     db.refresh(user)
     return user.learn_from_verified
-
-
-def add_learning_column(db: Session) -> None:
-    columns = inspect(db.connection()).get_columns(User.__tablename__)
-    if "learn_from_verified" in {column["name"] for column in columns}:
-        return
-
-    db.connection().execute(
-        text("ALTER TABLE users ADD COLUMN learn_from_verified BOOLEAN NOT NULL DEFAULT 0")
-    )
-    db.commit()

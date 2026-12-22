@@ -1,8 +1,10 @@
+import os
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlmodel import Session
 from typing_factory import typed_events_for
 
@@ -17,7 +19,13 @@ PASSWORD = "correct horse"
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    app = create_app(Settings(secret_key="test", database_url="sqlite://"))
+    database_url = os.environ.get("KINETYPE_TEST_DATABASE_URL", "sqlite://")
+    app = create_app(Settings(secret_key="test", database_url=database_url))
+    if app.state.engine.dialect.name == "postgresql":
+        with app.state.engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA public CASCADE"))
+            connection.execute(text("CREATE SCHEMA public"))
+
     with TestClient(app) as test_client:
         yield test_client
 

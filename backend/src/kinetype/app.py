@@ -7,12 +7,11 @@ from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
+from kinetype.migrations import run_migrations
 from kinetype.modules.adaptive.router import router as adaptive_router
-from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.router import router as challenge_router
 from kinetype.modules.enrollment.router import router as enrollment_router
 from kinetype.modules.export.router import router as export_router
-from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.router import router as identity_router
 from kinetype.modules.inspector.router import router as inspector_router
 from kinetype.modules.lab.router import router as lab_router
@@ -22,13 +21,12 @@ from kinetype.modules.someone_else.router import router as someone_else_router
 from kinetype.settings import Settings, get_settings
 
 MAX_BODY_SIZE = 1_000_000
+metadata = SQLModel.metadata
 
 
 def prepare_database(engine: Engine) -> None:
-    SQLModel.metadata.create_all(engine)
+    run_migrations(engine)
     with Session(engine) as db:
-        challenge_service.add_label_column(db)
-        identity_service.add_learning_column(db)
         sentences_service.seed_sentences(db)
 
 

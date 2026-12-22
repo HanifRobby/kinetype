@@ -23,6 +23,9 @@ build-backend = "hatchling.build"
 [tool.fastapi]
 entrypoint = "kinetype.main:app"
 
+[tool.alembic]
+script_location = "%(here)s/src/kinetype/migrations"
+
 [tool.ruff]
 line-length = 100
 
