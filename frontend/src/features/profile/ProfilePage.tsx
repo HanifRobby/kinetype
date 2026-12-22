@@ -163,6 +163,20 @@ export function ProfilePage() {
       <AdaptiveProfileSection onProfileChange={setAdaptiveOverride} />
 
       <SampleList />
+
+      <section className={styles.deleteAccount} aria-labelledby="delete-heading">
+        <h2 id="delete-heading" className={styles.deleteTitle}>
+          Delete account
+        </h2>
+        <p className={styles.subtitle}>
+          This deletes your account and all your typing data. It cannot be undone.
+        </p>
+        <div>
+          <ButtonLink to="/delete-account" variant="secondary">
+            Delete my account
+          </ButtonLink>
+        </div>
+      </section>
     </PageShell>
   )
 }

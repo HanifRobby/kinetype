@@ -244,9 +244,7 @@ describe('ProfilePage', () => {
     renderProfile()
 
     expect(await screen.findByRole('button', { name: /You · score 0\.82/ })).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: /Someone else · score 0\.43/ }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Someone else · score 0\.43/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Let someone else try' })).toHaveAttribute(
       'href',
       '/someone-else',
@@ -451,6 +449,15 @@ describe('ProfilePage', () => {
     expect(csv).toHaveAttribute('href', '/api/export.csv')
   })
 
+  it('links to the account delete page', async () => {
+    renderProfile()
+
+    expect(await screen.findByRole('link', { name: 'Delete my account' })).toHaveAttribute(
+      'href',
+      '/delete-account',
+    )
+  })
+
   it('filters the recent checks by tag', async () => {
     const fetchMock = renderProfile()
     const user = userEvent.setup()
@@ -489,7 +496,9 @@ describe('ProfilePage', () => {
   it('asks to remove a tag before adding one when a check has five', async () => {
     renderProfile({
       attemptList: attempts.map((attempt) =>
-        attempt.id === 9 ? { ...attempt, tags: ['tired', 'cold-hands', 'laptop', 'evening', 'coffee'] } : attempt,
+        attempt.id === 9
+          ? { ...attempt, tags: ['tired', 'cold-hands', 'laptop', 'evening', 'coffee'] }
+          : attempt,
       ),
     })
 

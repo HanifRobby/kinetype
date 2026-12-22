@@ -7,12 +7,21 @@ type AuthPanelProps = {
   title: string
   intro: string
   alert?: string
+  notice?: string
   onSubmit: FormEventHandler<HTMLFormElement>
   children: ReactNode
   footer: ReactNode
 }
 
-export function AuthPanel({ title, intro, alert, onSubmit, children, footer }: AuthPanelProps) {
+export function AuthPanel({
+  title,
+  intro,
+  alert,
+  notice,
+  onSubmit,
+  children,
+  footer,
+}: AuthPanelProps) {
   return (
     <div className={styles.page}>
       <Header mode="public" />
@@ -23,6 +32,12 @@ export function AuthPanel({ title, intro, alert, onSubmit, children, footer }: A
             <h1>{title}</h1>
             <p className={styles.intro}>{intro}</p>
           </div>
+
+          {notice && (
+            <p role="status" className={styles.notice}>
+              {notice}
+            </p>
+          )}
 
           {alert && <Alert>{alert}</Alert>}
 

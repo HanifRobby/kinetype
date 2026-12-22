@@ -14,7 +14,7 @@ export function SignInPage() {
   const { refresh } = useSession()
   const navigate = useNavigate()
   const location = useLocation()
-  const stateMessage = (location.state as { message?: string } | null)?.message
+  const { message, notice } = (location.state as { message?: string; notice?: string } | null) ?? {}
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -49,7 +49,8 @@ export function SignInPage() {
     <AuthPanel
       title="Sign in"
       intro="After your password, you'll type one short sentence to confirm it's you."
-      alert={formError ?? stateMessage}
+      alert={formError ?? message}
+      notice={notice}
       onSubmit={(event) => void handleSubmit(event)}
       footer={
         <>
