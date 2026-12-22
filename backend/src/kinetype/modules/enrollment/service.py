@@ -78,12 +78,11 @@ def submit_sample(
         raise UnusableSentenceError
 
     validate_events(submission.events, submission.typed_text, sentence.text)
-    if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
+    max_typos = max_typos_for(sentence.text, TYPO_RATIO)
+    if count_typos(submission.typed_text, sentence.text) > max_typos:
         raise TooManyTyposError
 
-    validate_keys_for_text(
-        submission.events, submission.typed_text, max_typos_for(sentence.text, TYPO_RATIO)
-    )
+    validate_keys_for_text(submission.events, submission.typed_text, max_typos)
     samples_service.refuse_stored_timings(db, user_id, submission.events)
     completed = len(used_ids) + 1
     profile_ready = completed == REQUIRED_SAMPLES
