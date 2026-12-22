@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useNavigate } from 'react-router'
 import { apiRequest, setUnauthorizedHandler } from '../api/client'
 import type { SessionView } from '../api/types'
-import { anonymousSession, SessionContext } from './useSession'
+import { anonymousSession, SessionContext, signedOutSession } from './useSession'
 
 function loadSession(): Promise<SessionView> {
   return apiRequest<SessionView>('/api/session').catch(() => anonymousSession)
@@ -17,11 +17,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession(await loadSession())
   }, [])
 
-  const forget = useCallback(() => setSession(anonymousSession), [])
+  const forget = useCallback(() => setSession(signedOutSession), [])
 
   const signOut = useCallback(async () => {
     await apiRequest('/api/logout', { method: 'POST' }).catch(() => undefined)
-    setSession(anonymousSession)
+    setSession(signedOutSession)
   }, [])
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      setSession(anonymousSession)
+      setSession(signedOutSession)
       navigate('/sign-in', { replace: true })
     })
     return () => setUnauthorizedHandler(null)

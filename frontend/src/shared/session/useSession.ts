@@ -14,6 +14,11 @@ export const anonymousSession: SessionView = {
   username: null,
   enrolled: false,
   registration_requires_invite: false,
+  public: false,
+}
+
+export function signedOutSession(session: SessionView): SessionView {
+  return { ...session, stage: 'anonymous', username: null, enrolled: false }
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null)

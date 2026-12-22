@@ -17,6 +17,10 @@ function SessionStatus() {
   return (
     <>
       <p>Stage: {session.stage}</p>
+      <p>
+        Server: {session.public ? 'public' : 'local'}, invite{' '}
+        {session.registration_requires_invite ? 'needed' : 'not needed'}
+      </p>
       <p>Path: {location.pathname}</p>
       <p>Navigation: {navigationType}</p>
       <button type="button" onClick={() => void signOut()}>
@@ -75,6 +79,28 @@ describe('SessionProvider', () => {
       '/api/logout',
       expect.objectContaining({ method: 'POST' }),
     )
+  })
+
+  it('keeps what the server asks at sign-up after a sign out', async () => {
+    stubResponses(
+      new Response(
+        JSON.stringify({
+          stage: 'verified',
+          username: 'ana',
+          enrolled: true,
+          registration_requires_invite: true,
+          public: true,
+        }),
+      ),
+      new Response(null, { status: 204 }),
+    )
+    renderWithSession()
+    await screen.findByText('Stage: verified')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByText('Stage: anonymous')).toBeInTheDocument()
+    expect(screen.getByText('Server: public, invite needed')).toBeInTheDocument()
   })
 
   it('clears the session even when logout fails', async () => {
