@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { ChangePasswordPage } from '../features/account/ChangePasswordPage'
 import { DeleteAccountPage } from '../features/account/DeleteAccountPage'
 import { RebuildProfilePage } from '../features/account/RebuildProfilePage'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -32,6 +33,7 @@ export function AppRoutes() {
 
       <Route element={<RequireStage stage="verified" />}>
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/rebuild-profile" element={<RebuildProfilePage />} />
         <Route path="/lab" element={<LabPage />} />
         <Route path="/inspect/:source/:id" element={<InspectPage />} />

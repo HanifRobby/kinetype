@@ -465,13 +465,15 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('button', { name: 'Check summary (CSV)' })).toBeInTheDocument()
   })
 
-  it('links to the account delete page', async () => {
+  it('links to the change password page above account delete', async () => {
     renderProfile()
 
-    expect(await screen.findByRole('link', { name: 'Delete my account' })).toHaveAttribute(
-      'href',
-      '/delete-account',
-    )
+    const changeLink = await screen.findByRole('link', { name: 'Change my password' })
+    const deleteLink = screen.getByRole('link', { name: 'Delete my account' })
+
+    expect(changeLink).toHaveAttribute('href', '/change-password')
+    expect(deleteLink).toHaveAttribute('href', '/delete-account')
+    expect(changeLink.compareDocumentPosition(deleteLink)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('filters the recent checks by tag', async () => {
