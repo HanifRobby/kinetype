@@ -2,19 +2,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { anonymousSession } from '../../shared/session/useSession'
 import { jsonResponse } from '../../test/stubApi'
 import { RegisterPage } from './RegisterPage'
 import { SignInPage } from './SignInPage'
-
-const anonymousSession: SessionView = {
-  stage: 'anonymous',
-  username: null,
-  enrolled: false,
-  registration_requires_invite: false,
-  public: false,
-}
 
 function sessionRequests(fetchMock: ReturnType<typeof renderAuth>) {
   return fetchMock.mock.calls.filter(([path]) => path === '/api/session').length

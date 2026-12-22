@@ -3,32 +3,17 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, ChallengeOutcome, SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
-import { LocationProbe, typeSentence, typingInput } from '../../test/pageHelpers'
+import { anonymousSession } from '../../shared/session/useSession'
+import {
+  LocationProbe,
+  passwordSession,
+  typeSentence,
+  typingInput,
+  verifiedSession,
+} from '../../test/pageHelpers'
 import { jsonResponse } from '../../test/stubApi'
 import { RequireStage } from '../../app/RequireStage'
 import { ChallengePage } from './ChallengePage'
-
-const passwordSession: SessionView = {
-  stage: 'password_ok',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: false,
-  public: false,
-}
-const verifiedSession: SessionView = {
-  stage: 'verified',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: false,
-  public: false,
-}
-const anonymousSession: SessionView = {
-  stage: 'anonymous',
-  username: null,
-  enrolled: false,
-  registration_requires_invite: false,
-  public: false,
-}
 
 const result: AttemptResult = {
   id: 7,

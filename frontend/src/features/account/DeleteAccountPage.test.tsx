@@ -5,15 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/routes'
 import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { verifiedSession } from '../../test/pageHelpers'
 import { jsonResponse } from '../../test/stubApi'
-
-const verifiedSession: SessionView = {
-  stage: 'verified',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: true,
-  public: true,
-}
 
 function renderPage(
   session: Partial<SessionView> = {},
@@ -22,7 +15,12 @@ function renderPage(
 ) {
   const fetchMock = vi.fn(async (requestPath: string) => {
     if (requestPath === '/api/session') {
-      return jsonResponse({ ...verifiedSession, ...session })
+      return jsonResponse({
+        ...verifiedSession,
+        registration_requires_invite: true,
+        public: true,
+        ...session,
+      })
     }
 
     return requestPath === '/api/account/delete'

@@ -2,26 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
-import { typeSentence, typingInput } from '../../test/pageHelpers'
+import { passwordSession, typeSentence, typingInput, verifiedSession } from '../../test/pageHelpers'
 import { jsonResponse } from '../../test/stubApi'
 import { EnrollmentPage } from './EnrollmentPage'
-
-const passwordSession: SessionView = {
-  stage: 'password_ok',
-  username: 'ana',
-  enrolled: false,
-  registration_requires_invite: false,
-  public: false,
-}
-const verifiedSession: SessionView = {
-  stage: 'verified',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: false,
-  public: false,
-}
 
 function step(text: string | null, completed: number) {
   return { sentence_id: text ? completed + 1 : null, text, completed, required: 5 }
@@ -41,7 +25,9 @@ function renderEnrollment({ steps, submits = [] }: Responses) {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/session') {
       sessionRequests += 1
-      return jsonResponse(sessionRequests === 1 ? passwordSession : verifiedSession)
+      return jsonResponse(
+        sessionRequests === 1 ? { ...passwordSession, enrolled: false } : verifiedSession,
+      )
     }
 
     if (path === '/api/logout') {

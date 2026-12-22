@@ -353,19 +353,12 @@ def challenge_for_sentence(client, sentence_id: int) -> dict:
 
 def test_events_typed_for_another_sentence_are_refused(client):
     enroll_and_login_again(client)
-    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
-    events = typed_events_for(typed, RHYTHM_MS, 999)
+    typed, events = owner_events_for_another_sentence(client)
     challenge = challenge_not_covered_by(client, typed)
-    submission = {
-        "sentence_id": challenge["sentence_id"],
-        "typed_text": challenge["text"],
-        "events": events,
-    }
 
-    response = client.post("/api/challenge", json=submission)
+    detail = refused_check(client, challenge, events)
 
-    assert response.status_code == 422
-    assert response.json()["detail"] == "The key presses do not match the typed text."
+    assert detail == "The key presses do not match the typed text."
     assert challenge_samples(client) == []
 
 
@@ -470,15 +463,11 @@ def test_stored_timings_with_many_unscored_keys_are_refused(client):
 
 def test_refused_key_presses_do_not_use_a_try(client):
     enroll_and_login_again(client)
-    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    typed, events = owner_events_for_another_sentence(client)
     challenge = challenge_not_covered_by(client, typed)
-    submission = {
-        "sentence_id": challenge["sentence_id"],
-        "typed_text": challenge["text"],
-        "events": typed_events_for(typed, RHYTHM_MS, 999),
-    }
 
-    assert client.post("/api/challenge", json=submission).status_code == 422
+    refused_check(client, challenge, events)
+
     assert client.get("/api/challenge").json()["attempts_left"] == check_limits_service.MAX_TRIES
 
 
