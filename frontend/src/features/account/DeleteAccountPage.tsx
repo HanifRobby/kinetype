@@ -6,7 +6,7 @@ import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { Card } from '../../shared/ui/Card'
-import { backupNote, genericErrorMessage } from '../../shared/ui/messages'
+import { backupNote, genericErrorMessage, serverLogNote } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
 import { TextField } from '../../shared/ui/TextField'
@@ -51,7 +51,7 @@ export function DeleteAccountPage() {
     <PageShell headerMode={pending && session.enrolled ? 'pending' : 'app'}>
       <PageHeading
         title="Delete your account"
-        intro="This deletes your username, password hash, typing samples, scores and tags, and signs you out everywhere. It cannot be undone."
+        intro="This deletes your username, password hash, typing samples, scores, tags and settings, and signs you out everywhere. It cannot be undone."
       />
 
       <Card>
@@ -72,7 +72,11 @@ export function DeleteAccountPage() {
 
       <Card>
         <h2 className={styles.title}>Confirm with your password</h2>
-        {session.public && <p className={styles.note}>{backupNote}</p>}
+        {session.public && (
+          <p className={styles.note}>
+            {backupNote} {serverLogNote}
+          </p>
+        )}
         {formError && <Alert>{formError}</Alert>}
 
         <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>

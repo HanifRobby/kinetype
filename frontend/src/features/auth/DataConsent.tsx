@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { backupNote } from '../../shared/ui/messages'
+import { backupNote, serverLogNote } from '../../shared/ui/messages'
 import styles from './DataConsent.module.css'
 
 type DataConsentProps = {
@@ -20,8 +20,9 @@ export function DataConsent({ checked, onChange }: DataConsentProps) {
         <div>
           <dt>What is stored</dt>
           <dd>
-            Your username, a hash of your password, your key timings with the practice sentences you
-            type, your scores and your tags.
+            Your username, a hash of your password, the keys you press in the practice sentences and
+            when, the text you type, your scores, tags and profile settings, the number of failed
+            tries, and the time of each sample and check. {serverLogNote}
           </dd>
         </div>
         <div>
