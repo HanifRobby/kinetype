@@ -118,6 +118,7 @@ def test_rebuild_profile_resets_enrollment(client):
         "stage": "password_ok",
         "username": "nadia",
         "enrolled": False,
+        "registration_requires_invite": False,
     }
     assert client.get("/api/enroll/next").json()["completed"] == 0
     assert enroll_one(client, 9)["completed"] == 1
