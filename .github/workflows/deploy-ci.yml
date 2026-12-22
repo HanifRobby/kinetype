@@ -31,11 +31,15 @@ jobs:
 
       - run: docker build -t "ghcr.io/hanifrobby/kinetype:$GITHUB_SHA" -f deploy/Dockerfile .
 
-      - name: Start PostgreSQL on the infra network
+      - name: Start PostgreSQL and neighbour on their networks
         run: |
+          docker network create --internal kinetype-db
           docker network create infra
           docker run -d --name postgres --network infra -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kinetype postgres:16
+          docker network connect --alias postgres kinetype-db postgres
+          docker run -d --name neighbour --network infra "ghcr.io/hanifrobby/kinetype:$GITHUB_SHA" python -m http.server 8000
           timeout 60 bash -c 'until docker exec postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          timeout 15 bash -c 'until docker run --rm --network infra "$1" python -c "import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2)" http://neighbour:8000/ >/dev/null 2>&1; do sleep 1; done' _ "ghcr.io/hanifrobby/kinetype:$GITHUB_SHA"
 
       - name: Deploy with the server script
         run: |
@@ -48,6 +52,32 @@ jobs:
           bash deploy/host/kinetype-deploy deploy "$GITHUB_SHA"
 
       - run: bash deploy/smoke-test.sh http://127.0.0.1:8082
+
+      - name: Container is isolated and enforces resource limits
+        run: |
+          neighbour_ip="$(docker inspect -f '{{.NetworkSettings.Networks.infra.IPAddress}}' neighbour)"
+          test -n "$neighbour_ip"
+          docker run --rm --network infra "ghcr.io/hanifrobby/kinetype:$GITHUB_SHA" python -c "
+          import urllib.request
+          for target in ('neighbour', '$neighbour_ip'):
+              with urllib.request.urlopen(f'http://{target}:8000/', timeout=3) as resp:
+                  assert resp.status == 200, resp.status
+                  print(f'infra -> {target}:8000 status={resp.status}')
+          "
+          docker exec kinetype-kinetype-1 python -c "
+          import socket
+          with socket.create_connection(('postgres', 5432), timeout=3) as sock:
+              print(f'kinetype -> postgres:5432 connected ({sock.getpeername()[0]})')
+          for host in ('neighbour', '$neighbour_ip'):
+              try:
+                  with socket.create_connection((host, 8000), timeout=3):
+                      raise SystemExit(f'FAIL: kinetype reached {host}:8000')
+              except OSError as exc:
+                  print(f'kinetype -> {host}:8000 blocked ({type(exc).__name__}: {exc})')
+          "
+          limits="$(docker inspect --format 'NanoCpus={{.HostConfig.NanoCpus}} PidsLimit={{.HostConfig.PidsLimit}} Memory={{.HostConfig.Memory}}' kinetype-kinetype-1)"
+          echo "$limits"
+          test "$limits" = "NanoCpus=1000000000 PidsLimit=128 Memory=402653184"
 
       - name: Health comes back after a PostgreSQL restart
         run: |

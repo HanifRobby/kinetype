@@ -71,9 +71,16 @@ Every push to `main` runs all checks, builds one image on GitHub and starts it o
 
 ### Set up the server once
 
-You need Docker, nginx, certbot, the user `deploy` (in the `docker` group), PostgreSQL on the Docker network `infra`, and a DNS record for the site. The HTTPS site also needs `options-ssl-nginx.conf` and `ssl-dhparams.pem` in `/etc/letsencrypt`, which certbot makes when it first runs with `--nginx`. Merge first, because these steps download files from `main`. Run the commands in Bash (Git Bash on Windows).
+You need Docker, nginx, certbot, the user `deploy` (in the `docker` group), PostgreSQL on the Docker network `kinetype-db` with the name `postgres`, and a DNS record for the site. The HTTPS site also needs `options-ssl-nginx.conf` and `ssl-dhparams.pem` in `/etc/letsencrypt`, which certbot makes when it first runs with `--nginx`. Merge first, because these steps download files from `main`. Run the commands in Bash (Git Bash on Windows).
 
-1. On the server, make the folder, the database and the settings file. The secrets go into the file and are not shown.
+1. On the server, create the internal network and connect PostgreSQL to it, then make the folder, the database, the connection limit and the settings file. The secrets go into the file and are not shown.
+
+   ```bash
+   sudo docker network create --internal kinetype-db
+   sudo docker network connect --alias postgres kinetype-db infra-postgres-1
+   ```
+
+   Docker keeps this connection after a restart, but not when the PostgreSQL container is made again; then run the second command again.
 
    ```bash
    sudo install -d -o deploy -g deploy -m 755 /srv/kinetype
@@ -87,7 +94,11 @@ You need Docker, nginx, certbot, the user `deploy` (in the `docker` group), Post
    EOF
    ```
 
-   To give the invite code to a friend, open `/srv/kinetype/kinetype.env` with `sudo nano`.
+   ```bash
+   sudo docker compose -f /srv/infra/compose.yml exec -T postgres psql -U postgres -c 'alter role kinetype connection limit 20'
+   ```
+
+   The app uses at most 15 connections (SQLAlchemy pool 5 plus 10) and the migration 1 more while the old version still runs. To give the invite code to a friend, open `/srv/kinetype/kinetype.env` with `sudo nano`.
 
 2. On your computer, make a new key for this project only, and copy the public half to your home folder on the server.
 
