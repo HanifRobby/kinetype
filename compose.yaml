@@ -1,0 +1,19 @@
+services:
+  kinetype:
+    build: .
+    command:
+      - uvicorn
+      - kinetype.main:app
+      - --host
+      - 127.0.0.1
+      - --port
+      - ${KINETYPE_PORT:-8010}
+      - --proxy-headers
+    env_file: .env
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - kinetype-data:/data
+
+volumes:
+  kinetype-data:
