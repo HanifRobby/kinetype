@@ -109,6 +109,17 @@ describe('SignInPage', () => {
     expect(passwordInput).toHaveAccessibleDescription('')
   })
 
+  it('shows wrong credentials under the password field on 422', async () => {
+    renderAuth('/sign-in', jsonResponse({ detail: [{ msg: 'too short' }] }, 422))
+
+    await fillSignInAndSubmit('Nadia', 'abc')
+
+    expect(await screen.findByText('Wrong username or password')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+      'Wrong username or password',
+    )
+  })
+
   it('shows a generic message on other errors', async () => {
     renderAuth('/sign-in', jsonResponse({ detail: 'boom' }, 500))
 
@@ -590,6 +601,21 @@ describe('RegisterPage', () => {
     expect(repeatInput).toHaveAttribute('type', 'password')
     expect(screen.getByRole('button', { name: 'Show password' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Show repeat password' })).toBeInTheDocument()
+  })
+
+  it('keeps focus on the input and avoids aria-invalid when clicking the eye button while typing', async () => {
+    renderAuth('/register', jsonResponse({}))
+    const user = userEvent.setup()
+
+    const passwordInput = screen.getByLabelText('Password')
+    await user.type(passwordInput, 'mat')
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
+
+    expect(passwordInput).toHaveFocus()
+    expect(passwordInput).toHaveAttribute('type', 'text')
+    expect(passwordInput).not.toHaveAttribute('aria-invalid')
+    expect(passwordInput).toHaveAccessibleDescription('Use at least 8 characters.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('sets spellCheck false and autoCapitalize none on username and invite code', async () => {

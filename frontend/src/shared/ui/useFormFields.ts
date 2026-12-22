@@ -31,13 +31,9 @@ export function repeatPasswordRule(value: string, password: string) {
 }
 
 export function useFormFields<K extends string>(rules: FieldRules<K>) {
-  const [values, setValues] = useState<Record<K, string>>(() => {
-    const initial = {} as Record<K, string>
-    for (const key of Object.keys(rules) as K[]) {
-      initial[key] = ''
-    }
-    return initial
-  })
+  const [values, setValues] = useState<Record<K, string>>(
+    () => Object.fromEntries(Object.keys(rules).map((key) => [key, ''])) as Record<K, string>,
+  )
   const [focusedKey, setFocusedKey] = useState<K | null>(null)
   const [leftKeys, setLeftKeys] = useState<Set<K>>(() => new Set())
   const [serverErrors, setServerErrors] = useState<Partial<Record<K, string>>>({})
@@ -70,14 +66,7 @@ export function useFormFields<K extends string>(rules: FieldRules<K>) {
       onBlur: () => {
         setFocusedKey((current) => (current === key ? null : current))
         if (value) {
-          setLeftKeys((current) => {
-            if (current.has(key)) {
-              return current
-            }
-            const next = new Set(current)
-            next.add(key)
-            return next
-          })
+          setLeftKeys((current) => new Set(current).add(key))
         }
       },
     }
@@ -105,10 +94,6 @@ export function useFormFields<K extends string>(rules: FieldRules<K>) {
     refs.current[key]?.focus()
   }
 
-  function clearServerErrors() {
-    setServerErrors({})
-  }
-
   return {
     values,
     hideSignal,
@@ -116,6 +101,5 @@ export function useFormFields<K extends string>(rules: FieldRules<K>) {
     validate,
     markSent,
     setFieldError,
-    clearServerErrors,
   }
 }

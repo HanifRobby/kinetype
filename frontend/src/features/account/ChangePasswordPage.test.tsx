@@ -127,6 +127,15 @@ describe('ChangePasswordPage', () => {
     expect(screen.getByRole('button', { name: 'Change password' })).toBeEnabled()
   })
 
+  it('shows wrong password on 422 for a short current password', async () => {
+    renderPage({}, jsonResponse({ detail: [{ msg: 'too short' }] }, 422))
+
+    await fillAndSubmit('abc')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong password')
+    expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription('Wrong password')
+  })
+
   it('shows how long to wait after too many tries', async () => {
     renderPage({}, jsonResponse({ detail: 'Too many tries. Try again in 5 min.' }, 429))
 

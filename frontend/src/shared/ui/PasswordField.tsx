@@ -27,6 +27,7 @@ export function PasswordField({ hideSignal, label, ...rest }: PasswordFieldProps
           type="button"
           className={styles.toggle}
           aria-label={toggleLabel}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setVisible((current) => !current)}
         >
           <svg

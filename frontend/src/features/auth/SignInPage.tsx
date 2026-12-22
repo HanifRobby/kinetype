@@ -10,7 +10,6 @@ import { TextField } from '../../shared/ui/TextField'
 import { useFormFields } from '../../shared/ui/useFormFields'
 import { login } from './authApi'
 import { AuthPanel } from './AuthPanel'
-import styles from './RegisterPage.module.css'
 
 const wrongCredentials = 'Wrong username or password'
 
@@ -40,7 +39,7 @@ export function SignInPage() {
       await login({ username: form.values.username, password: form.values.password })
       await refresh()
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 422)) {
         form.setFieldError('password', wrongCredentials)
       } else if (error instanceof ApiError && error.status === 429) {
         setFormError(error.detail)
@@ -76,21 +75,19 @@ export function SignInPage() {
         </>
       }
     >
-      <div className={styles.fields}>
-        <TextField
-          label="Username"
-          autoComplete="username"
-          spellCheck={false}
-          autoCapitalize="none"
-          {...form.fieldProps('username')}
-        />
-        <PasswordField
-          label="Password"
-          autoComplete="current-password"
-          hideSignal={form.hideSignal}
-          {...form.fieldProps('password')}
-        />
-      </div>
+      <TextField
+        label="Username"
+        autoComplete="username"
+        spellCheck={false}
+        autoCapitalize="none"
+        {...form.fieldProps('username')}
+      />
+      <PasswordField
+        label="Password"
+        autoComplete="current-password"
+        hideSignal={form.hideSignal}
+        {...form.fieldProps('password')}
+      />
 
       {formError && <Alert>{formError}</Alert>}
 

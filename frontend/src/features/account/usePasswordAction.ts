@@ -16,6 +16,8 @@ export function usePasswordAction(onPasswordError: (message: string) => void) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
         onPasswordError(error.detail)
+      } else if (error instanceof ApiError && error.status === 422) {
+        onPasswordError('Wrong password')
       } else if (error instanceof ApiError && error.status === 429) {
         setFormError(error.detail)
       } else {

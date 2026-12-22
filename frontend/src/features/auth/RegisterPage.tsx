@@ -4,6 +4,7 @@ import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
+import { FieldMessage } from '../../shared/ui/FieldMessage'
 import { LoadError } from '../../shared/ui/LoadError'
 import { genericErrorMessage } from '../../shared/ui/messages'
 import { PasswordField } from '../../shared/ui/PasswordField'
@@ -33,7 +34,7 @@ export function RegisterPage() {
   const form = useFormFields<RegisterField>({
     username: (value) =>
       usernamePattern.test(value) ? undefined : 'Use 3 to 32 characters: a–z, 0–9 or _',
-    password: (value) => passwordRule(value),
+    password: passwordRule,
     repeatPassword: (value, values) => repeatPasswordRule(value, values.password),
     inviteCode: (value) =>
       session.registration_requires_invite && !value ? 'Enter the code you received.' : undefined,
@@ -109,36 +110,34 @@ export function RegisterPage() {
         <LoadError message="The sign-up form could not load." onRetry={() => void refresh()} />
       ) : (
         <>
-          <div className={styles.fields}>
+          <TextField
+            label="Username"
+            autoComplete="username"
+            spellCheck={false}
+            autoCapitalize="none"
+            {...form.fieldProps('username')}
+          />
+          <PasswordField
+            label="Password"
+            autoComplete="new-password"
+            hideSignal={form.hideSignal}
+            {...form.fieldProps('password')}
+          />
+          <PasswordField
+            label="Repeat password"
+            autoComplete="new-password"
+            hideSignal={form.hideSignal}
+            {...form.fieldProps('repeatPassword')}
+          />
+          {session.registration_requires_invite && (
             <TextField
-              label="Username"
-              autoComplete="username"
+              label="Invite code"
+              autoComplete="off"
               spellCheck={false}
               autoCapitalize="none"
-              {...form.fieldProps('username')}
+              {...form.fieldProps('inviteCode')}
             />
-            <PasswordField
-              label="Password"
-              autoComplete="new-password"
-              hideSignal={form.hideSignal}
-              {...form.fieldProps('password')}
-            />
-            <PasswordField
-              label="Repeat password"
-              autoComplete="new-password"
-              hideSignal={form.hideSignal}
-              {...form.fieldProps('repeatPassword')}
-            />
-            {session.registration_requires_invite && (
-              <TextField
-                label="Invite code"
-                autoComplete="off"
-                spellCheck={false}
-                autoCapitalize="none"
-                {...form.fieldProps('inviteCode')}
-              />
-            )}
-          </div>
+          )}
 
           {session.public && (
             <div className={styles.agree}>
@@ -165,31 +164,12 @@ export function RegisterPage() {
               >
                 How your data is used <span className={styles.srOnly}>(opens in a new tab)</span>
               </Link>
-              <p
+              <FieldMessage
                 id={agreeMessageId}
-                role={consentError ? 'alert' : undefined}
+                message={consentError ? 'Tick the box to create an account.' : undefined}
+                isError={consentError}
                 className={styles.agreeMessage}
-              >
-                {consentError && (
-                  <>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      aria-hidden="true"
-                      className={styles.icon}
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M12 7.5v5M12 16v.5" />
-                    </svg>
-                    <span>Tick the box to create an account.</span>
-                  </>
-                )}
-              </p>
+              />
             </div>
           )}
 

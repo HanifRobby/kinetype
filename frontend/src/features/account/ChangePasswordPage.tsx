@@ -19,7 +19,7 @@ export function ChangePasswordPage() {
 
   const form = useFormFields<ChangePasswordField>({
     currentPassword: (value) => (!value ? 'Enter your current password.' : undefined),
-    newPassword: (value) => passwordRule(value),
+    newPassword: passwordRule,
     repeatPassword: (value, values) => repeatPasswordRule(value, values.newPassword),
   })
 

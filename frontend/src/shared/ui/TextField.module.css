@@ -40,23 +40,3 @@
 .input[aria-invalid='true'] {
   border-color: var(--danger);
 }
-
-.message {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 22px;
-  padding-top: var(--space-1);
-  font: var(--label);
-  font-weight: 400;
-  color: var(--ink);
-}
-
-.bad {
-  color: var(--danger);
-}
-
-.icon {
-  flex: none;
-  margin-top: 2px;
-}

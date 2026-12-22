@@ -84,6 +84,15 @@ describe('DeleteAccountPage', () => {
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled()
   })
 
+  it('shows wrong password on 422 for a short password', async () => {
+    renderPage({}, jsonResponse({ detail: [{ msg: 'too short' }] }, 422))
+
+    await submitPassword('abc')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong password')
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Wrong password')
+  })
+
   it('shows how long to wait after too many tries', async () => {
     renderPage({}, jsonResponse({ detail: 'Too many tries. Try again in 5 min.' }, 429))
 
