@@ -59,6 +59,46 @@ npm run typecheck
 npm run build
 ```
 
+## Deploy
+
+The Ubuntu deployment uses Docker Compose with nginx in front of KineType. From the VPS, clone the repository into `~/kinetype`, then prepare the environment:
+
+```bash
+git clone https://github.com/HanifRobby/kinetype.git ~/kinetype
+cd ~/kinetype
+cp .env.example .env
+```
+
+Before starting the app, set `KINETYPE_SECRET_KEY` to a new value (for example, generate one with `openssl rand -hex 32`) and set `KINETYPE_INVITE_CODE` to a private code. Keep `KINETYPE_SESSION_COOKIE_SECURE=true`. Compose runs the app as a non-root user, stores SQLite in its named volume, and binds Uvicorn to `127.0.0.1:8010`.
+
+Start the app, install the provided nginx config, validate and reload nginx, then enable TLS with Certbot:
+
+```bash
+docker compose up -d --build
+sudo cp deploy/nginx/kinetype.hanifrobby.my.id.conf /etc/nginx/sites-available/kinetype
+sudo ln -s /etc/nginx/sites-available/kinetype /etc/nginx/sites-enabled/kinetype
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot --nginx -d kinetype.hanifrobby.my.id
+```
+
+Add these repository Actions secrets: `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY`. `DEPLOY_PATH` is optional and defaults to `~/kinetype`. Pushes to `main` deploy only after both backend and frontend checks pass. To redeploy manually, run `git fetch`, `git reset --hard origin/main`, then `docker compose up -d --build` from the app folder.
+
+To back up the SQLite volume, stop the app while archiving it; the subshell trap starts it again if the archive command fails:
+
+```bash
+(
+  set -e
+  trap 'docker compose start' EXIT
+  docker compose stop
+  volume=$(docker volume ls -q --filter label=com.docker.compose.volume=kinetype-data)
+  docker run --rm -v "$volume:/data:ro" -v "$HOME:/backup" alpine \
+    tar -czf "/backup/kinetype-data-$(date +%F).tar.gz" -C /data .
+  docker compose start
+  trap - EXIT
+)
+```
+
 ## License
 
 [MIT](LICENSE)
