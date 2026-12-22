@@ -1,11 +1,20 @@
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from conftest import PASSWORD, enroll_and_verify, register_and_login, submission_for, user_id_of
-from sqlalchemy import Table, text
-from sqlmodel import Session, SQLModel, col, func, select, update
+from conftest import (
+    PASSWORD,
+    enroll_and_verify,
+    fill_every_user_table,
+    register_and_login,
+    row_counts,
+    submission_for,
+    user_id_of,
+    user_tables,
+    wait_for_a_blocked_connection,
+)
+from sqlalchemy import text
+from sqlmodel import Session, SQLModel, col, update
 
 from kinetype.database import utc_now
 from kinetype.modules.account import service as account_service
@@ -17,36 +26,6 @@ from kinetype.modules.tags import service as tags_service
 
 ANONYMOUS = "anonymous"
 TABLES_WITHOUT_USER_REFERENCE = {"users", "sentences"}
-
-
-def user_tables() -> dict[str, Table]:
-    return {
-        table.name: table
-        for table in SQLModel.metadata.sorted_tables
-        if any(key.column.table.name == "users" for key in table.foreign_keys)
-    }
-
-
-def row_counts(client, user_id: int) -> dict[str, int]:
-    with Session(client.app.state.engine) as db:
-        counts = {
-            name: db.exec(
-                select(func.count()).select_from(table).where(table.c.user_id == user_id)
-            ).one()
-            for name, table in user_tables().items()
-        }
-        counts["users"] = int(identity_service.find_user(db, user_id) is not None)
-
-    return counts
-
-
-def fill_every_user_table(client, username: str = "nadia") -> int:
-    enroll_and_verify(client, username)
-    client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
-    challenge = client.get("/api/challenge").json()
-    outcome = client.post("/api/challenge", json=submission_for(challenge, seed=3)).json()
-    client.put(f"/api/attempts/{outcome['attempt_id']}/tags", json={"tags": ["tired"]})
-    return user_id_of(client, username)
 
 
 def delete_account(client, password: str = PASSWORD):
@@ -261,23 +240,6 @@ def test_change_that_is_running_during_a_delete_is_401_and_writes_nothing(
 
     assert send(client).status_code == 401
     assert set(row_counts(client, user_id).values()) == {0}
-
-
-def wait_for_a_blocked_connection(client) -> None:
-    blocked_connections = text(
-        "SELECT count(*) FROM pg_stat_activity "
-        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
-    for _ in range(100):
-        with client.app.state.engine.connect() as connection:
-            blocked = connection.scalar(blocked_connections)
-
-        if blocked:
-            return
-
-        time.sleep(0.05)
-
-    pytest.fail("no connection waits for the delete")
 
 
 @pytest.mark.parametrize(

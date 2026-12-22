@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlmodel import Session
 
+from kinetype.modules.account import service as account_service
 from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
 from kinetype.modules.identity import service as identity_service
@@ -99,7 +100,12 @@ def submit_sample(
     )
 
 
-def reset_enrollment(db: Session, user_id: int) -> None:
-    identity_service.set_threshold(db, user_id, None)
-    adaptive_service.clear_learned(db, user_id)
-    samples_service.delete_enrollment_samples(db, user_id)
+def reset_enrollment(db: Session, user_id: int, delete_history: bool) -> None:
+    identity_service.lock_user(db, user_id)
+    if delete_history:
+        account_service.delete_typing_data(db, user_id)
+    else:
+        adaptive_service.clear_learned(db, user_id)
+        samples_service.delete_enrollment_samples(db, user_id)
+
+    identity_service.clear_enrollment(db, user_id)

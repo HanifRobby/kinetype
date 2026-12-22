@@ -4,8 +4,9 @@ import time
 from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 
+from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from conftest import register_and_login
+from conftest import PASSWORD, register_and_enroll, register_and_login
 from fastapi.testclient import TestClient
 from itsdangerous import TimestampSigner
 from sqlmodel import Session, select
@@ -180,8 +181,8 @@ def test_logout_clears_session(client):
     assert client.get("/api/session").json() == ANONYMOUS_SESSION
 
 
-def test_sign_out_makes_older_cookies_invalid(client):
-    register_and_login(client)
+def test_sign_out_of_a_verified_session_ends_every_session(client):
+    register_and_enroll(client)
     older_cookie = client.cookies.get("session")
 
     client.post("/api/logout")
@@ -190,6 +191,20 @@ def test_sign_out_makes_older_cookies_invalid(client):
 
     assert client.get("/api/enroll/next").status_code == 401
     assert client.get("/api/session").json() == ANONYMOUS_SESSION
+
+
+def test_sign_out_before_the_typing_check_keeps_other_sessions(client):
+    register_and_enroll(client)
+    verified_cookie = client.cookies.get("session")
+    client.post("/api/login", json={"username": "nadia", "password": PASSWORD})
+    assert client.get("/api/session").json()["stage"] == "password_ok"
+
+    assert client.post("/api/logout").status_code == 204
+
+    assert client.get("/api/session").json() == ANONYMOUS_SESSION
+    client.cookies.clear()
+    client.cookies.set("session", verified_cookie)
+    assert client.get("/api/session").json()["stage"] == "verified"
 
 
 def test_new_sign_in_keeps_other_sessions(client):
@@ -320,6 +335,24 @@ def test_password_hashing_runs_at_most_a_few_at_a_time(monkeypatch):
         list(pool.map(identity_service.hash_password, ["correct horse"] * 8))
 
     assert hasher.peak == identity_service.PASSWORD_HASH_SLOTS
+
+
+def test_sign_in_renews_an_older_password_hash(client):
+    register_and_login(client)
+    older_hash = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
+    with Session(client.app.state.engine) as db:
+        identity_service.get_user(db, 1).password_hash = older_hash
+        db.commit()
+
+    response = client.post("/api/login", json={"username": "nadia", "password": PASSWORD})
+
+    assert response.status_code == 200
+    assert client.get("/api/session").json()["stage"] == "password_ok"
+    with Session(client.app.state.engine) as db:
+        renewed_hash = identity_service.get_user(db, 1).password_hash
+
+    assert renewed_hash != older_hash
+    assert identity_service.password_matches(renewed_hash, PASSWORD)
 
 
 def test_session_version_never_repeats_when_sessions_end_at_the_same_time(client):

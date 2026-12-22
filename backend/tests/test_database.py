@@ -1,6 +1,9 @@
 import pytest
+from sqlalchemy.exc import DBAPIError
+from sqlmodel import Session
 
 from kinetype.database import build_engine, normalize_database_url
+from kinetype.modules.samples.models import Sample
 
 
 @pytest.mark.parametrize("scheme", ["postgres", "postgresql"])
@@ -39,3 +42,20 @@ def test_postgres_engine_checks_connections_before_use() -> None:
     assert engine.pool._pre_ping is True
 
     engine.dispose()
+
+
+def test_failed_write_keeps_the_values_out_of_the_error(client) -> None:
+    typed_text = "a sentence nobody else may read"
+
+    with (
+        pytest.raises(DBAPIError) as failure,
+        Session(client.app.state.engine) as db,
+    ):
+        db.add(
+            Sample(user_id=404, sentence_id=404, purpose="enroll", typed_text=typed_text, events=[])
+        )
+        db.commit()
+
+    assert "INSERT INTO samples" in str(failure.value)
+    assert typed_text not in str(failure.value)
+    assert typed_text not in repr(failure.value)

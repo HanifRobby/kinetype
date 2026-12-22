@@ -25,8 +25,7 @@ def delete_account(
             detail=f"Too many tries. Try again in {minutes} min.",
         ) from error
 
-    user = identity_service.get_user(db, user_id)
-    if not identity_service.password_matches(user.password_hash, body.password):
+    if not identity_service.confirm_password(db, user_id, body.password):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Wrong password")
 
     service.delete_account(db, user_id)

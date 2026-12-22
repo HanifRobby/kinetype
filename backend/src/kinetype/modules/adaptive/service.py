@@ -99,6 +99,7 @@ def clear_learned(db: Session, user_id: int) -> None:
 
 
 def reset_to_enrollment(db: Session, user_id: int) -> AdaptiveProfileState:
+    identity_service.lock_user(db, user_id)
     clear_learned(db, user_id)
     db.commit()
     enrollment = samples_service.enrollment_samples(db, user_id)

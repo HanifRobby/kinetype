@@ -6,6 +6,7 @@ from typing import Any, Literal
 from sqlmodel import Session, col, delete, select
 
 from kinetype.database import utc_now
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import InvalidEventsError, KeyEvent
 from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.samples.models import Sample
@@ -24,6 +25,7 @@ def add_sample(
     events: list[KeyEvent],
     created_at: datetime | None = None,
 ) -> Sample:
+    identity_service.lock_user(db, user_id)
     sample = Sample(
         user_id=user_id,
         sentence_id=sentence_id,
@@ -61,9 +63,7 @@ def enrollment_samples(db: Session, user_id: int) -> list[Sample]:
 
 
 def delete_enrollment_samples(db: Session, user_id: int) -> None:
-    for sample in enrollment_samples(db, user_id):
-        db.delete(sample)
-    db.commit()
+    db.exec(delete(Sample).where(col(Sample.user_id) == user_id, col(Sample.purpose) == "enroll"))
 
 
 def delete_samples_of_user(db: Session, user_id: int) -> None:

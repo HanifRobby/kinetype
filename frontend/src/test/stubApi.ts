@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 type StubOptions = {
   username?: string
   enrolled?: boolean
+  isPublic?: boolean
   profileStatus?: number
   profileResponses?: Array<Promise<Response>>
   deleteResponse?: Promise<Response>
@@ -22,6 +23,7 @@ export function stubApi(
   {
     username = 'nadia',
     enrolled = true,
+    isPublic = false,
     profileStatus = 200,
     profileResponses = [],
     deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
@@ -29,6 +31,7 @@ export function stubApi(
   }: StubOptions = {},
 ) {
   let currentStage = stage
+  let hasProfile = enrolled
   let profileCalls = 0
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
@@ -36,7 +39,8 @@ export function stubApi(
       return jsonResponse({
         stage: currentStage,
         username: currentStage === 'anonymous' ? null : username,
-        enrolled,
+        enrolled: hasProfile,
+        public: isPublic,
       })
     }
 
@@ -52,8 +56,13 @@ export function stubApi(
     }
 
     if (path === '/api/enroll' && init?.method === 'DELETE') {
-      await deleteResponse
+      const response = await deleteResponse
+      if (!response.ok) {
+        return response
+      }
+
       currentStage = 'password_ok'
+      hasProfile = false
     }
 
     return new Response(null, { status: init?.method && init.method !== 'GET' ? 204 : 500 })

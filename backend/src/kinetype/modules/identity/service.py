@@ -10,9 +10,14 @@ from kinetype.modules.identity.models import User
 password_hasher = PasswordHasher()
 PASSWORD_HASH_SLOTS = 2
 password_hash_slots = BoundedSemaphore(PASSWORD_HASH_SLOTS)
+SESSION_VERSION_KEY = "session_version"
 
 
 class UsernameTakenError(Exception):
+    pass
+
+
+class SessionEndedError(Exception):
     pass
 
 
@@ -47,6 +52,7 @@ def register_user(db: Session, username: str, password: str) -> User:
 
 def authenticate(db: Session, username: str, password: str) -> User | None:
     user = find_user_by_username(db, username)
+    db.close()
     password_hash = UNKNOWN_USER_HASH if user is None else user.password_hash
     if not password_matches(password_hash, password) or user is None:
         return None
@@ -72,8 +78,22 @@ def find_user(db: Session, user_id: int) -> User | None:
     return db.get(User, user_id)
 
 
-def lock_user(db: Session, user_id: int) -> None:
-    db.get_one(User, user_id, with_for_update=True)
+def confirm_password(db: Session, user_id: int, password: str) -> bool:
+    password_hash = get_user(db, user_id).password_hash
+    db.close()
+    return password_matches(password_hash, password)
+
+
+def expect_session_version(db: Session, session_version: int) -> None:
+    db.info[SESSION_VERSION_KEY] = session_version
+
+
+def lock_user(db: Session, user_id: int) -> User:
+    user = db.get_one(User, user_id, with_for_update=True, populate_existing=True)
+    if db.info.get(SESSION_VERSION_KEY, user.session_version) != user.session_version:
+        raise SessionEndedError
+
+    return user
 
 
 def delete_user(db: Session, user_id: int) -> None:
@@ -90,8 +110,13 @@ def next_session_version(db: Session, user_id: int) -> User:
     return user
 
 
-def set_threshold(db: Session, user_id: int, threshold: float | None) -> None:
-    user = get_user(db, user_id)
+def clear_enrollment(db: Session, user_id: int) -> None:
+    get_user(db, user_id).threshold = None
+    next_session_version(db, user_id)
+
+
+def set_threshold(db: Session, user_id: int, threshold: float) -> None:
+    user = lock_user(db, user_id)
     user.threshold = threshold
     db.add(user)
     db.commit()
@@ -106,7 +131,7 @@ def is_learning_enabled(db: Session, user_id: int) -> bool:
 
 
 def set_learning_enabled(db: Session, user_id: int, enabled: bool) -> bool:
-    user = get_user(db, user_id)
+    user = lock_user(db, user_id)
     user.learn_from_verified = enabled
     db.add(user)
     db.commit()

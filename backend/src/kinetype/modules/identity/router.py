@@ -14,7 +14,7 @@ from kinetype.web_session import (
     SessionStage,
     current_stage,
     current_user,
-    end_all_sessions,
+    sign_out,
     start_password_session,
 )
 
@@ -68,7 +68,7 @@ def login(credentials: Credentials, request: Request, db: DbSessionDep) -> Login
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(request: Request, db: DbSessionDep) -> None:
-    end_all_sessions(request, db)
+    sign_out(request, db)
 
 
 @router.get("/session")
