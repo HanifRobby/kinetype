@@ -23,18 +23,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to VPS
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          envs: DEPLOY_PATH
+          envs: DEPLOY_PATH,DEPLOY_SHA
           script: |
             set -eu
             APP_PATH="${DEPLOY_PATH:-$HOME/kinetype}"
             cd "$APP_PATH"
             git fetch
+            test "$(git rev-parse origin/main)" = "$DEPLOY_SHA"
             git reset --hard origin/main
             docker compose up -d --build
