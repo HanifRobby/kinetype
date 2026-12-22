@@ -16,6 +16,7 @@ from kinetype.modules.challenge.schemas import (
     PairComparisonView,
     Verdict,
 )
+from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import validate_events, validate_scored_pairs
@@ -25,7 +26,6 @@ from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS, scor
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
-MAX_FAILED_ATTEMPTS = 3
 HISTORY_LIMIT = 2000
 
 
@@ -56,9 +56,13 @@ def issue_sentence(db: Session, user_id: int, rng: random.Random | None = None) 
     )
 
 
-def issue_challenge(db: Session, user_id: int, attempts_left: int) -> ChallengeSentence:
+def issue_challenge(
+    db: Session, user_id: int, tries: check_limits_service.TryState
+) -> ChallengeSentence:
     return ChallengeSentence(
-        **issue_sentence(db, user_id).model_dump(), attempts_left=attempts_left
+        **issue_sentence(db, user_id).model_dump(),
+        attempts_left=tries.attempts_left,
+        wait_seconds=tries.wait_seconds,
     )
 
 
@@ -69,6 +73,7 @@ def check_attempt(
     issued_sentence_id: int | None,
     created_at: datetime | None = None,
     label: AttemptLabel = "owner",
+    count_try: bool = False,
 ) -> tuple[Verdict, AttemptResult | None]:
     threshold = require_threshold(db, user_id)
     if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
@@ -82,6 +87,9 @@ def check_attempt(
     max_typos = max_typos_for(sentence.text, TYPO_RATIO)
     if count_typos(submission.typed_text, sentence.text) > max_typos:
         return "too_many_typos", None
+
+    if count_try:
+        check_limits_service.start_try(db, user_id)
 
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
@@ -124,6 +132,9 @@ def check_attempt(
         created_at=attempt.created_at,
         label=attempt.label,
     )
+    if count_try and attempt.accepted:
+        check_limits_service.clear(db, user_id)
+
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
 
 

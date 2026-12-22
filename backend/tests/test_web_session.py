@@ -5,10 +5,8 @@ from kinetype.web_session import (
     PasswordUserIdDep,
     VerifiedUserIdDep,
     clear_session,
-    failed_attempts,
     issued_challenge_sentence,
     mark_verified,
-    record_failed_attempt,
     remember_challenge_sentence,
     session_user_id,
     start_password_session,
@@ -34,14 +32,6 @@ def add_session_routes(client: TestClient) -> None:
     def challenge(request: Request, sentence_id: int) -> int | None:
         remember_challenge_sentence(request, sentence_id)
         return issued_challenge_sentence(request)
-
-    @app.post("/test/fail")
-    def fail(request: Request) -> int:
-        return record_failed_attempt(request)
-
-    @app.get("/test/failures")
-    def failures(request: Request) -> int:
-        return failed_attempts(request)
 
     @app.get("/test/user-id")
     def user_id_route(request: Request) -> int | None:
@@ -84,25 +74,19 @@ def test_verified_session_reaches_both_routes_until_cleared(client):
     assert client.get("/test/password").status_code == 401
 
 
-def test_challenge_sentence_and_failed_attempts_are_remembered(client):
+def test_challenge_sentence_is_remembered(client):
     add_session_routes(client)
     client.post("/test/login")
 
     assert client.post("/test/challenge/42").json() == 42
-    assert client.get("/test/failures").json() == 0
-    assert client.post("/test/fail").json() == 1
-    assert client.post("/test/fail").json() == 2
-    assert client.get("/test/failures").json() == 2
 
 
 def test_new_password_session_resets_previous_state(client):
     add_session_routes(client)
     client.post("/test/login")
-    client.post("/test/fail")
     client.post("/test/verify")
     client.post("/test/login")
 
-    assert client.get("/test/failures").json() == 0
     assert client.get("/test/verified").status_code == 401
 
 

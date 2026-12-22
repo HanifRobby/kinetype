@@ -15,6 +15,7 @@ class IssuedSentence(BaseModel):
 
 class ChallengeSentence(IssuedSentence):
     attempts_left: int
+    wait_seconds: int
 
 
 class PairComparisonView(BaseModel):
@@ -42,6 +43,7 @@ class AttemptResult(BaseModel):
 class ChallengeOutcome(BaseModel):
     status: Literal["verified", "rejected", "locked_out", "too_many_typos", "not_enough_data"]
     attempts_left: int
+    wait_seconds: int
     result: AttemptResult | None
 
 

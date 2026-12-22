@@ -7,7 +7,6 @@ STAGE_KEY = "stage"
 USER_ID_KEY = "user_id"
 CHALLENGE_SENTENCE_KEY = "challenge_sentence_id"
 SOMEONE_ELSE_SENTENCE_KEY = "someone_else_sentence_id"
-FAILED_ATTEMPTS_KEY = "failed_attempts"
 
 
 class SessionStage(StrEnum):
@@ -32,7 +31,6 @@ def session_user_id(request: Request) -> int | None:
 
 def mark_verified(request: Request) -> None:
     request.session[STAGE_KEY] = SessionStage.VERIFIED.value
-    request.session.pop(FAILED_ATTEMPTS_KEY, None)
 
 
 def clear_session(request: Request) -> None:
@@ -51,16 +49,6 @@ def forget_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KE
 
 def issued_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KEY) -> int | None:
     return request.session.get(key)
-
-
-def failed_attempts(request: Request) -> int:
-    return request.session.get(FAILED_ATTEMPTS_KEY, 0)
-
-
-def record_failed_attempt(request: Request) -> int:
-    count = failed_attempts(request) + 1
-    request.session[FAILED_ATTEMPTS_KEY] = count
-    return count
 
 
 def require_user_in_stages(request: Request, allowed_stages: set[SessionStage]) -> int:

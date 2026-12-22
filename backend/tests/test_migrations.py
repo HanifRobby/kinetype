@@ -4,11 +4,14 @@ import sys
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import inspect, text
+from sqlalchemy import Engine, inspect, text
 from sqlmodel import Session, SQLModel
 
+from kinetype import migrations
 from kinetype.app import prepare_database
 from kinetype.database import build_engine
 from kinetype.modules.identity.models import User
@@ -46,7 +49,7 @@ def test_repeated_startup_keeps_the_same_migration_version_and_sentence_count() 
                 text("SELECT count(*) FROM sentences")
             ).scalar_one()
 
-        assert version == "0001_initial_schema"
+        assert version == "0002_server_side_sessions"
         assert repeated_sentence_count == sentence_count
     finally:
         engine.dispose()
@@ -80,15 +83,28 @@ def test_unversioned_sqlite_database_is_unchanged_and_gives_recovery_steps(tmp_p
         engine.dispose()
 
 
-def test_current_create_all_database_can_be_stamped_from_the_cli(tmp_path) -> None:
+def create_first_schema_without_version(engine: Engine) -> None:
+    config = Config()
+    config.set_main_option("script_location", str(Path(migrations.__file__).parent))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0001_initial_schema")
+        connection.execute(text("DROP TABLE alembic_version"))
+
+
+def test_database_from_the_first_schema_can_be_stamped_from_the_cli(tmp_path) -> None:
     database_path = tmp_path / "current-schema.db"
     engine = build_engine(f"sqlite:///{database_path}")
     backend_path = Path(__file__).parents[1]
     try:
-        SQLModel.metadata.create_all(engine)
-        with Session(engine) as session:
-            session.add(User(username="preserved", password_hash="hash"))
-            session.commit()
+        create_first_schema_without_version(engine)
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users (username, password_hash, learn_from_verified, created_at) "
+                    "VALUES ('preserved', 'hash', false, CURRENT_TIMESTAMP)"
+                )
+            )
 
         environment = os.environ.copy()
         environment["KINETYPE_SECRET_KEY"] = "migration-test"
@@ -119,7 +135,39 @@ def test_current_create_all_database_can_be_stamped_from_the_cli(tmp_path) -> No
             ).scalar_one()
             username = connection.execute(text("SELECT username FROM users")).scalar_one()
 
-        assert version == "0001_initial_schema"
+        assert version == "0002_server_side_sessions"
         assert username == "preserved"
+    finally:
+        engine.dispose()
+
+
+def test_previous_app_version_can_still_add_and_delete_users(database_url: str) -> None:
+    engine = build_engine(database_url)
+    try:
+        prepare_database(engine)
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users (username, password_hash, learn_from_verified, created_at) "
+                    "VALUES ('older', 'hash', false, CURRENT_TIMESTAMP)"
+                )
+            )
+            user_id = connection.execute(
+                text("SELECT id FROM users WHERE username = 'older'")
+            ).scalar_one()
+            version = connection.execute(
+                text("SELECT session_version FROM users WHERE id = :id"), {"id": user_id}
+            ).scalar_one()
+            connection.execute(
+                text("INSERT INTO check_limits (user_id, failed_checks) VALUES (:id, 2)"),
+                {"id": user_id},
+            )
+
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+            limits = connection.execute(text("SELECT count(*) FROM check_limits")).scalar_one()
+
+        assert version == 0
+        assert limits == 0
     finally:
         engine.dispose()
