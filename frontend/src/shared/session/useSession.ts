@@ -9,7 +9,12 @@ export type SessionContextValue = {
   forget: () => void
 }
 
-export const anonymousSession: SessionView = { stage: 'anonymous', username: null, enrolled: false }
+export const anonymousSession: SessionView = {
+  stage: 'anonymous',
+  username: null,
+  enrolled: false,
+  registration_requires_invite: false,
+}
 
 export const SessionContext = createContext<SessionContextValue | null>(null)
 

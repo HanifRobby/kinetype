@@ -1,0 +1,153 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit ID to deploy
+        required: false
+        default: ""
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/hanifrobby
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: deploy/resolve-commit.sh
+          sparse-checkout-cone-mode: false
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TYPED: ${{ inputs.commit }}
+        run: |
+          main_tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          sha="$(bash deploy/resolve-commit.sh "$GITHUB_EVENT_NAME" "$TYPED" "$GITHUB_SHA" "$main_tip")"
+          if [[ "$sha" == skip ]]; then
+            echo "Skipped: this commit is no longer the tip of main." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            main_compared_to_commit="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$main_tip" --jq .status)"
+            if [[ "$main_compared_to_commit" != ahead && "$main_compared_to_commit" != identical ]]; then
+              echo "::error::$sha is not a commit of main."
+              exit 1
+            fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: resolve
+    if: needs.resolve.outputs.sha != 'skip'
+    uses: ./.github/workflows/backend.yml
+    with:
+      commit: ${{ needs.resolve.outputs.sha }}
+
+  frontend:
+    needs: resolve
+    if: needs.resolve.outputs.sha != 'skip'
+    uses: ./.github/workflows/frontend.yml
+    with:
+      commit: ${{ needs.resolve.outputs.sha }}
+
+  secrets:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: {}
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - id: check
+        run: |
+          if [[ -n "$DEPLOY_HOST" && -n "$DEPLOY_SSH_KEY" && -n "$DEPLOY_KNOWN_HOSTS" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            message="Deploy skipped: add DEPLOY_HOST, DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS to the production environment."
+            echo "::notice::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: [resolve, secrets, backend, frontend]
+    if: needs.resolve.outputs.sha != 'skip' && needs.secrets.outputs.available == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SHA: ${{ needs.resolve.outputs.sha }}
+    steps:
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: |
+          if docker buildx imagetools inspect "$REGISTRY/kinetype:$SHA" > /dev/null 2>&1; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.image.outputs.built != 'true'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SHA }}
+      - if: steps.image.outputs.built != 'true'
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435
+      - if: steps.image.outputs.built != 'true'
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64
+          tags: ${{ env.REGISTRY }}/kinetype:${{ env.SHA }}
+          push: true
+
+  deploy:
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SHA: ${{ needs.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: deploy/smoke-test.sh
+          sparse-checkout-cone-mode: false
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/kinetype_deploy
+          chmod 600 ~/.ssh/kinetype_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/kinetype_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "deploy@$DEPLOY_HOST" "deploy $SHA $GITHUB_ACTOR"
+      - name: Smoke test
+        run: bash deploy/smoke-test.sh https://kinetype.hanifrobby.my.id

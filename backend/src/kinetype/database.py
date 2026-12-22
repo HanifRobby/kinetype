@@ -25,7 +25,7 @@ def _enable_sqlite_foreign_keys(connection: sqlite3.Connection, _: object) -> No
 def build_engine(database_url: str) -> Engine:
     url = normalize_database_url(database_url)
     if url.get_backend_name() != "sqlite":
-        return create_engine(url)
+        return create_engine(url, pool_pre_ping=True)
 
     connect_args = {"check_same_thread": False}
     if database_url in {"sqlite://", "sqlite:///:memory:"}:

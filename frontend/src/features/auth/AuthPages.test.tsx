@@ -7,7 +7,12 @@ import { SessionProvider } from '../../shared/session/SessionProvider'
 import { RegisterPage } from './RegisterPage'
 import { SignInPage } from './SignInPage'
 
-const anonymousSession: SessionView = { stage: 'anonymous', username: null, enrolled: false }
+const anonymousSession: SessionView = {
+  stage: 'anonymous',
+  username: null,
+  enrolled: false,
+  registration_requires_invite: false,
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
@@ -17,12 +22,21 @@ function sessionRequests(fetchMock: ReturnType<typeof renderAuth>) {
   return fetchMock.mock.calls.filter(([path]) => path === '/api/session').length
 }
 
-function renderAuth(entry: InitialEntry, postResponse: Response, sessionAfter = anonymousSession) {
+function renderAuth(
+  entry: InitialEntry,
+  postResponse: Response,
+  sessionAfter = anonymousSession,
+  registrationRequiresInvite = false,
+) {
   let sessionRequests = 0
   const fetchMock = vi.fn(async (path: string) => {
     if (path === '/api/session') {
       sessionRequests += 1
-      return jsonResponse(sessionRequests === 1 ? anonymousSession : sessionAfter)
+      const sessionBefore = {
+        ...anonymousSession,
+        registration_requires_invite: registrationRequiresInvite,
+      }
+      return jsonResponse(sessionRequests === 1 ? sessionBefore : sessionAfter)
     }
 
     return postResponse
@@ -43,10 +57,18 @@ function renderAuth(entry: InitialEntry, postResponse: Response, sessionAfter = 
   return fetchMock
 }
 
-async function fillAndSubmit(submitName: string, username: string, password: string) {
+async function fillAndSubmit(
+  submitName: string,
+  username: string,
+  password: string,
+  inviteCode?: string,
+) {
   const user = userEvent.setup()
   await user.type(screen.getByLabelText('Username'), username)
   await user.type(screen.getByLabelText('Password'), password)
+  if (inviteCode !== undefined) {
+    await user.type(screen.getByLabelText('Invite code'), inviteCode)
+  }
   await user.click(screen.getByRole('button', { name: submitName }))
 }
 
@@ -56,6 +78,7 @@ describe('SignInPage', () => {
       stage: 'password_ok',
       username: 'ana',
       enrolled: true,
+      registration_requires_invite: false,
     })
 
     await fillAndSubmit('Continue', 'ana', 'correct horse')
@@ -87,6 +110,14 @@ describe('SignInPage', () => {
     await fillAndSubmit('Continue', 'ana', 'correct horse')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+  })
+
+  it('shows a readable message when sign-in is rate limited', async () => {
+    renderAuth('/sign-in', jsonResponse({ detail: 'Too many requests' }, 429))
+
+    await fillAndSubmit('Continue', 'ana', 'correct horse')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
   })
 
   it('shows the message carried in location state', () => {
@@ -121,16 +152,70 @@ describe('SignInPage', () => {
 })
 
 describe('RegisterPage', () => {
+  it('shows and submits the invite code when the server requires one', async () => {
+    const fetchMock = renderAuth(
+      '/register',
+      jsonResponse({ username: 'new_user', next: 'enroll' }, 201),
+      { ...anonymousSession, stage: 'password_ok', username: 'new_user' },
+      true,
+    )
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'friends-only')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/register',
+      expect.objectContaining({
+        body: JSON.stringify({
+          username: 'new_user',
+          password: 'long enough pw',
+          invite_code: 'friends-only',
+        }),
+      }),
+    )
+  })
+
+  it('shows the invite rejection message', async () => {
+    renderAuth(
+      '/register',
+      jsonResponse({ detail: 'A valid invite code is required' }, 403),
+      anonymousSession,
+      true,
+    )
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'wrong-code')
+
+    expect(await screen.findByText('A valid invite code is required')).toBeInTheDocument()
+  })
+
+  it('shows a readable message when registration is rate limited', async () => {
+    renderAuth(
+      '/register',
+      jsonResponse({ detail: 'Too many requests' }, 429),
+      anonymousSession,
+      true,
+    )
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'friends-only')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
+  })
+
   it('registers and refreshes the session', async () => {
     const fetchMock = renderAuth(
       '/register',
       jsonResponse({ username: 'new_user', next: 'enroll' }, 201),
-      { stage: 'password_ok', username: 'new_user', enrolled: false },
+      {
+        stage: 'password_ok',
+        username: 'new_user',
+        enrolled: false,
+        registration_requires_invite: false,
+      },
     )
 
     await fillAndSubmit('Create account', 'new_user', 'long enough pw')
 
     await vi.waitFor(() => expect(sessionRequests(fetchMock)).toBe(2))
+    expect(screen.queryByLabelText('Invite code')).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/register',
       expect.objectContaining({ method: 'POST' }),

@@ -1,8 +1,8 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from sqlalchemy import Engine
+from fastapi import FastAPI, HTTPException, status
+from sqlalchemy import Engine, text
 from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -53,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.engine = build_engine(settings.database_url)
     app.state.public = settings.public
+    app.state.invite_code = settings.invite_code
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.secret_key,
@@ -70,6 +71,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inspector_router)
     app.include_router(export_router)
     app.include_router(someone_else_router)
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        try:
+            with app.state.engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except Exception as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database unavailable",
+            ) from error
+
+        return {"status": "ok"}
 
     if settings.frontend_dist:
         app.frontend("/", directory=settings.frontend_dist)

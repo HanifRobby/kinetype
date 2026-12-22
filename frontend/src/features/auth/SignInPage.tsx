@@ -35,6 +35,8 @@ export function SignInPage() {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setPasswordError(wrongCredentials)
+      } else if (error instanceof ApiError && error.status === 429) {
+        setFormError(error.detail)
       } else {
         setFormError(genericErrorMessage)
       }

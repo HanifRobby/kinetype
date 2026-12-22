@@ -6,15 +6,28 @@ from concurrent.futures import ThreadPoolExecutor
 
 from argon2.exceptions import VerifyMismatchError
 from conftest import register_and_login
+from fastapi.testclient import TestClient
 from itsdangerous import TimestampSigner
 from sqlmodel import Session, select
 
+from kinetype.app import create_app
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.models import User
+from kinetype.settings import Settings
 
-ANONYMOUS_SESSION = {"stage": "anonymous", "username": None, "enrolled": False}
+ANONYMOUS_SESSION = {
+    "stage": "anonymous",
+    "username": None,
+    "enrolled": False,
+    "registration_requires_invite": False,
+}
 WRONG_CREDENTIALS = {"detail": "Wrong username or password"}
+INVALID_INVITE = {"detail": "A valid invite code is required"}
+
+
+def configured_client(**settings) -> TestClient:
+    return TestClient(create_app(Settings(secret_key="test", database_url="sqlite://", **settings)))
 
 
 def test_register_starts_password_session_and_asks_for_enrollment(client):
@@ -26,7 +39,86 @@ def test_register_starts_password_session_and_asks_for_enrollment(client):
         "stage": "password_ok",
         "username": "nadia",
         "enrolled": False,
+        "registration_requires_invite": False,
     }
+
+
+def test_registration_requires_invite_code_when_configured():
+    with configured_client(invite_code="friends-only") as invite_client:
+        response = invite_client.post(
+            "/api/register", json={"username": "nadia", "password": "correct horse"}
+        )
+
+        assert response.status_code == 403
+        assert response.json() == INVALID_INVITE
+        assert invite_client.get("/api/session").json()["registration_requires_invite"] is True
+        with Session(invite_client.app.state.engine) as db:
+            assert db.exec(select(User)).all() == []
+
+
+def test_registration_rejects_wrong_invite_code():
+    with configured_client(invite_code="friends-only") as invite_client:
+        response = invite_client.post(
+            "/api/register",
+            json={
+                "username": "nadia",
+                "password": "correct horse",
+                "invite_code": "not-it",
+            },
+        )
+
+        assert response.status_code == 403
+        assert response.json() == INVALID_INVITE
+        with Session(invite_client.app.state.engine) as db:
+            assert db.exec(select(User)).all() == []
+
+
+def test_wrong_invite_is_checked_before_registration(monkeypatch):
+    def refuse_registration(*args, **kwargs):
+        raise AssertionError("registration must not start")
+
+    monkeypatch.setattr(identity_service, "register_user", refuse_registration)
+
+    with configured_client(invite_code="friends-only") as invite_client:
+        response = invite_client.post(
+            "/api/register",
+            json={
+                "username": "nadia",
+                "password": "correct horse",
+                "invite_code": "not-it",
+            },
+        )
+
+    assert response.status_code == 403
+
+
+def test_invite_code_is_limited():
+    with configured_client(invite_code="friends-only") as invite_client:
+        response = invite_client.post(
+            "/api/register",
+            json={
+                "username": "nadia",
+                "password": "correct horse",
+                "invite_code": "x" * 129,
+            },
+        )
+
+    assert response.status_code == 422
+
+
+def test_registration_accepts_matching_invite_code():
+    with configured_client(invite_code="friends-only") as invite_client:
+        response = invite_client.post(
+            "/api/register",
+            json={
+                "username": "nadia",
+                "password": "correct horse",
+                "invite_code": "friends-only",
+            },
+        )
+
+        assert response.status_code == 201
+        assert response.json() == {"username": "nadia", "next": "enroll"}
 
 
 def test_register_rejects_taken_username(client):

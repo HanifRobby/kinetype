@@ -4,6 +4,7 @@ import type { LoginResult } from '../../shared/api/types'
 type Credentials = {
   username: string
   password: string
+  invite_code?: string
 }
 
 export function login(credentials: Credentials) {

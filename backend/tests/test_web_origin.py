@@ -56,3 +56,16 @@ def test_unsafe_request_from_the_app_itself_is_allowed(client, headers):
 
 def test_safe_request_from_another_origin_is_not_refused(client):
     assert client.get("/api/session", headers=SIBLING).status_code == 200
+
+
+def test_https_origin_with_http_app_host_is_allowed(client):
+    response = client.post(
+        "/api/register",
+        headers={
+            "Host": "kinetype.hanifrobby.my.id",
+            "Origin": "https://kinetype.hanifrobby.my.id",
+        },
+        json={"username": "nadia", "password": "correct horse"},
+    )
+
+    assert response.status_code == 201

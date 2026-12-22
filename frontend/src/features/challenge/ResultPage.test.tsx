@@ -5,8 +5,18 @@ import type { AttemptResult, SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { ResultPage } from './ResultPage'
 
-const passwordSession: SessionView = { stage: 'password_ok', username: 'ana', enrolled: true }
-const verifiedSession: SessionView = { stage: 'verified', username: 'ana', enrolled: true }
+const passwordSession: SessionView = {
+  stage: 'password_ok',
+  username: 'ana',
+  enrolled: true,
+  registration_requires_invite: false,
+}
+const verifiedSession: SessionView = {
+  stage: 'verified',
+  username: 'ana',
+  enrolled: true,
+  registration_requires_invite: false,
+}
 
 const accepted: AttemptResult = {
   id: 7,
