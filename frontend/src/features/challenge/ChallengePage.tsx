@@ -22,7 +22,7 @@ import { useTypingCheck } from './useTypingCheck'
 const totalAttempts = 3
 const tooManyTypos =
   'Too many typos to compare your rhythm. Start this sentence again. This does not count as an attempt.'
-const notEnoughData = 'Type a little more naturally and try again'
+const notEnoughData = 'Type a little more naturally and try again. This counts as an attempt.'
 const lockedOutMessage = 'Too many attempts. Sign in again.'
 
 export function ChallengePage() {
