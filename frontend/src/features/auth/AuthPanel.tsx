@@ -26,7 +26,7 @@ export function AuthPanel({
     <div className={styles.page}>
       <Header mode="public" />
 
-      <main className={styles.main}>
+      <main id="main" className={styles.main}>
         <form className={styles.panel} onSubmit={onSubmit} noValidate>
           <div className={styles.heading}>
             <h1>{title}</h1>

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { stubApi } from '../test/stubApi'
 import { SessionProvider } from '../shared/session/SessionProvider'
 import { AppRoutes } from './routes'
@@ -84,6 +84,110 @@ describe('AppRoutes', () => {
     renderAt('/profile', 'anonymous')
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('shows the not-found page on an unknown address for a signed-out user', async () => {
+    renderAt('/missing-page', 'anonymous')
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByText('There is no page at this address.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('shows the not-found page on an unknown address for a signed-in user', async () => {
+    renderAt('/missing-page', 'verified')
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('button', { name: 'Account menu for ana' })).toBeInTheDocument()
+  })
+})
+
+describe('page titles and announcements', () => {
+  it.each([
+    ['/', 'anonymous', true, 'KineType'],
+    ['/sign-in', 'anonymous', true, 'Sign in - KineType'],
+    ['/register', 'anonymous', true, 'Create your account - KineType'],
+    ['/privacy', 'anonymous', true, 'How your data is used - KineType'],
+    ['/enroll', 'password_ok', false, 'Build your typing profile - KineType'],
+    ['/challenge', 'password_ok', true, "Confirm it's you - KineType"],
+    ['/result/7', 'verified', true, 'Check result - KineType'],
+    ['/settings', 'verified', true, 'Settings - KineType'],
+    ['/profile', 'verified', true, 'Your typing profile - KineType'],
+    ['/change-password', 'verified', true, 'Change your password - KineType'],
+    ['/delete-account', 'verified', true, 'Delete your account - KineType'],
+    ['/rebuild-profile', 'verified', true, 'Rebuild your typing profile - KineType'],
+    ['/lab', 'verified', true, 'Verifier lab - KineType'],
+    ['/inspect/attempt/7', 'verified', true, 'Inspect keystrokes - KineType'],
+    ['/someone-else', 'verified', true, 'Let someone else try - KineType'],
+    ['/unknown-address', 'anonymous', true, 'Page not found - KineType'],
+  ])('sets the title for %s', async (path, stage, enrolled, expectedTitle) => {
+    renderAt(path, stage, { enrolled })
+
+    await screen.findByRole('banner')
+    expect(document.title).toBe(expectedTitle)
+  })
+
+  it('updates the title after a redirect', async () => {
+    renderAt('/profile', 'anonymous')
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(document.title).toBe('Sign in - KineType')
+  })
+
+  it('announces nothing on first load and announces once after a navigation', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'anonymous')
+
+    const privacyLink = await screen.findByRole('link', { name: 'How your data is used' })
+    const liveRegion = document.querySelector('[aria-live="polite"]')
+    expect(liveRegion).toBeInTheDocument()
+    expect(liveRegion).toHaveTextContent('')
+
+    await user.click(privacyLink)
+
+    expect(
+      await screen.findByRole('heading', { name: 'How your data is used' }),
+    ).toBeInTheDocument()
+    expect(document.title).toBe('How your data is used - KineType')
+    expect(liveRegion).toHaveTextContent('How your data is used')
+  })
+
+  it('scrolls to top on a new navigation', async () => {
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    const user = userEvent.setup()
+    renderAt('/', 'anonymous')
+
+    const privacyLink = await screen.findByRole('link', { name: 'How your data is used' })
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await user.click(privacyLink)
+    await screen.findByRole('heading', { name: 'How your data is used' })
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+})
+
+describe('skip link', () => {
+  it.each([
+    ['/', 'anonymous'],
+    ['/sign-in', 'anonymous'],
+    ['/settings', 'verified'],
+    ['/unknown-address', 'anonymous'],
+  ])('is the first Tab stop on %s and moves focus to main', async (path, stage) => {
+    const user = userEvent.setup()
+    renderAt(path, stage)
+
+    await screen.findByRole('main')
+    await user.tab()
+
+    const skipLink = screen.getByRole('link', { name: 'Skip to the content' })
+    expect(skipLink).toHaveFocus()
+
+    await user.click(skipLink)
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 })
 

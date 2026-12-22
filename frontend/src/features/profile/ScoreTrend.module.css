@@ -73,13 +73,14 @@
   dominant-baseline: middle;
 }
 
-.lastDateLabel,
-.thresholdLabel {
+.lastDateLabel {
   text-anchor: end;
 }
 
 .thresholdLabel {
   fill: var(--profile);
+  text-anchor: start;
+  dominant-baseline: middle;
 }
 
 .verified {

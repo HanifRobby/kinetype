@@ -125,52 +125,58 @@ export function PoisoningDemo({
               later scores move.
             </p>
           ) : (
-            <table className={labStyles.table} aria-label="Later checks after poisoning">
-              <thead>
-                <tr>
-                  <th>Later check</th>
-                  <th>Clean</th>
-                  <th>Poisoned</th>
-                  <th>Score shift</th>
-                </tr>
-              </thead>
-              <tbody>
-                {poison.later_checks.map((check) => (
-                  <tr key={check.attempt_id}>
-                    <td>
-                      <div className={styles.checkCell}>
-                        <span>{formatDateTime(check.created_at)}</span>
-                        <span className={styles.who}>{attemptLabelDisplay[check.label].name}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <DecisionCell
-                        score={check.clean_score}
-                        accepted={check.clean_accepted}
-                        label={check.label}
-                      />
-                    </td>
-                    <td>
-                      <DecisionCell
-                        score={check.poisoned_score}
-                        accepted={check.poisoned_accepted}
-                        label={check.label}
-                      />
-                    </td>
-                    <td>
-                      <span className={labStyles.decision}>
-                        <span className={labStyles.mono}>
-                          {check.score_delta === null ? 'No score' : formatDelta(check.score_delta)}
-                        </span>
-                        {check.decision_flipped && (
-                          <StatusBadge tone="danger">Flipped</StatusBadge>
-                        )}
-                      </span>
-                    </td>
+            <div className={labStyles.scroll}>
+              <table className={labStyles.table} aria-label="Later checks after poisoning">
+                <thead>
+                  <tr>
+                    <th>Later check</th>
+                    <th>Clean</th>
+                    <th>Poisoned</th>
+                    <th>Score shift</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {poison.later_checks.map((check) => (
+                    <tr key={check.attempt_id}>
+                      <td>
+                        <div className={styles.checkCell}>
+                          <span>{formatDateTime(check.created_at)}</span>
+                          <span className={styles.who}>
+                            {attemptLabelDisplay[check.label].name}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <DecisionCell
+                          score={check.clean_score}
+                          accepted={check.clean_accepted}
+                          label={check.label}
+                        />
+                      </td>
+                      <td>
+                        <DecisionCell
+                          score={check.poisoned_score}
+                          accepted={check.poisoned_accepted}
+                          label={check.label}
+                        />
+                      </td>
+                      <td>
+                        <span className={labStyles.decision}>
+                          <span className={labStyles.mono}>
+                            {check.score_delta === null
+                              ? 'No score'
+                              : formatDelta(check.score_delta)}
+                          </span>
+                          {check.decision_flipped && (
+                            <StatusBadge tone="danger">Flipped</StatusBadge>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

@@ -46,8 +46,7 @@
 }
 
 .feature input {
-  margin: 3px 0 0;
-  accent-color: var(--accent);
+  margin: 1px 0 0;
 }
 
 .feature > span {
@@ -73,6 +72,7 @@
 
 .cardHead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-3);
@@ -85,7 +85,8 @@
 
 .stats {
   display: flex;
-  gap: var(--space-7);
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-7);
 }
 
 .stat {
@@ -123,6 +124,10 @@
 
 .emptyAction {
   margin-top: var(--space-2);
+}
+
+.scroll {
+  overflow-x: auto;
 }
 
 .table {
@@ -167,4 +172,10 @@
 .notUsed {
   font: var(--caption);
   color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

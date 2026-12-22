@@ -1,0 +1,7 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 24px;
+  border-radius: var(--radius-xs);
+}

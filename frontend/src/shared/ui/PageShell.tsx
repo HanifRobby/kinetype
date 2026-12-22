@@ -15,6 +15,7 @@ export function PageShell({ headerMode, grid = false, wide = false, children }: 
       <Header mode={headerMode} />
 
       <main
+        id="main"
         className={[styles.main, grid && styles.grid, wide && styles.mainWide]
           .filter(Boolean)
           .join(' ')}

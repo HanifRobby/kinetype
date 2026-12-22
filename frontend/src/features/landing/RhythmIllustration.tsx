@@ -1,10 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import styles from './RhythmIllustration.module.css'
 
-const pixelsPerMillisecond = 0.8
-const keyColumnWidth = 96
-const keyColumnStep = 104
-const firstKeyOffset = 24
+const maxBarMilliseconds = 120
 
 const exampleKeys = [
   { letter: 'q', youMs: 92, usualLowMs: 70, usualHighMs: 110 },
@@ -14,8 +11,8 @@ const exampleKeys = [
   { letter: 'k', youMs: 84, usualLowMs: 66, usualHighMs: 104 },
 ]
 
-function toPixels(milliseconds: number) {
-  return `${Math.round(milliseconds * pixelsPerMillisecond)}px`
+function toPercent(milliseconds: number) {
+  return `${(milliseconds / maxBarMilliseconds) * 100}%`
 }
 
 export function RhythmIllustration() {
@@ -30,22 +27,18 @@ export function RhythmIllustration() {
       </div>
 
       <div className={styles.board}>
-        {exampleKeys.map((key, index) => (
-          <div
-            key={key.letter}
-            className={styles.key}
-            style={{ left: firstKeyOffset + index * keyColumnStep, width: keyColumnWidth }}
-          >
+        {exampleKeys.map((key) => (
+          <div key={key.letter} className={styles.key}>
             <span className={styles.letter}>{key.letter}</span>
             <div className={styles.track}>
               <div
                 className={styles.usual}
                 style={{
-                  left: toPixels(key.usualLowMs),
-                  width: toPixels(key.usualHighMs - key.usualLowMs),
+                  left: toPercent(key.usualLowMs),
+                  width: toPercent(key.usualHighMs - key.usualLowMs),
                 }}
               />
-              <div className={styles.you} style={{ width: toPixels(key.youMs) }} />
+              <div className={styles.you} style={{ width: toPercent(key.youMs) }} />
             </div>
             <span className={styles.value}>{key.youMs} ms</span>
           </div>

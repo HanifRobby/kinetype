@@ -79,6 +79,9 @@
 }
 
 .secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   border-radius: var(--radius-xs);
   font-size: 14px;
   color: var(--accent-ink);

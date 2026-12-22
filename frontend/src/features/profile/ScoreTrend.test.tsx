@@ -24,6 +24,13 @@ describe('ScoreTrend', () => {
     )
 
     expect(container.innerHTML).not.toContain('NaN')
-    expect(screen.getByText('Threshold 0.70')).toBeInTheDocument()
+    expect(screen.queryByText('Threshold 0.70')).not.toBeInTheDocument()
+
+    const thresholdLabel = screen.getByText('0.70')
+    const axis = container.querySelector('line[x2]')
+    const plotRight = Number(axis?.getAttribute('x2'))
+    const labelX = Number(thresholdLabel.getAttribute('x'))
+
+    expect(labelX).toBeGreaterThan(plotRight)
   })
 })

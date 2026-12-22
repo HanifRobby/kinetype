@@ -112,32 +112,34 @@ function Disagreements({ replay }: { replay: LabReplay }) {
   }
 
   return (
-    <table className={styles.table} aria-labelledby="lab-disagree">
-      <thead>
-        <tr>
-          <th>Check</th>
-          {replay.methods.map((method) => (
-            <th key={method.name}>{methodFields[method.name].label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <td>{formatDateTime(row.created_at)}</td>
-            {replay.methods.map((method) => {
-              const attempt = method.attempts.find((item) => item.id === row.id)
-
-              return (
-                <td key={method.name}>
-                  <Decision score={attempt?.score ?? null} accepted={attempt?.accepted ?? null} />
-                </td>
-              )
-            })}
+    <div className={styles.scroll}>
+      <table className={styles.table} aria-labelledby="lab-disagree">
+        <thead>
+          <tr>
+            <th>Check</th>
+            {replay.methods.map((method) => (
+              <th key={method.name}>{methodFields[method.name].label}</th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td>{formatDateTime(row.created_at)}</td>
+              {replay.methods.map((method) => {
+                const attempt = method.attempts.find((item) => item.id === row.id)
+
+                return (
+                  <td key={method.name}>
+                    <Decision score={attempt?.score ?? null} accepted={attempt?.accepted ?? null} />
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

@@ -29,28 +29,30 @@ export function ChangedDecisions({ attempts }: { attempts: AttemptReplay[] }) {
       {attempts.length === 0 ? (
         <p className={styles.muted}>No decision changes with these settings.</p>
       ) : (
-        <table className={styles.table} aria-labelledby="lab-changed">
-          <thead>
-            <tr>
-              <th>Check</th>
-              <th>Default</th>
-              <th>Lab</th>
-            </tr>
-          </thead>
-          <tbody>
-            {attempts.map((attempt) => (
-              <tr key={attempt.id}>
-                <td>{formatDateTime(attempt.created_at)}</td>
-                <td>
-                  <Decision score={attempt.original_score} accepted={attempt.original_accepted} />
-                </td>
-                <td>
-                  <Decision score={attempt.new_score} accepted={attempt.new_accepted} />
-                </td>
+        <div className={styles.scroll}>
+          <table className={styles.table} aria-labelledby="lab-changed">
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Default</th>
+                <th>Lab</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {attempts.map((attempt) => (
+                <tr key={attempt.id}>
+                  <td>{formatDateTime(attempt.created_at)}</td>
+                  <td>
+                    <Decision score={attempt.original_score} accepted={attempt.original_accepted} />
+                  </td>
+                  <td>
+                    <Decision score={attempt.new_score} accepted={attempt.new_accepted} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Card>
   )

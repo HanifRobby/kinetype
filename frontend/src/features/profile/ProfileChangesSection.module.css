@@ -12,6 +12,10 @@
   font: var(--title-sm);
 }
 
+.scroll {
+  overflow-x: auto;
+}
+
 .table {
   composes: table from '../../shared/ui/Table.module.css';
 }

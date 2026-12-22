@@ -5,7 +5,7 @@ import styles from './ScoreTrend.module.css'
 
 const width = 1000
 const height = 200
-const plot = { left: 40, right: 16, top: 12, bottom: 28 }
+const plot = { left: 40, right: 56, top: 12, bottom: 28 }
 const plotWidth = width - plot.left - plot.right
 const plotHeight = height - plot.top - plot.bottom
 const markRadius = 5
@@ -123,8 +123,8 @@ export function ScoreTrend({
           y2={thresholdY}
           className={styles.threshold}
         />
-        <text x={width - plot.right} y={thresholdY - 6} className={styles.thresholdLabel}>
-          Threshold {threshold.toFixed(2)}
+        <text x={width - plot.right + 22} y={thresholdY} className={styles.thresholdLabel}>
+          {threshold.toFixed(2)}
         </text>
 
         <text x={plot.left} y={height - 6} className={styles.dateLabel}>
@@ -162,37 +162,39 @@ export function ScoreTrend({
         })}
       </svg>
 
-      <table className={styles.visuallyHidden}>
-        <caption>Score of each check over time</caption>
-        <thead>
-          <tr>
-            <th scope="col">Check</th>
-            <th scope="col">Score</th>
-            <th scope="col">Result</th>
-            <th scope="col">Tags</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.id}>
-              <td>
-                <button
-                  type="button"
-                  aria-current={point.id === selectedId ? 'true' : undefined}
-                  onClick={() => onSelect(point.id)}
-                  onFocus={() => setFocusedId(point.id)}
-                  onBlur={() => setFocusedId(null)}
-                >
-                  Show check from {formatDateTime(point.created_at)}
-                </button>
-              </td>
-              <td>{point.score.toFixed(2)}</td>
-              <td>{resultLabel(point)}</td>
-              <td>{point.tags.join(', ')}</td>
+      <div className={styles.visuallyHidden}>
+        <table>
+          <caption>Score of each check over time</caption>
+          <thead>
+            <tr>
+              <th scope="col">Check</th>
+              <th scope="col">Score</th>
+              <th scope="col">Result</th>
+              <th scope="col">Tags</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.id}>
+                <td>
+                  <button
+                    type="button"
+                    aria-current={point.id === selectedId ? 'true' : undefined}
+                    onClick={() => onSelect(point.id)}
+                    onFocus={() => setFocusedId(point.id)}
+                    onBlur={() => setFocusedId(null)}
+                  >
+                    Show check from {formatDateTime(point.created_at)}
+                  </button>
+                </td>
+                <td>{point.score.toFixed(2)}</td>
+                <td>{resultLabel(point)}</td>
+                <td>{point.tags.join(', ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

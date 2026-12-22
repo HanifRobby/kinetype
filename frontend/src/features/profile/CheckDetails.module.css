@@ -24,12 +24,17 @@
 
 .when {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-4);
   font-size: 13px;
   color: var(--ink-muted);
 }
 
 .inspect {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   border-radius: var(--radius-xs);
 }
 
