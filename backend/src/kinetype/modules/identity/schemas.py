@@ -2,6 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from kinetype.settings import INVITE_CODE_MAX_LENGTH
 from kinetype.web_session import SessionStage
 
 
@@ -11,7 +12,7 @@ class Credentials(BaseModel):
 
 
 class RegistrationCredentials(Credentials):
-    invite_code: str | None = Field(default=None, max_length=128)
+    invite_code: str | None = Field(default=None, max_length=INVITE_CODE_MAX_LENGTH)
 
 
 class SessionView(BaseModel):

@@ -66,3 +66,8 @@ def test_empty_invite_code_is_unset(monkeypatch):
 def test_public_mode_requires_an_invite_code():
     with pytest.raises(ValidationError):
         Settings(secret_key=PUBLIC_KEY, public=True)
+
+
+def test_invite_code_that_no_one_can_submit_is_refused():
+    with pytest.raises(ValidationError):
+        Settings(secret_key="test", invite_code="x" * 129)

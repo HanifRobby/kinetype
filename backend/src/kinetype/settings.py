@@ -6,6 +6,7 @@ from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PUBLIC_KEY_LENGTH = 32
+INVITE_CODE_MAX_LENGTH = 128
 PLACEHOLDER_KEYS = {"change-me", "ci-only-not-secret", "test", "migration-test"}
 
 
@@ -21,10 +22,10 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./kinetype.db"
     frontend_dist: Path | None = None
     public: bool = False
-    invite_code: str | None = None
+    invite_code: str | None = Field(default=None, max_length=INVITE_CODE_MAX_LENGTH)
 
     @model_validator(mode="after")
-    def require_own_key_in_public(self) -> Self:
+    def require_own_secrets_in_public(self) -> Self:
         if self.public and (
             len(self.secret_key) < PUBLIC_KEY_LENGTH or self.secret_key in PLACEHOLDER_KEYS
         ):

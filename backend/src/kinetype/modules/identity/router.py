@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api", tags=["identity"])
 def register(
     credentials: RegistrationCredentials, request: Request, db: DbSessionDep
 ) -> LoginResult:
-    invite_code = request.app.state.settings.invite_code
+    invite_code = request.app.state.invite_code
     if invite_code and (
         credentials.invite_code is None
         or not compare_digest(credentials.invite_code.encode(), invite_code.encode())
@@ -73,12 +73,12 @@ def read_session(request: Request, db: DbSessionDep) -> SessionView:
             stage=SessionStage.ANONYMOUS,
             username=None,
             enrolled=False,
-            registration_requires_invite=bool(request.app.state.settings.invite_code),
+            registration_requires_invite=bool(request.app.state.invite_code),
         )
 
     return SessionView(
         stage=current_stage(request),
         username=user.username,
         enrolled=service.is_enrolled(user),
-        registration_requires_invite=bool(request.app.state.settings.invite_code),
+        registration_requires_invite=bool(request.app.state.invite_code),
     )
