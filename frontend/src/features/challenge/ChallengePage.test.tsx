@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, ChallengeOutcome, SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { RequireStage } from '../../app/RequireStage'
 import { ChallengePage } from './ChallengePage'
 
 const passwordSession: SessionView = { stage: 'password_ok', username: 'ana', enrolled: true }
@@ -26,16 +27,30 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
 
-function sentence(text: string, attemptsLeft = 3) {
-  return { sentence_id: 1, text, max_typos: 5, attempts_left: attemptsLeft }
+function sentence(text: string, attemptsLeft = 3, waitSeconds = 0) {
+  return {
+    sentence_id: 1,
+    text,
+    max_typos: 5,
+    attempts_left: attemptsLeft,
+    wait_seconds: waitSeconds,
+  }
 }
 
 function outcome(
   status: ChallengeOutcome['status'],
   attemptsLeft: number,
   attempt: AttemptResult | null,
+  waitSeconds = 0,
+  attemptId = attempt?.id ?? null,
 ) {
-  return { status, attempts_left: attemptsLeft, result: attempt }
+  return {
+    status,
+    attempts_left: attemptsLeft,
+    wait_seconds: waitSeconds,
+    attempt_id: attemptId,
+    result: attempt,
+  }
 }
 
 function LocationProbe() {
@@ -80,7 +95,9 @@ function renderChallenge({
     <MemoryRouter initialEntries={['/challenge']}>
       <SessionProvider>
         <Routes>
-          <Route path="/challenge" element={<ChallengePage />} />
+          <Route element={<RequireStage stage="password_ok" />}>
+            <Route path="/challenge" element={<ChallengePage />} />
+          </Route>
           <Route path="/result/:attemptId" element={<LocationProbe />} />
           <Route path="/sign-in" element={<LocationProbe />} />
         </Routes>
@@ -108,6 +125,65 @@ function verify() {
 }
 
 describe('ChallengePage', () => {
+  it('shows the wait and keeps verify off while checks are paused', async () => {
+    renderChallenge({ sentences: [jsonResponse(sentence('the cat', 0, 290))] })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+
+    expect(
+      screen.getByText('Checks are paused for this account. Try again in 5 minutes.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
+    expect(screen.queryByText('Attempt 3 of 3')).toBeNull()
+  })
+
+  it('loads a new sentence when the wait is over', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat', 0, 1)), jsonResponse(sentence('a dog'))],
+    })
+    expect(await screen.findByText(/Checks are paused/)).toBeInTheDocument()
+
+    await waitFor(() => expect(screen.queryByText(/Checks are paused/)).toBeNull(), {
+      timeout: 3000,
+    })
+    typeSentence(await typingInput(), 'a dog')
+
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled()
+  })
+
+  it('reloads the sentence to show the wait when checks became paused', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat')), jsonResponse(sentence('a dog', 0, 60))],
+      submits: [
+        jsonResponse({ detail: 'Checks are paused for this account. Try again later.' }, 429),
+      ],
+    })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+    verify()
+
+    expect(
+      await screen.findByText('Checks are paused for this account. Try again in 1 minute.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
+  })
+
+  it('rejected without details goes to the result with the attempt id', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat'))],
+      submits: [jsonResponse(outcome('rejected', 2, null, 0, 9))],
+    })
+    const input = await typingInput()
+
+    typeSentence(input, 'the cat')
+    verify()
+
+    expect(await screen.findByText('Now at /result/9')).toBeInTheDocument()
+    expect(screen.getByText('State {"result":null,"attemptsLeft":2}')).toBeInTheDocument()
+  })
+
   it('shows the sentence, attempt pips and a live typo counter', async () => {
     renderChallenge({ sentences: [jsonResponse(sentence('the cat', 2))] })
     const input = await typingInput()
@@ -185,7 +261,7 @@ describe('ChallengePage', () => {
   it('locked out sends user to sign in with message', async () => {
     const fetchMock = renderChallenge({
       sentences: [jsonResponse(sentence('the cat', 1))],
-      submits: [jsonResponse(outcome('locked_out', 0, { ...result, accepted: false }))],
+      submits: [jsonResponse(outcome('locked_out', 0, { ...result, accepted: false }, 60))],
       sessionAfterSubmit: anonymousSession,
     })
     const input = await typingInput()
@@ -195,10 +271,10 @@ describe('ChallengePage', () => {
 
     expect(await screen.findByText('Now at /sign-in')).toBeInTheDocument()
     expect(
-      screen.getByText('State {"message":"Too many attempts. Sign in again."}'),
+      screen.getByText('State {"message":"Too many attempts. Sign in again in 1 minute."}'),
     ).toBeInTheDocument()
     const paths = fetchMock.mock.calls.map(([path]) => path)
-    expect(paths.filter((path) => path === '/api/session')).toHaveLength(2)
+    expect(paths.filter((path) => path === '/api/session')).toHaveLength(1)
   })
 
   it('too many typos shows an alert and keeps the same sentence', async () => {

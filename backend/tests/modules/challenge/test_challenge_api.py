@@ -1,11 +1,19 @@
 from collections import Counter
 
 import pytest
-from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
+from conftest import (
+    RHYTHM_MS,
+    enroll_one,
+    register_and_enroll,
+    register_and_login,
+    submission_for,
+)
+from fastapi.testclient import TestClient
 from sqlmodel import Session
 from typing_factory import typed_events_for
 
 from kinetype.modules.challenge import service as challenge_service
+from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, max_typos_for
 from kinetype.modules.samples import service as samples_service
 
@@ -50,7 +58,7 @@ def test_challenge_sentence_is_not_an_enrollment_sentence(client):
 
     assert challenge["sentence_id"] not in enrollment_ids
     assert challenge["max_typos"] == max_typos_for(challenge["text"], TYPO_RATIO)
-    assert challenge["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS
+    assert challenge["attempts_left"] == check_limits_service.MAX_TRIES
 
 
 def test_same_rhythm_is_verified(client):
@@ -62,7 +70,7 @@ def test_same_rhythm_is_verified(client):
     assert response.status_code == 200
     outcome = response.json()
     assert outcome["status"] == "verified"
-    assert outcome["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS
+    assert outcome["attempts_left"] == check_limits_service.MAX_TRIES
     result = outcome["result"]
     assert result["accepted"] is True
     assert result["label"] == "owner"
@@ -89,7 +97,7 @@ def test_different_rhythm_is_rejected_with_attempts_left(client):
 
     outcome = response.json()
     assert outcome["status"] == "rejected"
-    assert outcome["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS - 1
+    assert outcome["attempts_left"] == check_limits_service.MAX_TRIES - 1
     assert outcome["result"]["accepted"] is False
     assert outcome["result"]["score"] < outcome["result"]["threshold"]
     assert client.get("/api/session").json()["stage"] == "password_ok"
@@ -100,7 +108,7 @@ def test_third_rejection_locks_out_and_clears_session(client):
     enroll_and_login_again(client)
     outcomes = [
         post_new_challenge(client, seed, 2 * RHYTHM_MS)
-        for seed in range(challenge_service.MAX_FAILED_ATTEMPTS)
+        for seed in range(check_limits_service.MAX_TRIES)
     ]
     challenge = client.get("/api/challenge")
 
@@ -109,6 +117,39 @@ def test_third_rejection_locks_out_and_clears_session(client):
     assert outcomes[-1]["result"]["accepted"] is False
     assert client.get("/api/session").json()["stage"] == "anonymous"
     assert challenge.status_code == 401
+    assert len(stored_attempts(client)) == 3
+
+
+def sign_in_again(client) -> None:
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+
+
+def test_new_sign_in_keeps_the_failed_count(client):
+    enroll_and_login_again(client)
+    post_new_challenge(client, 1, 2 * RHYTHM_MS)
+    post_new_challenge(client, 2, 2 * RHYTHM_MS)
+
+    client.post("/api/logout")
+    sign_in_again(client)
+    outcome = post_new_challenge(client, 3, 2 * RHYTHM_MS)
+
+    assert outcome["status"] == "locked_out"
+    assert outcome["wait_seconds"] == 60
+
+
+def test_after_lock_out_the_challenge_shows_the_wait_and_refuses_checks(client):
+    enroll_and_login_again(client)
+    for seed in range(check_limits_service.MAX_TRIES):
+        post_new_challenge(client, seed, 2 * RHYTHM_MS)
+
+    sign_in_again(client)
+    challenge = client.get("/api/challenge").json()
+    refused = client.post("/api/challenge", json=submission_for(challenge, 9))
+
+    assert challenge["attempts_left"] == 0
+    assert 0 < challenge["wait_seconds"] <= 60
+    assert refused.status_code == 429
+    assert refused.json()["detail"] == "Checks are paused for this account. Try again later."
     assert len(stored_attempts(client)) == 3
 
 
@@ -123,7 +164,9 @@ def test_too_many_typos_does_not_count_as_attempt(client):
     assert response.status_code == 200
     assert response.json() == {
         "status": "too_many_typos",
-        "attempts_left": challenge_service.MAX_FAILED_ATTEMPTS,
+        "attempts_left": check_limits_service.MAX_TRIES,
+        "wait_seconds": 0,
+        "attempt_id": None,
         "result": None,
     }
     assert challenge_samples(client) == []
@@ -147,7 +190,9 @@ def test_not_enough_data_counts_as_attempt_and_is_not_stored(client):
 
     assert outcome == {
         "status": "not_enough_data",
-        "attempts_left": challenge_service.MAX_FAILED_ATTEMPTS - 1,
+        "attempts_left": check_limits_service.MAX_TRIES - 1,
+        "wait_seconds": 0,
+        "attempt_id": None,
         "result": None,
     }
     assert challenge_samples(client) == []
@@ -162,7 +207,13 @@ def test_third_not_enough_data_locks_out(client):
 
     outcome = post_too_little_data(client)
 
-    assert outcome == {"status": "locked_out", "attempts_left": 0, "result": None}
+    assert outcome == {
+        "status": "locked_out",
+        "attempts_left": 0,
+        "wait_seconds": 60,
+        "attempt_id": None,
+        "result": None,
+    }
     assert client.get("/api/session").json()["stage"] == "anonymous"
 
 
@@ -235,9 +286,9 @@ def test_verified_challenge_resets_failed_attempts(client):
     rejected = post_new_challenge(client, 4, 2 * RHYTHM_MS)
 
     assert verified["status"] == "verified"
-    assert verified["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS
+    assert verified["attempts_left"] == check_limits_service.MAX_TRIES
     assert rejected["status"] == "rejected"
-    assert rejected["attempts_left"] == challenge_service.MAX_FAILED_ATTEMPTS - 1
+    assert rejected["attempts_left"] == check_limits_service.MAX_TRIES - 1
 
 
 def test_stored_outcome_cannot_be_submitted_twice(client):
@@ -415,3 +466,62 @@ def test_stored_timings_with_many_unscored_keys_are_refused(client):
     detail = refused_check(client, first, submission["events"] + shifts)
 
     assert detail == "These key timings were already sent."
+
+
+def test_refused_key_presses_do_not_use_a_try(client):
+    enroll_and_login_again(client)
+    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    challenge = challenge_not_covered_by(client, typed)
+    submission = {
+        "sentence_id": challenge["sentence_id"],
+        "typed_text": challenge["text"],
+        "events": typed_events_for(typed, RHYTHM_MS, 999),
+    }
+
+    assert client.post("/api/challenge", json=submission).status_code == 422
+    assert client.get("/api/challenge").json()["attempts_left"] == check_limits_service.MAX_TRIES
+
+
+def test_during_a_wait_every_check_gets_the_same_answer(client):
+    enroll_and_login_again(client)
+    for seed in range(check_limits_service.MAX_TRIES):
+        post_new_challenge(client, seed, 2 * RHYTHM_MS)
+
+    sign_in_again(client)
+    challenge = client.get("/api/challenge").json()
+    typed, events = stored_events(client, "challenge")[0]
+    submissions = [
+        submission_for(challenge, 9),
+        {**submission_for(challenge, 9), "typed_text": "x" * len(challenge["text"])},
+        {**submission_for(challenge, 9), "events": []},
+        {"sentence_id": challenge["sentence_id"], "typed_text": typed, "events": events},
+    ]
+    answers = [client.post("/api/challenge", json=submission) for submission in submissions]
+
+    assert {answer.status_code for answer in answers} == {429}
+    assert len({answer.text for answer in answers}) == 1
+
+
+def test_profile_reset_and_new_enrollment_keep_the_failed_count(client):
+    register_and_enroll(client)
+    other_browser = TestClient(client.app)
+    other_browser.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    for seed in range(2):
+        post_new_challenge(other_browser, seed, 2 * RHYTHM_MS)
+
+    assert client.delete("/api/enroll").status_code == 204
+    for seed in range(20, 25):
+        enroll_one(client, seed)
+
+    assert client.get("/api/challenge").json()["attempts_left"] == 1
+
+
+def test_people_without_the_password_cannot_cause_a_wait(client):
+    enroll_and_login_again(client)
+    stranger = TestClient(client.app)
+    for _ in range(check_limits_service.MAX_TRIES + 1):
+        stranger.post("/api/login", json={"username": "nadia", "password": "wrong password"})
+        stranger.post("/api/challenge", json={"sentence_id": 1, "typed_text": "", "events": []})
+
+    challenge = client.get("/api/challenge").json()
+    assert (challenge["attempts_left"], challenge["wait_seconds"]) == (3, 0)

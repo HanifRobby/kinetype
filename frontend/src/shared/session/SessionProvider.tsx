@@ -17,6 +17,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession(await loadSession())
   }, [])
 
+  const forget = useCallback(() => setSession(anonymousSession), [])
+
   const signOut = useCallback(async () => {
     await apiRequest('/api/logout', { method: 'POST' }).catch(() => undefined)
     setSession(anonymousSession)
@@ -37,8 +39,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [navigate])
 
   const value = useMemo(
-    () => ({ session, loading, refresh, signOut }),
-    [session, loading, refresh, signOut],
+    () => ({ session, loading, refresh, signOut, forget }),
+    [session, loading, refresh, signOut, forget],
   )
 
   return <SessionContext value={value}>{children}</SessionContext>

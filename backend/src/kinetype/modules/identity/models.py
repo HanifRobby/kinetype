@@ -13,4 +13,5 @@ class User(SQLModel, table=True):
     password_hash: str
     threshold: float | None = None
     learn_from_verified: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    session_version: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
     created_at: datetime = Field(default_factory=utc_now, sa_type=UtcDateTime)

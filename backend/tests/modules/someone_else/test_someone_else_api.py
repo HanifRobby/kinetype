@@ -1,7 +1,7 @@
 from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
 from sqlmodel import Session
 
-from kinetype.modules.challenge import service as challenge_service
+from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 
@@ -34,8 +34,7 @@ def test_attempts_are_labelled_and_never_lock_out_or_change_the_owner(client):
     before = owner_state(client)
 
     outcomes = [
-        try_once(client, seed, 2 * RHYTHM_MS)
-        for seed in range(challenge_service.MAX_FAILED_ATTEMPTS + 1)
+        try_once(client, seed, 2 * RHYTHM_MS) for seed in range(check_limits_service.MAX_TRIES + 1)
     ]
 
     assert [outcome["status"] for outcome in outcomes] == ["rejected"] * 4

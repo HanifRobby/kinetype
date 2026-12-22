@@ -2,12 +2,17 @@ from enum import StrEnum
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlmodel import Session
+
+from kinetype.database import DbSessionDep
+from kinetype.modules.identity import service as identity_service
+from kinetype.modules.identity.models import User
 
 STAGE_KEY = "stage"
 USER_ID_KEY = "user_id"
+SESSION_VERSION_KEY = "session_version"
 CHALLENGE_SENTENCE_KEY = "challenge_sentence_id"
 SOMEONE_ELSE_SENTENCE_KEY = "someone_else_sentence_id"
-FAILED_ATTEMPTS_KEY = "failed_attempts"
 
 
 class SessionStage(StrEnum):
@@ -20,10 +25,11 @@ def current_stage(request: Request) -> SessionStage:
     return SessionStage(request.session.get(STAGE_KEY, SessionStage.ANONYMOUS))
 
 
-def start_password_session(request: Request, user_id: int) -> None:
+def start_password_session(request: Request, user: User) -> None:
     request.session.clear()
     request.session[STAGE_KEY] = SessionStage.PASSWORD_OK.value
-    request.session[USER_ID_KEY] = user_id
+    request.session[USER_ID_KEY] = user.id
+    request.session[SESSION_VERSION_KEY] = user.session_version
 
 
 def session_user_id(request: Request) -> int | None:
@@ -32,11 +38,28 @@ def session_user_id(request: Request) -> int | None:
 
 def mark_verified(request: Request) -> None:
     request.session[STAGE_KEY] = SessionStage.VERIFIED.value
-    request.session.pop(FAILED_ATTEMPTS_KEY, None)
 
 
 def clear_session(request: Request) -> None:
     request.session.clear()
+
+
+def current_user(request: Request, db: Session) -> User | None:
+    user_id = session_user_id(request)
+    user = None if user_id is None else identity_service.find_user(db, user_id)
+    if user is None or user.session_version != request.session.get(SESSION_VERSION_KEY):
+        clear_session(request)
+        return None
+
+    return user
+
+
+def end_all_sessions(request: Request, db: Session) -> None:
+    user = current_user(request, db)
+    if user is not None:
+        identity_service.next_session_version(db, user.id)
+
+    clear_session(request)
 
 
 def remember_challenge_sentence(
@@ -53,29 +76,19 @@ def issued_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KE
     return request.session.get(key)
 
 
-def failed_attempts(request: Request) -> int:
-    return request.session.get(FAILED_ATTEMPTS_KEY, 0)
-
-
-def record_failed_attempt(request: Request) -> int:
-    count = failed_attempts(request) + 1
-    request.session[FAILED_ATTEMPTS_KEY] = count
-    return count
-
-
-def require_user_in_stages(request: Request, allowed_stages: set[SessionStage]) -> int:
-    if current_stage(request) not in allowed_stages:
+def require_user_in_stages(request: Request, db: Session, allowed_stages: set[SessionStage]) -> int:
+    if current_stage(request) not in allowed_stages or current_user(request, db) is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
 
     return request.session[USER_ID_KEY]
 
 
-def get_password_user_id(request: Request) -> int:
-    return require_user_in_stages(request, {SessionStage.PASSWORD_OK, SessionStage.VERIFIED})
+def get_password_user_id(request: Request, db: DbSessionDep) -> int:
+    return require_user_in_stages(request, db, {SessionStage.PASSWORD_OK, SessionStage.VERIFIED})
 
 
-def get_verified_user_id(request: Request) -> int:
-    return require_user_in_stages(request, {SessionStage.VERIFIED})
+def get_verified_user_id(request: Request, db: DbSessionDep) -> int:
+    return require_user_in_stages(request, db, {SessionStage.VERIFIED})
 
 
 PasswordUserIdDep = Annotated[int, Depends(get_password_user_id)]

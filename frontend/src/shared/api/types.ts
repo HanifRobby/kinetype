@@ -47,6 +47,7 @@ export type IssuedSentence = {
 
 export type ChallengeSentence = IssuedSentence & {
   attempts_left: number
+  wait_seconds: number
 }
 
 export type Verdict = 'accepted' | 'rejected' | 'too_many_typos' | 'not_enough_data'
@@ -76,6 +77,8 @@ export type AttemptResult = {
 export type ChallengeOutcome = {
   status: 'verified' | 'rejected' | 'locked_out' | 'too_many_typos' | 'not_enough_data'
   attempts_left: number
+  wait_seconds: number
+  attempt_id: number | null
   result: AttemptResult | null
 }
 

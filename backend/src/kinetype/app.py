@@ -25,10 +25,13 @@ MAX_BODY_SIZE = 1_000_000
 metadata = SQLModel.metadata
 
 
-def prepare_database(engine: Engine) -> None:
-    run_migrations(engine)
-    with Session(engine) as db:
-        sentences_service.seed_sentences(db)
+def prepare_database(engine: Engine) -> bool:
+    schema_is_known = run_migrations(engine)
+    if schema_is_known:
+        with Session(engine) as db:
+            sentences_service.seed_sentences(db)
+
+    return schema_is_known
 
 
 @asynccontextmanager
@@ -41,9 +44,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
-    app = FastAPI(title="KineType", lifespan=lifespan, max_body_size=MAX_BODY_SIZE)
+    docs_off = {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(
+        title="KineType",
+        lifespan=lifespan,
+        max_body_size=MAX_BODY_SIZE,
+        **(docs_off if settings.public else {}),
+    )
     app.state.engine = build_engine(settings.database_url)
-    app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax")
+    app.state.public = settings.public
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,
+        same_site="lax",
+        https_only=settings.public,
+    )
     app.middleware("http")(refuse_other_origins)
 
     app.include_router(identity_router)

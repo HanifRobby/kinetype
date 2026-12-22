@@ -1,26 +1,38 @@
 from fastapi import APIRouter, Request
+from sqlmodel import Session
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.challenge import service
-from kinetype.modules.challenge.schemas import ChallengeOutcome, ChallengeSentence
+from kinetype.modules.challenge.schemas import AttemptResult, ChallengeOutcome, ChallengeSentence
+from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.web_errors import typing_check_errors
 from kinetype.web_session import (
     PasswordUserIdDep,
+    SessionStage,
     clear_session,
-    failed_attempts,
+    current_stage,
     forget_challenge_sentence,
     issued_challenge_sentence,
     mark_verified,
-    record_failed_attempt,
     remember_challenge_sentence,
 )
 
 router = APIRouter(prefix="/api/challenge", tags=["challenge"])
 
 
-def attempts_left(request: Request) -> int:
-    return service.MAX_FAILED_ATTEMPTS - failed_attempts(request)
+def outcome_for(
+    request: Request, db: Session, user_id: int, status: str, result: AttemptResult | None
+) -> ChallengeOutcome:
+    tries = check_limits_service.try_state(db, user_id)
+    hidden = request.app.state.public and current_stage(request) != SessionStage.VERIFIED
+    return ChallengeOutcome(
+        status=status,
+        attempts_left=tries.attempts_left,
+        wait_seconds=tries.wait_seconds,
+        attempt_id=None if result is None else result.id,
+        result=None if hidden else result,
+    )
 
 
 @router.get("")
@@ -28,7 +40,9 @@ def read_challenge(
     request: Request, user_id: PasswordUserIdDep, db: DbSessionDep
 ) -> ChallengeSentence:
     with typing_check_errors():
-        challenge = service.issue_challenge(db, user_id, attempts_left(request))
+        challenge = service.issue_challenge(
+            db, user_id, check_limits_service.try_state(db, user_id)
+        )
 
     remember_challenge_sentence(request, challenge.sentence_id)
     return challenge
@@ -40,7 +54,7 @@ def submit_challenge(
 ) -> ChallengeOutcome:
     with typing_check_errors():
         verdict, result = service.check_attempt(
-            db, user_id, submission, issued_challenge_sentence(request)
+            db, user_id, submission, issued_challenge_sentence(request), count_try=True
         )
 
     if verdict != "too_many_typos":
@@ -48,15 +62,11 @@ def submit_challenge(
 
     if verdict == "accepted":
         mark_verified(request)
-        return ChallengeOutcome(
-            status="verified", attempts_left=attempts_left(request), result=result
-        )
+        return outcome_for(request, db, user_id, "verified", result)
 
-    if verdict in {"rejected", "not_enough_data"}:
-        if record_failed_attempt(request) >= service.MAX_FAILED_ATTEMPTS:
-            clear_session(request)
-            return ChallengeOutcome(status="locked_out", attempts_left=0, result=result)
+    tries = check_limits_service.try_state(db, user_id)
+    if verdict != "too_many_typos" and tries.wait_seconds:
+        clear_session(request)
+        return outcome_for(request, db, user_id, "locked_out", result)
 
-        return ChallengeOutcome(status=verdict, attempts_left=attempts_left(request), result=result)
-
-    return ChallengeOutcome(status=verdict, attempts_left=attempts_left(request), result=None)
+    return outcome_for(request, db, user_id, verdict, result)

@@ -89,6 +89,8 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
         restart(error.detail)
+      } else if (error instanceof ApiError && error.status === 429) {
+        retryLoad()
       } else {
         setAlertMessage(genericErrorMessage)
       }

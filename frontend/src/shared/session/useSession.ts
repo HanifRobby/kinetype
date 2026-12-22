@@ -6,6 +6,7 @@ export type SessionContextValue = {
   loading: boolean
   refresh: () => Promise<void>
   signOut: () => Promise<void>
+  forget: () => void
 }
 
 export const anonymousSession: SessionView = { stage: 'anonymous', username: null, enrolled: false }
