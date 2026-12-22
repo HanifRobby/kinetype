@@ -1,0 +1,30 @@
+.skipLink {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 100;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skipLink:focus {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  min-height: var(--control-md);
+  padding: 0 var(--space-4);
+  overflow: visible;
+  clip-path: none;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  font: var(--label);
+  text-decoration: none;
+  box-shadow: var(--focus-ring);
+}

@@ -60,6 +60,35 @@ describe('LandingPage', () => {
     expect(screen.getByText(setupNote)).toBeInTheDocument()
   })
 
+  it('shows the invite setup note when registration requires an invite code', async () => {
+    renderLanding('anonymous', { requiresInvite: true })
+    await screen.findByRole('link', { name: 'Get started' })
+
+    expect(
+      screen.getByText(
+        'You need an invite code to create an account. Setup takes about 3 minutes.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(setupNote)).not.toBeInTheDocument()
+  })
+
+  it('uses shared storage copy and links to the privacy page', async () => {
+    renderLanding('anonymous')
+    await screen.findByRole('link', { name: 'Get started' })
+
+    expect(
+      screen.getByText(
+        'Key timings and the sentences you type, on the server that runs this site. Your password is hashed with Argon2. The data is not shared.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/server you run/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nothing is sent anywhere else/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'How your data is used' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    )
+  })
+
   it('shows no setup note once the typing check is passed', async () => {
     renderLanding('verified')
     await screen.findByRole('link', { name: 'Go to your profile' })

@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 type StubOptions = {
   username?: string
   enrolled?: boolean
+  requiresInvite?: boolean
   isPublic?: boolean
   profileStatus?: number
   profileResponses?: Array<Promise<Response>>
@@ -24,6 +25,7 @@ export function stubApi(
   {
     username = 'nadia',
     enrolled = true,
+    requiresInvite = false,
     isPublic = false,
     profileStatus = 200,
     profileResponses = [],
@@ -42,6 +44,7 @@ export function stubApi(
         stage: currentStage,
         username: currentStage === 'anonymous' ? null : username,
         enrolled: hasProfile,
+        registration_requires_invite: requiresInvite,
         public: isPublic,
       })
     }

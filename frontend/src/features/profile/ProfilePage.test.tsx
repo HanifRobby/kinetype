@@ -238,9 +238,11 @@ describe('ProfilePage', () => {
   it('shows the profile stats and the practice check link', async () => {
     renderProfile()
 
-    expect(await screen.findByText('0.71')).toBeInTheDocument()
+    expect(await screen.findByText('Built from 5 sentences on 8 Dec 2026.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
-    expect(screen.getByText('Built from 5 sentences on 8 Dec 2026.')).toBeInTheDocument()
+    expect(
+      within(screen.getAllByText('Threshold')[0].closest('div')!).getByText('0.71'),
+    ).toBeInTheDocument()
     expect(screen.getByText('312')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Run a practice check' })).toHaveAttribute(
       'href',

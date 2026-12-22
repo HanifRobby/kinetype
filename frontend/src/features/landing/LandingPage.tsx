@@ -46,7 +46,12 @@ const pairs = [
   { pair: 'a→n', youMs: 117, usualMs: 120, note: 'Typical', slower: false },
 ]
 
-function setupNote(verified: boolean, pending: boolean, enrolled: boolean) {
+function setupNote(
+  verified: boolean,
+  pending: boolean,
+  enrolled: boolean,
+  requiresInvite: boolean,
+) {
   if (verified) {
     return null
   }
@@ -57,18 +62,22 @@ function setupNote(verified: boolean, pending: boolean, enrolled: boolean) {
       : 'Takes about 3 minutes to set up.'
   }
 
-  return 'Takes about 3 minutes to set up. Works with any physical keyboard.'
+  return requiresInvite
+    ? 'You need an invite code to create an account. Setup takes about 3 minutes.'
+    : 'Takes about 3 minutes to set up. Works with any physical keyboard.'
 }
 
 export function LandingPage() {
   const { session, loading, verified, pending, signedInPath } = useSession()
-  const note = loading ? null : setupNote(verified, pending, session.enrolled)
+  const note = loading
+    ? null
+    : setupNote(verified, pending, session.enrolled, session.registration_requires_invite)
 
   return (
     <div className={styles.page}>
       <Header mode="public" />
 
-      <main>
+      <main id="main">
         <section className={`${styles.wide} ${styles.hero}`}>
           <div className={styles.heroText}>
             <h1 className={styles.heroTitle}>Your password, plus the way you type.</h1>
@@ -178,9 +187,12 @@ export function LandingPage() {
           <div className={styles.fact}>
             <h2 className={styles.stepTitle}>What it stores</h2>
             <p className={styles.stepText}>
-              Key timings and the sentences you type, only on the server you run. Your password is
-              hashed with Argon2. Nothing is sent anywhere else.
+              Key timings and the sentences you type, on the server that runs this site. Your
+              password is hashed with Argon2. The data is not shared.
             </p>
+            <Link to="/privacy" className={styles.codeLink}>
+              How your data is used
+            </Link>
           </div>
           <div className={styles.fact}>
             <h2 className={styles.stepTitle}>Open source, made for learning</h2>

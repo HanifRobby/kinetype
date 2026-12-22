@@ -14,35 +14,44 @@ import { LandingPage } from '../features/landing/LandingPage'
 import { LabPage } from '../features/lab/LabPage'
 import { ProfilePage } from '../features/profile/ProfilePage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { NotFoundPage } from './NotFoundPage'
+import { PageTitle } from './PageTitle'
 import { RedirectSignedIn } from './RedirectSignedIn'
 import { RequireStage } from './RequireStage'
+import { SkipLink } from './SkipLink'
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/privacy" element={<PrivacyPage />} />
-      <Route element={<RedirectSignedIn />}>
-        <Route path="/sign-in" element={<SignInPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-      </Route>
+    <>
+      <SkipLink />
+      <PageTitle />
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route element={<RedirectSignedIn />}>
+          <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
 
-      <Route element={<RequireStage stage="password_ok" />}>
-        <Route path="/enroll" element={<EnrollmentPage />} />
-        <Route path="/challenge" element={<ChallengePage />} />
-        <Route path="/result/:attemptId" element={<ResultPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/delete-account" element={<DeleteAccountPage />} />
-      </Route>
+        <Route element={<RequireStage stage="password_ok" />}>
+          <Route path="/enroll" element={<EnrollmentPage />} />
+          <Route path="/challenge" element={<ChallengePage />} />
+          <Route path="/result/:attemptId" element={<ResultPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
+        </Route>
 
-      <Route element={<RequireStage stage="verified" />}>
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/change-password" element={<ChangePasswordPage />} />
-        <Route path="/rebuild-profile" element={<RebuildProfilePage />} />
-        <Route path="/lab" element={<LabPage />} />
-        <Route path="/inspect/:source/:id" element={<InspectPage />} />
-        <Route path="/someone-else" element={<SomeoneElsePage />} />
-      </Route>
-    </Routes>
+        <Route element={<RequireStage stage="verified" />}>
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/rebuild-profile" element={<RebuildProfilePage />} />
+          <Route path="/lab" element={<LabPage />} />
+          <Route path="/inspect/:source/:id" element={<InspectPage />} />
+          <Route path="/someone-else" element={<SomeoneElsePage />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   )
 }

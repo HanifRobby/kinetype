@@ -18,10 +18,12 @@
 
 .links {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
 .link {
+  composes: target from '../../shared/ui/Target.module.css';
   padding: 0;
   border: 0;
   border-radius: var(--radius-xs);

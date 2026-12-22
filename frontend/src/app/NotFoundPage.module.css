@@ -1,0 +1,5 @@
+.link {
+  composes: target from '../shared/ui/Target.module.css';
+  align-self: flex-start;
+  border-radius: var(--radius-xs);
+}

@@ -26,34 +26,36 @@ export function MethodNotes({ methods }: { methods: MethodName[] }) {
       <h3 id="lab-method-settings" className={styles.subheading}>
         Settings each method uses
       </h3>
-      <table className={styles.table} aria-labelledby="lab-method-settings">
-        <thead>
-          <tr>
-            <th>Setting</th>
-            {methods.map((method) => (
-              <th key={method}>{methodFields[method].label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {settingRows.map((setting) => (
-            <tr key={setting.key}>
-              <th scope="row" className={styles.rowHeading}>
-                {setting.label}
-              </th>
-              {methods.map((method) =>
-                methodFields[method].unused.includes(setting.key) ? (
-                  <td key={method} className={styles.muted}>
-                    Not used
-                  </td>
-                ) : (
-                  <td key={method}>Used</td>
-                ),
-              )}
+      <div className={styles.scroll}>
+        <table className={styles.table} aria-labelledby="lab-method-settings">
+          <thead>
+            <tr>
+              <th>Setting</th>
+              {methods.map((method) => (
+                <th key={method}>{methodFields[method].label}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {settingRows.map((setting) => (
+              <tr key={setting.key}>
+                <th scope="row" className={styles.rowHeading}>
+                  {setting.label}
+                </th>
+                {methods.map((method) =>
+                  methodFields[method].unused.includes(setting.key) ? (
+                    <td key={method} className={styles.muted}>
+                      Not used
+                    </td>
+                  ) : (
+                    <td key={method}>Used</td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   )
 }

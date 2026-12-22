@@ -237,6 +237,7 @@
 }
 
 .codeLink {
+  composes: target from '../../shared/ui/Target.module.css';
   align-self: flex-start;
   font-size: 14px;
 }

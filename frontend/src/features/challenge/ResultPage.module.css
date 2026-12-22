@@ -79,6 +79,7 @@
 }
 
 .secondaryLink {
+  composes: target from '../../shared/ui/Target.module.css';
   border-radius: var(--radius-xs);
   font-size: 14px;
   color: var(--accent-ink);
