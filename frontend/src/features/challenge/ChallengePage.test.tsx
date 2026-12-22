@@ -235,7 +235,7 @@ describe('ChallengePage', () => {
     verify()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Type a little more naturally and try again',
+      'Type a little more naturally and try again. This counts as an attempt.',
     )
     expect(await screen.findByText('a dog')).toBeInTheDocument()
     expect(input).toHaveValue('')

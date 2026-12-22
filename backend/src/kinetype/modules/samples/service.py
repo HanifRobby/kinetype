@@ -1,14 +1,16 @@
 from datetime import datetime
-from typing import Literal
+from itertools import pairwise
+from typing import Any, Literal
 
 from sqlmodel import Session, col, delete, select
 
 from kinetype.database import utc_now
-from kinetype.modules.keystrokes.events import KeyEvent
+from kinetype.modules.keystrokes.events import InvalidEventsError, KeyEvent
 from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.samples.models import Sample
 
 SamplePurpose = Literal["enroll", "challenge"]
+RECENT_SAMPLES = 2000
 
 
 def add_sample(
@@ -96,3 +98,34 @@ def digraphs_of(
     samples: list[Sample], outlier_gap_ms: float
 ) -> list[dict[str, list[DigraphTiming]]]:
     return [extract_digraphs(events_of(sample), outlier_gap_ms) for sample in samples]
+
+
+def stored_timing_marks(events: list[dict[str, Any]]) -> set[tuple[str, float, float]]:
+    return {
+        (
+            f"{first['code']}>{second['code']}",
+            round(second["down"] - first["down"], 1),
+            round(first["up"] - first["down"], 1),
+        )
+        for first, second in pairwise(events)
+    }
+
+
+def refuse_stored_timings(
+    db: Session, user_id: int, digraphs: dict[str, list[DigraphTiming]]
+) -> None:
+    marks = {
+        (pair_code, round(timing.down_down, 1), round(timing.hold_first, 1))
+        for pair_code, timings in digraphs.items()
+        for timing in timings
+    }
+    query = (
+        select(Sample.events)
+        .where(Sample.user_id == user_id)
+        .order_by(col(Sample.id).desc())
+        .limit(RECENT_SAMPLES)
+    )
+    for stored in db.exec(query):
+        repeated_pairs = {pair_code for pair_code, *_ in marks & stored_timing_marks(stored)}
+        if repeated_pairs and 2 * len(repeated_pairs) >= len(digraphs):
+            raise InvalidEventsError("These key timings were already sent.")

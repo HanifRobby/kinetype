@@ -88,6 +88,12 @@ export function ProfilePage() {
               Check summary (CSV)
             </a>
           </p>
+          {profile.attempts_total > profile.history_limit && (
+            <p className={styles.subtitle}>
+              The trend, the downloads and the lab use your latest{' '}
+              {profile.history_limit.toLocaleString('en-US')} checks.
+            </p>
+          )}
         </div>
 
         <div className={styles.stats}>

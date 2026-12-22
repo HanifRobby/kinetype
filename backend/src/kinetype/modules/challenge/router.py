@@ -52,13 +52,11 @@ def submit_challenge(
             status="verified", attempts_left=attempts_left(request), result=result
         )
 
-    if verdict == "rejected":
+    if verdict in {"rejected", "not_enough_data"}:
         if record_failed_attempt(request) >= service.MAX_FAILED_ATTEMPTS:
             clear_session(request)
             return ChallengeOutcome(status="locked_out", attempts_left=0, result=result)
 
-        return ChallengeOutcome(
-            status="rejected", attempts_left=attempts_left(request), result=result
-        )
+        return ChallengeOutcome(status=verdict, attempts_left=attempts_left(request), result=result)
 
     return ChallengeOutcome(status=verdict, attempts_left=attempts_left(request), result=None)

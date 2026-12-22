@@ -34,6 +34,7 @@ def test_me_reports_threshold_and_profile_pairs(client):
         "attempts_total": 2,
         "week_checks": 2,
         "week_verified": 1,
+        "history_limit": challenge_service.HISTORY_LIMIT,
     }
     assert profile_pairs > 0
 
@@ -176,3 +177,15 @@ def test_profile_routes_require_verified_session(client):
 
     for path in ("/api/me", "/api/attempts", "/api/attempts/1"):
         assert client.get(path).status_code == 401
+
+
+def test_trend_holds_only_the_latest_checks_up_to_the_history_limit(client, monkeypatch):
+    _, verified = enroll_and_verify(client)
+    monkeypatch.setattr(challenge_service, "HISTORY_LIMIT", 1)
+
+    trend = client.get("/api/trend").json()
+    me = client.get("/api/me").json()
+
+    assert [point["id"] for point in trend] == [verified["id"]]
+    assert me["history_limit"] == 1
+    assert me["attempts_total"] == 2

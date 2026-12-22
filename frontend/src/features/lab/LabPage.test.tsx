@@ -33,6 +33,28 @@ describe('LabPage', () => {
     expect(rows[1]).toHaveTextContent('No score')
   })
 
+  it('waits and replays again while another replay runs', async () => {
+    const fetchMock = renderLab()
+    const answer = fetchMock.getMockImplementation()!
+    let busy = true
+    fetchMock.mockImplementation(async (path, init) => {
+      if (path === '/api/lab/replay' && busy) {
+        busy = false
+        return jsonResponse({ detail: 'Another replay is running. Try again soon.' }, 429)
+      }
+
+      return answer(path, init)
+    })
+
+    await waitFor(() => expect(replayBodies(fetchMock)).toHaveLength(1))
+    expect(screen.queryByText('Your checks could not be replayed.')).not.toBeInTheDocument()
+
+    expect(
+      await screen.findByText('2 of 3 decisions change', {}, { timeout: 3000 }),
+    ).toBeInTheDocument()
+    expect(replayBodies(fetchMock)).toHaveLength(2)
+  })
+
   it('replays again with an edited value and resets to the defaults', async () => {
     const user = userEvent.setup()
     const fetchMock = renderLab()
@@ -117,6 +139,16 @@ describe('LabPage', () => {
 
     expect(
       await screen.findByText('4 older checks were made with a previous profile and are left out.'),
+    ).toBeInTheDocument()
+  })
+
+  it('notes checks past the history limit', async () => {
+    renderLab({ ...replay, beyond_limit: 3 })
+
+    expect(
+      await screen.findByText(
+        '3 of your oldest checks are past the history limit and are left out.',
+      ),
     ).toBeInTheDocument()
   })
 

@@ -30,10 +30,21 @@ def test_saving_tags_replaces_the_old_tags(client):
 def test_more_than_five_tags_are_rejected(client):
     _, verified = enroll_and_verify(client)
 
+    put_tags(client, verified["id"], ["tired"])
+
     response = put_tags(client, verified["id"], ["a", "b", "c", "d", "e", "f"])
 
     assert response.status_code == 422
-    assert response.json()["detail"] == tags_service.TAG_RULES
+    assert client.get("/api/attempts").json()[0]["tags"] == ["tired"]
+
+
+def test_tag_text_over_64_characters_is_rejected(client):
+    _, verified = enroll_and_verify(client)
+
+    response = put_tags(client, verified["id"], [" " * 60 + "tired"])
+
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
 
 
 def test_tags_with_spaces_or_symbols_or_too_long_are_rejected(client):

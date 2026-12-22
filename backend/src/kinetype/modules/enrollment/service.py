@@ -6,7 +6,7 @@ from sqlmodel import Session
 from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.events import validate_events
+from kinetype.modules.keystrokes.events import validate_events, validate_keys_for_text
 from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import (
@@ -58,10 +58,9 @@ def next_step(db: Session, user_id: int, rng: random.Random | None = None) -> En
     )
 
 
-def profile_threshold(db: Session, user_id: int, submission: TypingSubmission) -> float:
-    submitted_digraphs = extract_digraphs(
-        submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms
-    )
+def profile_threshold(
+    db: Session, user_id: int, submitted_digraphs: dict[str, list[DigraphTiming]]
+) -> float:
     return compute_threshold([*enrollment_digraphs(db, user_id), submitted_digraphs])
 
 
@@ -78,12 +77,16 @@ def submit_sample(
         raise UnusableSentenceError
 
     validate_events(submission.events, submission.typed_text, sentence.text)
-    if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
+    max_typos = max_typos_for(sentence.text, TYPO_RATIO)
+    if count_typos(submission.typed_text, sentence.text) > max_typos:
         raise TooManyTyposError
 
+    validate_keys_for_text(submission.events, submission.typed_text, max_typos)
+    digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
+    samples_service.refuse_stored_timings(db, user_id, digraphs)
     completed = len(used_ids) + 1
     profile_ready = completed == REQUIRED_SAMPLES
-    threshold = profile_threshold(db, user_id, submission) if profile_ready else None
+    threshold = profile_threshold(db, user_id, digraphs) if profile_ready else None
 
     samples_service.add_sample(
         db, user_id, sentence.id, "enroll", submission.typed_text, submission.events, created_at

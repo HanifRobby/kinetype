@@ -1,3 +1,8 @@
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from argon2.exceptions import VerifyMismatchError
 from conftest import register_and_login
 from sqlmodel import Session, select
 
@@ -125,3 +130,52 @@ def test_learning_setting_is_off_by_default_and_can_be_toggled(client):
         updated = identity_service.set_learning_enabled(db, user.id, False)
         assert updated is False
         assert identity_service.get_user(db, user.id).learn_from_verified is False
+
+
+class CountingHasher:
+    def __init__(self, pause_s: float = 0) -> None:
+        self.pause_s = pause_s
+        self.calls = 0
+        self.running = 0
+        self.peak = 0
+        self.lock = threading.Lock()
+
+    def work(self) -> None:
+        with self.lock:
+            self.calls += 1
+            self.running += 1
+            self.peak = max(self.peak, self.running)
+        time.sleep(self.pause_s)
+        with self.lock:
+            self.running -= 1
+
+    def hash(self, password: str) -> str:
+        self.work()
+        return "hashed"
+
+    def verify(self, password_hash: str, password: str) -> bool:
+        self.work()
+        raise VerifyMismatchError
+
+    def check_needs_rehash(self, password_hash: str) -> bool:
+        return False
+
+
+def test_login_with_unknown_username_does_the_same_hash_work(client, monkeypatch):
+    hasher = CountingHasher()
+    monkeypatch.setattr(identity_service, "password_hasher", hasher)
+
+    with Session(client.app.state.engine) as db:
+        assert identity_service.authenticate(db, "ghost", "correct horse") is None
+
+    assert hasher.calls == 1
+
+
+def test_password_hashing_runs_at_most_a_few_at_a_time(monkeypatch):
+    hasher = CountingHasher(pause_s=0.05)
+    monkeypatch.setattr(identity_service, "password_hasher", hasher)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(identity_service.hash_password, ["correct horse"] * 8))
+
+    assert hasher.peak == identity_service.PASSWORD_HASH_SLOTS

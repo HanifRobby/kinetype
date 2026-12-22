@@ -94,6 +94,7 @@ export type ProfileSummary = {
   attempts_total: number
   week_checks: number
   week_verified: number
+  history_limit: number
 }
 
 export type AttemptSummary = {
@@ -220,6 +221,7 @@ export type LabReplay = {
   methods: MethodReplay[]
   older_attempts: number
   missing_samples: number
+  beyond_limit: number
   adaptive: AdaptiveReplaySummary | null
   poison: PoisonReplaySummary | null
 }

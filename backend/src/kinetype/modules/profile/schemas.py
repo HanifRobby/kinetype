@@ -13,6 +13,7 @@ class ProfileSummary(BaseModel):
     attempts_total: int
     week_checks: int
     week_verified: int
+    history_limit: int
 
 
 class AttemptSummary(BaseModel):

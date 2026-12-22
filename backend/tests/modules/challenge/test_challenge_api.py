@@ -1,5 +1,9 @@
+from collections import Counter
+
+import pytest
 from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
 from sqlmodel import Session
+from typing_factory import typed_events_for
 
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, max_typos_for
@@ -126,25 +130,40 @@ def test_too_many_typos_does_not_count_as_attempt(client):
     assert client.get("/api/challenge").json()["attempts_left"] == 3
 
 
-def test_not_enough_data_stores_sample_but_does_not_count(client):
-    enroll_and_login_again(client)
+def post_too_little_data(client) -> dict:
     challenge = client.get("/api/challenge").json()
     submission = {
         "sentence_id": challenge["sentence_id"],
         "typed_text": challenge["text"],
         "events": paused_events(challenge["text"]),
     }
+    return client.post("/api/challenge", json=submission).json()
 
-    response = client.post("/api/challenge", json=submission)
 
-    assert response.json() == {
+def test_not_enough_data_counts_as_attempt_and_is_not_stored(client):
+    enroll_and_login_again(client)
+
+    outcome = post_too_little_data(client)
+
+    assert outcome == {
         "status": "not_enough_data",
-        "attempts_left": challenge_service.MAX_FAILED_ATTEMPTS,
+        "attempts_left": challenge_service.MAX_FAILED_ATTEMPTS - 1,
         "result": None,
     }
-    assert len(challenge_samples(client)) == 1
+    assert challenge_samples(client) == []
     assert stored_attempts(client) == []
-    assert client.get("/api/challenge").json()["attempts_left"] == 3
+    assert client.get("/api/challenge").json()["attempts_left"] == 2
+
+
+def test_third_not_enough_data_locks_out(client):
+    enroll_and_login_again(client)
+    post_too_little_data(client)
+    post_too_little_data(client)
+
+    outcome = post_too_little_data(client)
+
+    assert outcome == {"status": "locked_out", "attempts_left": 0, "result": None}
+    assert client.get("/api/session").json()["stage"] == "anonymous"
 
 
 def test_posting_a_sentence_that_was_not_issued_is_400(client):
@@ -255,3 +274,144 @@ def test_too_many_typos_keeps_sentence_for_retyping(client):
 
     assert first["status"] == "too_many_typos"
     assert retyped["status"] == "verified"
+
+
+def stored_events(client, purpose: str) -> list[tuple[str, list[dict]]]:
+    with Session(client.app.state.engine) as db:
+        return [
+            (sample.typed_text, sample.events)
+            for sample in samples_service.samples_of(db, USER_ID, purpose)
+        ]
+
+
+def challenge_not_covered_by(client, typed: str) -> dict:
+    while True:
+        challenge = client.get("/api/challenge").json()
+        missing = Counter(challenge["text"]) - Counter(typed)
+        allowance = max_typos_for(challenge["text"], TYPO_RATIO)
+        if len(challenge["text"]) <= len(typed) and missing.total() > allowance:
+            return challenge
+
+
+def challenge_for_sentence(client, sentence_id: int) -> dict:
+    while True:
+        challenge = client.get("/api/challenge").json()
+        if challenge["sentence_id"] == sentence_id:
+            return challenge
+
+
+def test_events_typed_for_another_sentence_are_refused(client):
+    enroll_and_login_again(client)
+    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    events = typed_events_for(typed, RHYTHM_MS, 999)
+    challenge = challenge_not_covered_by(client, typed)
+    submission = {
+        "sentence_id": challenge["sentence_id"],
+        "typed_text": challenge["text"],
+        "events": events,
+    }
+
+    response = client.post("/api/challenge", json=submission)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The key presses do not match the typed text."
+    assert challenge_samples(client) == []
+
+
+def test_timings_already_stored_are_refused(client):
+    enroll_and_login_again(client)
+    first = client.get("/api/challenge").json()
+    submission = submission_for(first, 100)
+    assert client.post("/api/challenge", json=submission).json()["status"] == "verified"
+
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    challenge_for_sentence(client, first["sentence_id"])
+    response = client.post("/api/challenge", json=submission)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "These key timings were already sent."
+    assert len(challenge_samples(client)) == 1
+
+
+def test_stored_timings_with_an_extra_key_are_refused(client):
+    enroll_and_login_again(client)
+    first = client.get("/api/challenge").json()
+    submission = submission_for(first, 100)
+    assert client.post("/api/challenge", json=submission).json()["status"] == "verified"
+
+    extra_key = {"code": "ShiftLeft", "key": "Shift", "down": 0.0, "up": 0.0}
+    replay = submission | {"events": [extra_key, *submission["events"]]}
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    challenge_for_sentence(client, first["sentence_id"])
+    response = client.post("/api/challenge", json=replay)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "These key timings were already sent."
+
+
+def owner_events_for_another_sentence(client) -> tuple[str, list[dict]]:
+    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    return typed, typed_events_for(typed, RHYTHM_MS, 999)
+
+
+def refused_check(client, challenge: dict, events: list[dict]) -> str:
+    response = client.post(
+        "/api/challenge",
+        json={
+            "sentence_id": challenge["sentence_id"],
+            "typed_text": challenge["text"],
+            "events": events,
+        },
+    )
+    assert response.status_code == 422, response.json()
+    return response.json()["detail"]
+
+
+@pytest.mark.parametrize("composing_key", ["Dead", "Process", "Unidentified"])
+def test_composing_keys_typed_for_another_sentence_are_refused(client, composing_key):
+    enroll_and_login_again(client)
+    typed, events = owner_events_for_another_sentence(client)
+    challenge = challenge_not_covered_by(client, typed)
+
+    detail = refused_check(client, challenge, [event | {"key": composing_key} for event in events])
+
+    assert detail == "The key presses do not match the typed text."
+
+
+def test_key_names_that_do_not_belong_to_their_physical_keys_are_refused(client):
+    enroll_and_login_again(client)
+    typed, events = owner_events_for_another_sentence(client)
+    challenge = challenge_not_covered_by(client, typed)
+    names = challenge["text"].ljust(len(events))
+
+    detail = refused_check(
+        client,
+        challenge,
+        [event | {"key": name} for event, name in zip(events, names, strict=True)],
+    )
+
+    assert detail == "The key presses do not match the typed text."
+
+
+def test_stored_timings_with_many_unscored_keys_are_refused(client):
+    enroll_and_login_again(client)
+    first = client.get("/api/challenge").json()
+    submission = submission_for(first, 100)
+    assert client.post("/api/challenge", json=submission).json()["status"] == "verified"
+
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    challenge_for_sentence(client, first["sentence_id"])
+    last_down = submission["events"][-1]["down"]
+    shifts = [
+        {
+            "code": "ShiftLeft",
+            "key": "Shift",
+            "down": last_down + 7 * index,
+            "up": last_down + 57 + 8 * index,
+        }
+        for index in range(1, len(submission["events"]) + 5)
+    ]
+
+    detail = refused_check(client, first, submission["events"] + shifts)
+
+    assert detail == "These key timings were already sent."

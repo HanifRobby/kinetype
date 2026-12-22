@@ -18,7 +18,7 @@ from kinetype.modules.challenge.schemas import (
 )
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.events import validate_events
+from kinetype.modules.keystrokes.events import validate_events, validate_scored_pairs
 from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS, score_attempt
@@ -26,6 +26,7 @@ from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
 MAX_FAILED_ATTEMPTS = 3
+HISTORY_LIMIT = 2000
 
 
 class NotEnrolledError(Exception):
@@ -78,16 +79,23 @@ def check_attempt(
         raise SentenceNotIssuedError
 
     validate_events(submission.events, submission.typed_text, sentence.text)
-    if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
+    max_typos = max_typos_for(sentence.text, TYPO_RATIO)
+    if count_typos(submission.typed_text, sentence.text) > max_typos:
         return "too_many_typos", None
 
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
+    if scored.score is None:
+        return "not_enough_data", None
+
+    scored_pairs = {
+        comparison.pair_code: digraphs[comparison.pair_code] for comparison in scored.comparisons
+    }
+    validate_scored_pairs(submission.events, submission.typed_text, max_typos, scored_pairs)
+    samples_service.refuse_stored_timings(db, user_id, scored_pairs)
     sample = samples_service.save_sample(
         db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
-    if scored.score is None:
-        return "not_enough_data", None
 
     attempt = Attempt(
         user_id=user_id,
@@ -126,13 +134,17 @@ def list_attempts(
     attempt_ids: set[int] | None = None,
     oldest_first: bool = False,
 ) -> list[Attempt]:
-    created_at, attempt_id = col(Attempt.created_at), col(Attempt.id)
-    order = (created_at, attempt_id) if oldest_first else (created_at.desc(), attempt_id.desc())
-    query = select(Attempt).where(Attempt.user_id == user_id).order_by(*order).limit(limit)
+    newest_first = (col(Attempt.created_at).desc(), col(Attempt.id).desc())
+    query = select(Attempt).where(Attempt.user_id == user_id).order_by(*newest_first).limit(limit)
     if attempt_ids is not None:
         query = query.where(col(Attempt.id).in_(attempt_ids))
 
-    return list(db.exec(query).all())
+    attempts = list(db.exec(query).all())
+    return attempts[::-1] if oldest_first else attempts
+
+
+def latest_attempts(db: Session, user_id: int, oldest_first: bool = False) -> list[Attempt]:
+    return list_attempts(db, user_id, HISTORY_LIMIT, oldest_first=oldest_first)
 
 
 def delete_attempts(db: Session, user_id: int) -> None:

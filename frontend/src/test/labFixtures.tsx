@@ -107,6 +107,7 @@ export const labReplay: LabReplay = {
   ],
   older_attempts: 0,
   missing_samples: 0,
+  beyond_limit: 0,
   adaptive: null,
   poison: null,
 }

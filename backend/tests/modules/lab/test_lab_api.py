@@ -1,13 +1,17 @@
 import pytest
 from conftest import (
     RHYTHM_MS,
+    enroll_and_verify,
     enroll_one,
     register_and_enroll,
     register_and_login,
     submission_for,
 )
 
+from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE
+from kinetype.modules.lab import service as lab_service
+from kinetype.modules.lab.router import replay_slot
 
 DEFAULT_PARAMETERS = {
     "min_shared_pairs": 10,
@@ -339,3 +343,39 @@ def test_poisoning_demo_learns_chosen_someone_else_check_and_reports_drift(clien
     ]
     assert poison["later_checks"][0]["poisoned_score"] != poison["later_checks"][0]["clean_score"]
     assert client.get("/api/me").json() == stored_me
+
+
+def test_replay_holds_only_the_latest_checks_up_to_the_history_limit(client, monkeypatch):
+    _, verified = enroll_and_verify(client)
+    monkeypatch.setattr(challenge_service, "HISTORY_LIMIT", 1)
+
+    for changes in ({}, {"learn_from_verified": True}):
+        result = replay(client, **changes)
+
+        assert [attempt["id"] for attempt in result["attempts"]] == [verified["id"]]
+        assert result["beyond_limit"] == 1
+
+
+def test_replay_is_refused_while_another_replay_runs(client):
+    register_and_enroll(client)
+
+    with replay_slot:
+        response = client.post("/api/lab/replay", json=DEFAULT_PARAMETERS)
+
+    assert response.status_code == 429
+    assert response.json()["detail"] == "Another replay is running. Try again soon."
+    replay(client)
+
+
+def test_replay_slot_is_free_after_a_failed_replay(client, monkeypatch):
+    register_and_enroll(client)
+
+    def fail(*_):
+        raise RuntimeError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lab_service, "replay", fail)
+        with pytest.raises(RuntimeError):
+            client.post("/api/lab/replay", json=DEFAULT_PARAMETERS)
+
+    replay(client)

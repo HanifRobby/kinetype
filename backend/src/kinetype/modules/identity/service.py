@@ -1,3 +1,5 @@
+from threading import BoundedSemaphore
+
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy.exc import IntegrityError
@@ -6,14 +8,32 @@ from sqlmodel import Session, select
 from kinetype.modules.identity.models import User
 
 password_hasher = PasswordHasher()
+PASSWORD_HASH_SLOTS = 2
+password_hash_slots = BoundedSemaphore(PASSWORD_HASH_SLOTS)
 
 
 class UsernameTakenError(Exception):
     pass
 
 
+def hash_password(password: str) -> str:
+    with password_hash_slots:
+        return password_hasher.hash(password)
+
+
+def password_matches(password_hash: str, password: str) -> bool:
+    with password_hash_slots:
+        try:
+            return password_hasher.verify(password_hash, password)
+        except VerificationError:
+            return False
+
+
+UNKNOWN_USER_HASH = hash_password("unknown-user-placeholder")
+
+
 def register_user(db: Session, username: str, password: str) -> User:
-    user = User(username=username, password_hash=password_hasher.hash(password))
+    user = User(username=username, password_hash=hash_password(password))
     db.add(user)
     try:
         db.commit()
@@ -27,16 +47,12 @@ def register_user(db: Session, username: str, password: str) -> User:
 
 def authenticate(db: Session, username: str, password: str) -> User | None:
     user = find_user_by_username(db, username)
-    if user is None:
-        return None
-
-    try:
-        password_hasher.verify(user.password_hash, password)
-    except VerificationError:
+    password_hash = UNKNOWN_USER_HASH if user is None else user.password_hash
+    if not password_matches(password_hash, password) or user is None:
         return None
 
     if password_hasher.check_needs_rehash(user.password_hash):
-        user.password_hash = password_hasher.hash(password)
+        user.password_hash = hash_password(password)
         db.add(user)
         db.commit()
         db.refresh(user)
