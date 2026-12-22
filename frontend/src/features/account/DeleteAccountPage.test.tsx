@@ -47,12 +47,16 @@ async function submitPassword(password = 'correct horse') {
 }
 
 describe('DeleteAccountPage', () => {
-  it('says that the delete is final and offers the JSON download first', async () => {
+  it('says that the delete is final, links back to settings, and offers the JSON download first', async () => {
     renderPage()
 
     const download = await screen.findByRole('button', { name: 'Download my data (JSON)' })
 
     expect(screen.getByText(/cannot be undone/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Keep my account' })).toHaveAttribute(
+      'href',
+      '/settings',
+    )
     expect(download.compareDocumentPosition(screen.getByLabelText('Password'))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
@@ -143,6 +147,19 @@ describe('DeleteAccountPage', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Delete my account' }))
 
     expect(await screen.findByRole('heading', { name: 'Delete your account' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Keep my account' })).toHaveAttribute('href', path)
+  })
+
+  it('links back to settings when reached from settings without a verified session', async () => {
+    renderPage({ stage: 'password_ok', enrolled: false }, undefined, '/settings')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Delete account' }))
+
+    expect(await screen.findByRole('heading', { name: 'Delete your account' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Keep my account' })).toHaveAttribute(
+      'href',
+      '/settings',
+    )
   })
 
   it('shows Enter your password. and focuses the field when submitted empty', async () => {

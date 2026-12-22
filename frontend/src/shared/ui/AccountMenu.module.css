@@ -37,11 +37,12 @@
   color: var(--ink-muted);
 }
 
-.popover {
+.menu {
   position: absolute;
+  z-index: 2;
   right: 0;
   top: 48px;
-  width: 240px;
+  width: 232px;
   display: flex;
   flex-direction: column;
   padding: 6px;
@@ -51,16 +52,11 @@
   box-shadow: var(--shadow-md);
 }
 
-.menu {
-  display: flex;
-  flex-direction: column;
-}
-
 .identity {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
   margin-bottom: 6px;
   border-bottom: 1px solid var(--line);
 }
@@ -82,34 +78,23 @@
   color: var(--ink);
   font-size: 14px;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color var(--duration-hover) var(--ease-out);
 }
 
-.item:hover:not(:disabled, [aria-disabled='true']) {
+.item:hover {
   background: var(--surface-card);
 }
 
-.item:disabled,
-.item[aria-disabled='true'] {
-  color: var(--ink-disabled);
-  cursor: not-allowed;
-}
-
-.groupLabel {
-  display: block;
-  padding: var(--space-1) var(--space-3);
-  color: var(--ink-muted);
-  font: var(--caption);
-}
-
-.check {
-  margin-left: auto;
-  color: var(--accent-ink);
+.item[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--ink-strong);
 }
 
 .separator {
   height: 1px;
   margin: 6px 0;
+  border: 0;
   background: var(--line);
 }

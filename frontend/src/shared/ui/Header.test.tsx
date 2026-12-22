@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -95,12 +95,14 @@ describe('Header on public pages', () => {
     expect(screen.getByRole('link', { name: 'Get started' })).toBeInTheDocument()
   })
 
-  it('lets a signed-out visitor pick a theme', async () => {
+  it('lets a signed-out visitor pick a theme grouped by Dark and Light', async () => {
     renderHeader('anonymous', 'public')
     const user = userEvent.setup()
 
     const select = await screen.findByRole('combobox', { name: 'Theme' })
+    const groups = within(select).getAllByRole('group')
 
+    expect(groups.map((group) => group.getAttribute('label'))).toEqual(['Dark', 'Light'])
     expect(select).toHaveValue('vscode-dark')
 
     await user.selectOptions(select, 'Catppuccin Latte')
@@ -110,7 +112,7 @@ describe('Header on public pages', () => {
     expect(select).toHaveValue('catppuccin-latte')
   })
 
-  it('shows the theme in the account menu and not as a select when signed in', async () => {
+  it('shows the account menu and not the theme select when signed in', async () => {
     renderHeader('verified', 'public')
 
     await screen.findByRole('button', { name: 'Account menu for nadia' })

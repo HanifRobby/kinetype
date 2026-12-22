@@ -83,8 +83,13 @@ async function fillAndSubmit(
 }
 
 describe('ChangePasswordPage', () => {
-  it('changes the password and shows the notice on the profile page', async () => {
+  it('changes the password and shows the notice on settings', async () => {
     const fetchMock = renderPage()
+
+    expect(await screen.findByRole('link', { name: 'Keep my password' })).toHaveAttribute(
+      'href',
+      '/settings',
+    )
 
     await fillAndSubmit()
 
@@ -92,7 +97,7 @@ describe('ChangePasswordPage', () => {
       'Your password is changed. Your other devices are signed out.',
     )
     expect(notice).toHaveAttribute('role', 'status')
-    expect(screen.getByRole('heading', { name: 'Your typing profile' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/account/password',
       expect.objectContaining({

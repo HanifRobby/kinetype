@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../../index.html?raw'
 import themeScript from '../../../public/theme-init.js?raw'
-import { applyTheme, resolveTheme, themeStorageKey, type ThemeId } from './themes'
+import { applyTheme, resolveTheme, themes, themeStorageKey, type ThemeId } from './themes'
 
 const resolveCases: [string, string | null, boolean, ThemeId][] = [
   ['follows a dark system when nothing is stored', null, true, 'vscode-dark'],
@@ -24,6 +24,17 @@ afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
   delete document.documentElement.dataset.theme
+})
+
+describe('themes', () => {
+  it('assigns dark or light mode to every theme', () => {
+    expect(themes.map((theme) => ({ id: theme.id, mode: theme.mode }))).toEqual([
+      { id: 'vscode-dark', mode: 'dark' },
+      { id: 'vscode-light', mode: 'light' },
+      { id: 'catppuccin-mocha', mode: 'dark' },
+      { id: 'catppuccin-latte', mode: 'light' },
+    ])
+  })
 })
 
 describe('resolveTheme', () => {

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import styles from './Button.module.css'
 
 type ButtonLinkProps = ComponentProps<typeof Link> & {
-  variant?: 'primary' | 'secondary'
+  variant?: 'primary' | 'secondary' | 'danger'
 }
 
 export function ButtonLink({ variant = 'primary', className, ...rest }: ButtonLinkProps) {

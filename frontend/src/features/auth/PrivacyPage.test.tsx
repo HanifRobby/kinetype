@@ -32,7 +32,7 @@ describe('PrivacyPage', () => {
     expect(screen.getByText('The person who runs this server.')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Sign in with your password and choose "Delete my account". You do not need to pass the typing check.',
+        'Open Settings and choose "Delete account". If you cannot pass the typing check, use the link below the check. You only need your password.',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/logs the IP address/)).not.toBeInTheDocument()

@@ -4,12 +4,12 @@ import { ApiError, apiRequest } from '../api/client'
 import { useSession } from './useSession'
 
 export function useRebuildProfile() {
-  const { session, refresh } = useSession()
+  const { refresh } = useSession()
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  const rebuildNow = useCallback(async () => {
+  const rebuild = useCallback(async () => {
     setPending(true)
     setFailed(false)
 
@@ -24,14 +24,5 @@ export function useRebuildProfile() {
     }
   }, [refresh, navigate])
 
-  async function rebuild() {
-    if (session.public) {
-      navigate('/rebuild-profile')
-      return
-    }
-
-    await rebuildNow()
-  }
-
-  return { rebuild, rebuildNow, pending, failed }
+  return { rebuild, pending, failed }
 }

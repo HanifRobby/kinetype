@@ -35,8 +35,8 @@ export function PrivacyPage() {
 
         <dt>How to delete it</dt>
         <dd>
-          Sign in with your password and choose "Delete my account". You do not need to pass the
-          typing check.{showNotes ? ` ${backupNote}` : ''}
+          Open Settings and choose "Delete account". If you cannot pass the typing check, use the
+          link below the check. You only need your password.{showNotes ? ` ${backupNote}` : ''}
         </dd>
       </dl>
     </PageShell>
