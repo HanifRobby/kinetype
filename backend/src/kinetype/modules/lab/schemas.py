@@ -44,7 +44,6 @@ class LabParameters(BaseModel):
     outlier_gap_ms: float = bounded("outlier_gap_ms")
     ratio_tolerance: float = bounded("ratio_tolerance")
     features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
-    features: list[Feature] = Field(default=list(FEATURE_ORDER), min_length=1, max_length=3)
     methods: list[MethodName] = Field(default=list(METHOD_ORDER), max_length=3)
     learn_from_verified: bool = False
     poison_attempt_id: int | None = None
