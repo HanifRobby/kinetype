@@ -47,6 +47,8 @@ On the profile page, "Download my data (JSON)" saves your enrollment samples and
 
 "Delete my account" on the profile page asks for your password and deletes the account with all its data. The typing check page has the same link, so you do not need to pass the check. Deleted data can stay in server backups until those are removed.
 
+"Rebuild your profile" deletes the enrollment samples and learned checks, and keeps your other checks. With `KINETYPE_PUBLIC=true` it also deletes all your checks with their scores and tags. The page asks first and offers the download.
+
 ## Frontend
 
 Needs Node 22.12 or later. Start the backend on port 8000 first; the dev server proxies `/api` to it.

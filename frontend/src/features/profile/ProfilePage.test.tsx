@@ -110,6 +110,7 @@ type Setup = {
   profileOverrides?: Partial<ProfileSummary>
   adaptiveState?: AdaptiveProfileState
   failMe?: number
+  isPublic?: boolean
   deleteResponse?: Promise<Response>
   listLimit?: number
   refuseTags?: string
@@ -122,6 +123,7 @@ function renderProfile({
   profileOverrides = {},
   adaptiveState = defaultAdaptive,
   failMe = 0,
+  isPublic = false,
   deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
   listLimit,
   refuseTags,
@@ -136,7 +138,12 @@ function renderProfile({
 
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/session') {
-      return jsonResponse({ stage: 'verified', username: 'ana', enrolled: true })
+      return jsonResponse({
+        stage: 'verified',
+        username: 'ana',
+        enrolled: true,
+        public: isPublic,
+      })
     }
 
     if (path === '/api/me') {
@@ -210,6 +217,7 @@ function renderProfile({
         <Routes>
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/enroll" element={<h1>Enroll</h1>} />
+          <Route path="/rebuild-profile" element={<h1>Confirm the rebuild</h1>} />
         </Routes>
       </SessionProvider>
     </MemoryRouter>,
@@ -389,6 +397,16 @@ describe('ProfilePage', () => {
       '/api/enroll',
       expect.objectContaining({ method: 'DELETE' }),
     )
+  })
+
+  it('asks for a confirmation before the rebuild on a public server', async () => {
+    const fetchMock = renderProfile({ isPublic: true })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Rebuild your profile' }))
+
+    expect(await screen.findByRole('heading', { name: 'Confirm the rebuild' })).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/enroll', expect.anything())
   })
 
   it('shows an alert when the rebuild fails', async () => {

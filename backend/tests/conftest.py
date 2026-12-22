@@ -1,11 +1,12 @@
 import os
+import time
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import make_url, text
-from sqlmodel import Session
+from sqlalchemy import Table, make_url, text
+from sqlmodel import Session, SQLModel, func, select
 from typing_factory import typed_events_for
 
 from kinetype.app import create_app
@@ -16,6 +17,8 @@ from kinetype.settings import Settings
 
 RHYTHM_MS = 150.0
 PASSWORD = "correct horse"
+PUBLIC_KEY = "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa"
+INVITE_CODE = "friends-only"
 
 
 @pytest.fixture
@@ -44,10 +47,32 @@ def client(database_url: str) -> Iterator[TestClient]:
         yield test_client
 
 
+@pytest.fixture
+def public_client(database_url: str) -> Iterator[TestClient]:
+    app = create_app(
+        Settings(
+            secret_key=PUBLIC_KEY,
+            database_url=database_url,
+            public=True,
+            invite_code=INVITE_CODE,
+        )
+    )
+    with TestClient(app, base_url="https://testserver") as test_client:
+        yield test_client
+
+
 def register_and_login(
     client: TestClient, username: str = "nadia", password: str = "correct horse"
 ) -> None:
-    response = client.post("/api/register", json={"username": username, "password": password})
+    response = client.post(
+        "/api/register",
+        json={
+            "username": username,
+            "password": password,
+            "invite_code": INVITE_CODE,
+            "consent": True,
+        },
+    )
     assert response.status_code == 201
 
 
@@ -95,3 +120,50 @@ def user_id_of(client: TestClient, username: str = "nadia") -> int:
 
     assert user is not None
     return user.id
+
+
+def user_tables() -> dict[str, Table]:
+    return {
+        table.name: table
+        for table in SQLModel.metadata.sorted_tables
+        if any(key.column.table.name == "users" for key in table.foreign_keys)
+    }
+
+
+def row_counts(client, user_id: int) -> dict[str, int]:
+    with Session(client.app.state.engine) as db:
+        counts = {
+            name: db.exec(
+                select(func.count()).select_from(table).where(table.c.user_id == user_id)
+            ).one()
+            for name, table in user_tables().items()
+        }
+        counts["users"] = int(identity_service.find_user(db, user_id) is not None)
+
+    return counts
+
+
+def fill_every_user_table(client, username: str = "nadia") -> int:
+    enroll_and_verify(client, username)
+    client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
+    challenge = client.get("/api/challenge").json()
+    outcome = client.post("/api/challenge", json=submission_for(challenge, seed=3)).json()
+    client.put(f"/api/attempts/{outcome['attempt_id']}/tags", json={"tags": ["tired"]})
+    return user_id_of(client, username)
+
+
+def wait_for_a_blocked_connection(client) -> None:
+    blocked_connections = text(
+        "SELECT count(*) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    for _ in range(100):
+        with client.app.state.engine.connect() as connection:
+            blocked = connection.scalar(blocked_connections)
+
+        if blocked:
+            return
+
+        time.sleep(0.05)
+
+    pytest.fail("no connection waits for a lock")

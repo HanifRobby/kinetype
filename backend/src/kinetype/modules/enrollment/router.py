@@ -51,5 +51,5 @@ def submit_sample(
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def reset_enrollment(request: Request, user_id: VerifiedUserIdDep, db: DbSessionDep) -> None:
-    service.reset_enrollment(db, user_id)
-    start_password_session(request, identity_service.next_session_version(db, user_id))
+    service.reset_enrollment(db, user_id, delete_history=request.app.state.public)
+    start_password_session(request, identity_service.get_user(db, user_id))
