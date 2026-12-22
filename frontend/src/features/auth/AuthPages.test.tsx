@@ -13,6 +13,7 @@ const anonymousSession: SessionView = {
   username: null,
   enrolled: false,
   registration_requires_invite: false,
+  public: false,
 }
 
 function sessionRequests(fetchMock: ReturnType<typeof renderAuth>) {
@@ -24,6 +25,7 @@ function renderAuth(
   postResponse: Response,
   sessionAfter = anonymousSession,
   registrationRequiresInvite = false,
+  isPublic = false,
 ) {
   let sessionRequests = 0
   const fetchMock = vi.fn(async (path: string) => {
@@ -32,6 +34,7 @@ function renderAuth(
       const sessionBefore = {
         ...anonymousSession,
         registration_requires_invite: registrationRequiresInvite,
+        public: isPublic,
       }
       return jsonResponse(sessionRequests === 1 ? sessionBefore : sessionAfter)
     }
@@ -76,6 +79,7 @@ describe('SignInPage', () => {
       username: 'ana',
       enrolled: true,
       registration_requires_invite: false,
+      public: false,
     })
 
     await fillAndSubmit('Continue', 'ana', 'correct horse')
@@ -171,6 +175,101 @@ describe('RegisterPage', () => {
     )
   })
 
+  it('says what is stored and needs consent on a public server', async () => {
+    const fetchMock = renderAuth(
+      '/register',
+      jsonResponse({ username: 'new_user', next: 'enroll' }, 201),
+      anonymousSession,
+      true,
+      true,
+    )
+
+    const consent = await screen.findByRole('checkbox', { name: /I agree/ })
+    expect(consent).toBeRequired()
+    expect(consent).not.toBeChecked()
+    expect(screen.getByText(/hash of your password/)).toBeInTheDocument()
+    expect(screen.getByText(/not used for research and not shared/)).toBeInTheDocument()
+    expect(screen.getByText(/person who runs this server/)).toBeInTheDocument()
+    expect(screen.getByText(/backups for up to 8 days/)).toBeInTheDocument()
+    expect(screen.getByText(/logs the IP address/)).toBeInTheDocument()
+
+    await userEvent.click(consent)
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'friends-only')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/register',
+      expect.objectContaining({
+        body: JSON.stringify({
+          username: 'new_user',
+          password: 'long enough pw',
+          invite_code: 'friends-only',
+          consent: true,
+        }),
+      }),
+    )
+  })
+
+  it('shows a load error with a retry when the first session call fails', async () => {
+    const responses = [
+      jsonResponse({ detail: 'Server error' }, 502),
+      jsonResponse({ ...anonymousSession, registration_requires_invite: true, public: true }),
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => responses.shift()),
+    )
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <SessionProvider>
+          <RegisterPage />
+        </SessionProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The sign-up form could not load.')
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('checkbox', { name: /I agree/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Invite code')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not send a sign-up without consent on a public server', async () => {
+    const fetchMock = renderAuth('/register', jsonResponse({}), anonymousSession, true, true)
+    await screen.findByRole('checkbox', { name: /I agree/ })
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'friends-only')
+
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/register', expect.anything())
+  })
+
+  it('shows the server message when consent is missing', async () => {
+    renderAuth(
+      '/register',
+      jsonResponse({ detail: 'Agree to the stored data to create an account' }, 400),
+    )
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agree to the stored data')
+  })
+
+  it('keeps the local sign-up without a consent question', async () => {
+    const fetchMock = renderAuth('/register', jsonResponse({}, 201))
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw')
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/register',
+      expect.objectContaining({
+        body: JSON.stringify({ username: 'new_user', password: 'long enough pw' }),
+      }),
+    )
+  })
+
   it('shows the invite rejection message', async () => {
     renderAuth(
       '/register',
@@ -206,6 +305,7 @@ describe('RegisterPage', () => {
         username: 'new_user',
         enrolled: false,
         registration_requires_invite: false,
+        public: false,
       },
     )
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import type { EnrollmentStep } from '../../shared/api/types'
 import { useSession } from '../../shared/session/useSession'
@@ -169,6 +169,10 @@ export function EnrollmentPage() {
           </TypingStage>
         </form>
       )}
+
+      <p className={styles.hint}>
+        Changed your mind? <Link to="/delete-account">Delete my account</Link>
+      </p>
     </PageShell>
   )
 }

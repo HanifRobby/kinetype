@@ -3,7 +3,7 @@ import styles from './Button.module.css'
 import { Spinner } from './Spinner'
 
 type ButtonProps = ComponentProps<'button'> & {
-  variant?: 'primary' | 'secondary'
+  variant?: 'primary' | 'secondary' | 'danger'
   busy?: boolean
 }
 

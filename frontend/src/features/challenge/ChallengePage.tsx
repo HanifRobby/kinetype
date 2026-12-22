@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useEffectEvent, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import type { ChallengeOutcome } from '../../shared/api/types'
 import { useSession } from '../../shared/session/useSession'
@@ -171,6 +171,13 @@ export function ChallengePage() {
             <TypoRules typos={typos} maxTypos={challenge.max_typos} />
           </TypingStage>
         </form>
+      )}
+
+      {!practice && (
+        <p className={styles.hint}>
+          Can't pass this check? You can still remove your data:{' '}
+          <Link to="/delete-account">Delete my account</Link>
+        </p>
       )}
     </PageShell>
   )

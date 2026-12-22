@@ -39,6 +39,17 @@
   background: var(--surface-sunken);
 }
 
+.danger {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
 .button:disabled {
   cursor: not-allowed;
 }

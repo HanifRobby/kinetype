@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { DeleteAccountPage } from '../features/account/DeleteAccountPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { SignInPage } from '../features/auth/SignInPage'
 import { ChallengePage } from '../features/challenge/ChallengePage'
@@ -25,6 +26,7 @@ export function AppRoutes() {
         <Route path="/enroll" element={<EnrollmentPage />} />
         <Route path="/challenge" element={<ChallengePage />} />
         <Route path="/result/:attemptId" element={<ResultPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
       </Route>
 
       <Route element={<RequireStage stage="verified" />}>

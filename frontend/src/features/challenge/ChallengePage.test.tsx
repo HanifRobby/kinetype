@@ -13,18 +13,21 @@ const passwordSession: SessionView = {
   username: 'ana',
   enrolled: true,
   registration_requires_invite: false,
+  public: false,
 }
 const verifiedSession: SessionView = {
   stage: 'verified',
   username: 'ana',
   enrolled: true,
   registration_requires_invite: false,
+  public: false,
 }
 const anonymousSession: SessionView = {
   stage: 'anonymous',
   username: null,
   enrolled: false,
   registration_requires_invite: false,
+  public: false,
 }
 
 const result: AttemptResult = {

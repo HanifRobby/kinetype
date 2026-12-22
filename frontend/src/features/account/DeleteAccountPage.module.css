@@ -1,0 +1,19 @@
+.title {
+  font: var(--title-sm);
+}
+
+.note {
+  color: var(--ink-muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--auth-width);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-3);
+}

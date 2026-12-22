@@ -8,6 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from kinetype.database import build_engine
 from kinetype.migrations import run_migrations
+from kinetype.modules.account.router import router as account_router
 from kinetype.modules.adaptive.router import router as adaptive_router
 from kinetype.modules.challenge.router import router as challenge_router
 from kinetype.modules.enrollment.router import router as enrollment_router
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.middleware("http")(refuse_other_origins)
 
     app.include_router(identity_router)
+    app.include_router(account_router)
     app.include_router(enrollment_router)
     app.include_router(challenge_router)
     app.include_router(profile_router)

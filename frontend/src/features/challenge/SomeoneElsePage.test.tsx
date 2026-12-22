@@ -12,6 +12,7 @@ const verifiedSession: SessionView = {
   username: 'ana',
   enrolled: true,
   registration_requires_invite: false,
+  public: false,
 }
 
 const result: AttemptResult = {

@@ -24,7 +24,7 @@ uv run pytest -q
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
-Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
+Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. The sign-up page says what is stored, and the server refuses a sign-up without consent. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
 
 ### Existing SQLite database without migrations
 
@@ -44,6 +44,8 @@ Sign in as `demo` with password `demo-typing`. The command stops if the user exi
 ### Your data
 
 On the profile page, "Download my data (JSON)" saves your enrollment samples and checks with raw key events, scores, decisions, tags and the verifier settings. "Check summary (CSV)" saves one row per check. Tag checks in the check details (for example `tired` or `laptop-keyboard`) to compare conditions.
+
+"Delete my account" on the profile page asks for your password and deletes the account with all its data. The typing check page has the same link, so you do not need to pass the check. Deleted data can stay in server backups until those are removed.
 
 ## Frontend
 

@@ -1,7 +1,9 @@
+from collections.abc import Iterator
 from enum import StrEnum
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
 from kinetype.database import DbSessionDep
@@ -11,6 +13,7 @@ from kinetype.modules.identity.models import User
 STAGE_KEY = "stage"
 USER_ID_KEY = "user_id"
 SESSION_VERSION_KEY = "session_version"
+USER_CREATED_KEY = "user_created_at"
 CHALLENGE_SENTENCE_KEY = "challenge_sentence_id"
 SOMEONE_ELSE_SENTENCE_KEY = "someone_else_sentence_id"
 
@@ -30,6 +33,7 @@ def start_password_session(request: Request, user: User) -> None:
     request.session[STAGE_KEY] = SessionStage.PASSWORD_OK.value
     request.session[USER_ID_KEY] = user.id
     request.session[SESSION_VERSION_KEY] = user.session_version
+    request.session[USER_CREATED_KEY] = user.created_at.isoformat()
 
 
 def session_user_id(request: Request) -> int | None:
@@ -44,10 +48,17 @@ def clear_session(request: Request) -> None:
     request.session.clear()
 
 
+def belongs_to(request: Request, user: User) -> bool:
+    return (
+        request.session.get(SESSION_VERSION_KEY) == user.session_version
+        and request.session.get(USER_CREATED_KEY) == user.created_at.isoformat()
+    )
+
+
 def current_user(request: Request, db: Session) -> User | None:
     user_id = session_user_id(request)
     user = None if user_id is None else identity_service.find_user(db, user_id)
-    if user is None or user.session_version != request.session.get(SESSION_VERSION_KEY):
+    if user is None or not belongs_to(request, user):
         clear_session(request)
         return None
 
@@ -76,19 +87,32 @@ def issued_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KE
     return request.session.get(key)
 
 
-def require_user_in_stages(request: Request, db: Session, allowed_stages: set[SessionStage]) -> int:
+def not_authenticated() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+
+
+def user_in_stages(
+    request: Request, db: Session, allowed_stages: set[SessionStage]
+) -> Iterator[int]:
     if current_stage(request) not in allowed_stages or current_user(request, db) is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+        raise not_authenticated()
 
-    return request.session[USER_ID_KEY]
+    try:
+        yield request.session[USER_ID_KEY]
+    except SQLAlchemyError as error:
+        db.rollback()
+        if current_user(request, db) is None:
+            raise not_authenticated() from error
+
+        raise
 
 
-def get_password_user_id(request: Request, db: DbSessionDep) -> int:
-    return require_user_in_stages(request, db, {SessionStage.PASSWORD_OK, SessionStage.VERIFIED})
+def get_password_user_id(request: Request, db: DbSessionDep) -> Iterator[int]:
+    yield from user_in_stages(request, db, {SessionStage.PASSWORD_OK, SessionStage.VERIFIED})
 
 
-def get_verified_user_id(request: Request, db: DbSessionDep) -> int:
-    return require_user_in_stages(request, db, {SessionStage.VERIFIED})
+def get_verified_user_id(request: Request, db: DbSessionDep) -> Iterator[int]:
+    yield from user_in_stages(request, db, {SessionStage.VERIFIED})
 
 
 PasswordUserIdDep = Annotated[int, Depends(get_password_user_id)]

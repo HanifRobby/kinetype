@@ -3,6 +3,7 @@ from collections import defaultdict
 
 from sqlmodel import Session, col, delete, select
 
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.tags.models import AttemptTag
 
 MAX_TAGS = 5
@@ -27,6 +28,7 @@ def set_tags(db: Session, user_id: int, attempt_id: int, tags: list[str]) -> lis
     if len(tags) > MAX_TAGS or not all(TAG_PATTERN.fullmatch(tag) for tag in unique_tags):
         raise InvalidTagsError(TAG_RULES)
 
+    identity_service.lock_user(db, user_id)
     db.exec(
         delete(AttemptTag).where(
             col(AttemptTag.user_id) == user_id, col(AttemptTag.attempt_id) == attempt_id
@@ -54,4 +56,3 @@ def attempt_ids_with_tag(db: Session, user_id: int, tag: str) -> set[int]:
 
 def delete_tags_of_user(db: Session, user_id: int) -> None:
     db.exec(delete(AttemptTag).where(col(AttemptTag.user_id) == user_id))
-    db.commit()

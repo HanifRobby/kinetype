@@ -5,15 +5,13 @@ from datetime import datetime, timedelta
 from sqlmodel import Session
 
 from kinetype.database import utc_now
-from kinetype.modules.adaptive import service as adaptive_service
+from kinetype.modules.account import service as account_service
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.schemas import AttemptLabel
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import KeyEvent
-from kinetype.modules.samples import service as samples_service
-from kinetype.modules.tags import service as tags_service
 
 DEMO_USERNAME = "demo"
 DEMO_PASSWORD = "demo-typing"
@@ -79,14 +77,6 @@ def typed_submission(
     )
 
 
-def remove_demo_user(db: Session, user_id: int) -> None:
-    tags_service.delete_tags_of_user(db, user_id)
-    adaptive_service.clear_learned(db, user_id)
-    challenge_service.delete_attempts(db, user_id)
-    samples_service.delete_samples_of_user(db, user_id)
-    identity_service.delete_user(db, user_id)
-
-
 def enroll(db: Session, user_id: int, started_at: datetime, rng: random.Random) -> None:
     for index in range(enrollment_service.REQUIRED_SAMPLES):
         step = enrollment_service.next_step(db, user_id, rng)
@@ -118,7 +108,7 @@ def seed_demo_user(db: Session, reset: bool, now: datetime | None = None) -> int
         if not reset:
             raise DemoUserExistsError(DEMO_USERNAME)
 
-        remove_demo_user(db, existing.id)
+        account_service.delete_account(db, existing.id)
 
     rng = random.Random(RANDOM_SEED)
     user = identity_service.register_user(db, DEMO_USERNAME, DEMO_PASSWORD)

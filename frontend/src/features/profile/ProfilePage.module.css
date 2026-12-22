@@ -17,6 +17,14 @@
   color: var(--ink-muted);
 }
 
+.deleteAccount {
+  composes: section from './AdaptiveProfileSection.module.css';
+}
+
+.deleteTitle {
+  composes: heading from './AdaptiveProfileSection.module.css';
+}
+
 .rebuild {
   padding: 0;
   background: none;

@@ -13,12 +13,14 @@ const passwordSession: SessionView = {
   username: 'ana',
   enrolled: false,
   registration_requires_invite: false,
+  public: false,
 }
 const verifiedSession: SessionView = {
   stage: 'verified',
   username: 'ana',
   enrolled: true,
   registration_requires_invite: false,
+  public: false,
 }
 
 function step(text: string | null, completed: number) {

@@ -4,6 +4,7 @@ import type { SessionView } from '../api/types'
 export type SessionContextValue = {
   session: SessionView
   loading: boolean
+  loadFailed: boolean
   refresh: () => Promise<void>
   signOut: () => Promise<void>
   forget: () => void
@@ -14,6 +15,11 @@ export const anonymousSession: SessionView = {
   username: null,
   enrolled: false,
   registration_requires_invite: false,
+  public: false,
+}
+
+export function signedOutSession(session: SessionView): SessionView {
+  return { ...session, stage: 'anonymous', username: null, enrolled: false }
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null)

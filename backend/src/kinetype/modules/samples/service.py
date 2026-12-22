@@ -66,7 +66,6 @@ def delete_enrollment_samples(db: Session, user_id: int) -> None:
 
 def delete_samples_of_user(db: Session, user_id: int) -> None:
     db.exec(delete(Sample).where(col(Sample.user_id) == user_id))
-    db.commit()
 
 
 def sentence_ids_used(db: Session, user_id: int, purpose: SamplePurpose) -> set[int]:

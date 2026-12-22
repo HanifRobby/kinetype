@@ -72,6 +72,10 @@ def find_user(db: Session, user_id: int) -> User | None:
     return db.get(User, user_id)
 
 
+def lock_user(db: Session, user_id: int) -> None:
+    db.get_one(User, user_id, with_for_update=True)
+
+
 def delete_user(db: Session, user_id: int) -> None:
     db.delete(get_user(db, user_id))
     db.commit()

@@ -5,6 +5,7 @@ from conftest import PASSWORD, RHYTHM_MS, enroll_one, submission_for
 from fastapi.testclient import TestClient
 
 from kinetype.app import create_app
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.settings import Settings
 
@@ -32,6 +33,7 @@ def enroll_and_sign_in_again(client: TestClient) -> None:
             "username": "nadia",
             "password": PASSWORD,
             "invite_code": "friends-only",
+            "consent": True,
         },
     )
     assert registration.status_code == 201
@@ -62,10 +64,48 @@ def test_session_cookie_is_secure_even_when_the_server_sees_http(public_client):
             "username": "nadia",
             "password": PASSWORD,
             "invite_code": "friends-only",
+            "consent": True,
         },
     )
 
     assert "secure" in response.headers["set-cookie"].lower()
+
+
+@pytest.mark.parametrize("consent", [{}, {"consent": False}])
+def test_sign_up_without_consent_is_refused_before_any_hash(public_client, monkeypatch, consent):
+    def refuse_hash(password: str) -> str:
+        raise AssertionError("no hash before consent")
+
+    monkeypatch.setattr(identity_service, "hash_password", refuse_hash)
+
+    response = public_client.post(
+        "/api/register",
+        json={
+            "username": "nadia",
+            "password": PASSWORD,
+            "invite_code": "friends-only",
+            **consent,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Agree to the stored data to create an account"}
+
+
+def test_sign_up_with_a_wrong_invite_is_refused_before_the_consent_check(public_client):
+    response = public_client.post(
+        "/api/register",
+        json={"username": "nadia", "password": PASSWORD, "invite_code": "not-it"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_session_says_that_the_server_is_public(public_client):
+    assert public_client.get("/api/session").json()["public"] is True
+    enroll_and_sign_in_again(public_client)
+
+    assert public_client.get("/api/session").json()["public"] is True
 
 
 def test_password_only_session_gets_the_verdict_without_details(public_client):
@@ -117,6 +157,7 @@ PASSWORD_SESSION_ROUTES = {
     ("POST", "/api/enroll"),
     ("GET", "/api/challenge"),
     ("POST", "/api/challenge"),
+    ("POST", "/api/account/delete"),
 }
 
 
