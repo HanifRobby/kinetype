@@ -5,6 +5,7 @@ type Credentials = {
   username: string
   password: string
   invite_code?: string
+  consent?: boolean
 }
 
 export function login(credentials: Credentials) {

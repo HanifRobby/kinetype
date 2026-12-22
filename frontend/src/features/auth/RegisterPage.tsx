@@ -7,6 +7,7 @@ import { genericErrorMessage } from '../../shared/ui/messages'
 import { TextField } from '../../shared/ui/TextField'
 import { register } from './authApi'
 import { AuthPanel } from './AuthPanel'
+import { DataConsent } from './DataConsent'
 
 const usernameTaken = 'Username is taken'
 
@@ -16,6 +17,7 @@ export function RegisterPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [inviteCode, setInviteCode] = useState('')
+  const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [usernameError, setUsernameError] = useState<string>()
   const [formError, setFormError] = useState<string>()
@@ -31,12 +33,13 @@ export function RegisterPage() {
         username,
         password,
         invite_code: session.registration_requires_invite ? inviteCode : undefined,
+        consent: session.public ? consent : undefined,
       })
       await refresh()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setUsernameError(usernameTaken)
-      } else if (error instanceof ApiError && [403, 429].includes(error.status)) {
+      } else if (error instanceof ApiError && [400, 403, 429].includes(error.status)) {
         setFormError(error.detail)
       } else {
         setFormError(genericErrorMessage)
@@ -89,6 +92,7 @@ export function RegisterPage() {
           onChange={(event) => setInviteCode(event.target.value)}
         />
       )}
+      {session.public && <DataConsent checked={consent} onChange={setConsent} />}
       <Button type="submit" busy={busy}>
         Create account
       </Button>
