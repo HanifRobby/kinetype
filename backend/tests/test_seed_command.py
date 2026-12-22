@@ -42,6 +42,7 @@ def test_refuses_second_run_and_allows_reset(seed_database_url, capsys):
 def test_refuses_to_run_in_public_mode(seed_database_url, monkeypatch, capsys):
     monkeypatch.setenv("KINETYPE_PUBLIC", "true")
     monkeypatch.setenv("KINETYPE_SECRET_KEY", "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa")
+    monkeypatch.setenv("KINETYPE_INVITE_CODE", "friends-only")
     get_settings.cache_clear()
 
     assert main([]) == 1

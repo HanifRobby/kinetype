@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 
 import pytest
-from conftest import PASSWORD, RHYTHM_MS, enroll_one, register_and_login, submission_for
+from conftest import PASSWORD, RHYTHM_MS, enroll_one, submission_for
 from fastapi.testclient import TestClient
 
 from kinetype.app import create_app
@@ -13,13 +13,28 @@ PUBLIC_KEY = "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa"
 
 @pytest.fixture
 def public_client(database_url: str) -> Iterator[TestClient]:
-    app = create_app(Settings(secret_key=PUBLIC_KEY, database_url=database_url, public=True))
+    app = create_app(
+        Settings(
+            secret_key=PUBLIC_KEY,
+            database_url=database_url,
+            public=True,
+            invite_code="friends-only",
+        )
+    )
     with TestClient(app, base_url="https://testserver") as test_client:
         yield test_client
 
 
 def enroll_and_sign_in_again(client: TestClient) -> None:
-    register_and_login(client, "nadia", PASSWORD)
+    registration = client.post(
+        "/api/register",
+        json={
+            "username": "nadia",
+            "password": PASSWORD,
+            "invite_code": "friends-only",
+        },
+    )
+    assert registration.status_code == 201
     for seed in range(DEFAULT_VERIFIER_SETTINGS.enrollment_samples):
         enroll_one(client, seed)
     client.post("/api/logout")
@@ -42,7 +57,12 @@ def test_api_docs_stay_on_for_local_use(client):
 
 def test_session_cookie_is_secure_even_when_the_server_sees_http(public_client):
     response = public_client.post(
-        "http://testserver/api/register", json={"username": "nadia", "password": PASSWORD}
+        "http://testserver/api/register",
+        json={
+            "username": "nadia",
+            "password": PASSWORD,
+            "invite_code": "friends-only",
+        },
     )
 
     assert "secure" in response.headers["set-cookie"].lower()
@@ -88,6 +108,7 @@ def test_local_use_keeps_details_for_password_only_session(client):
 
 
 PASSWORD_SESSION_ROUTES = {
+    ("GET", "/api/health"),
     ("POST", "/api/register"),
     ("POST", "/api/login"),
     ("POST", "/api/logout"),

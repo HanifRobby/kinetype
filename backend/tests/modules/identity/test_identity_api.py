@@ -121,24 +121,6 @@ def test_registration_accepts_matching_invite_code():
         assert response.json() == {"username": "nadia", "next": "enroll"}
 
 
-def test_session_cookie_secure_flag_uses_setting():
-    with configured_client(session_cookie_secure=True) as secure_client:
-        response = secure_client.post(
-            "/api/register", json={"username": "nadia", "password": "correct horse"}
-        )
-
-        assert "secure" in response.headers["set-cookie"].lower()
-
-
-def test_session_cookie_secure_flag_is_off_by_default():
-    with configured_client() as local_client:
-        response = local_client.post(
-            "/api/register", json={"username": "nadia", "password": "correct horse"}
-        )
-
-        assert "secure" not in response.headers["set-cookie"].lower()
-
-
 def test_register_rejects_taken_username(client):
     register_and_login(client)
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import indexHtml from '../../../index.html?raw'
+import themeScript from '../../theme-init.js?raw'
 import { applyTheme, resolveTheme, themeStorageKey, type ThemeId } from './themes'
 
 const resolveCases: [string, string | null, boolean, ThemeId][] = [
@@ -16,9 +16,7 @@ function stubMatchMedia(prefersDark: boolean) {
 }
 
 function runInlineScript() {
-  const script = /<script>([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? ''
-
-  new Function(script)()
+  new Function(themeScript)()
 }
 
 afterEach(() => {
