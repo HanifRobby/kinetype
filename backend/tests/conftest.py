@@ -1,12 +1,15 @@
+import os
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import make_url, text
 from sqlmodel import Session
 from typing_factory import typed_events_for
 
 from kinetype.app import create_app
+from kinetype.database import build_engine
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.settings import Settings
@@ -16,8 +19,27 @@ PASSWORD = "correct horse"
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    app = create_app(Settings(secret_key="test", database_url="sqlite://"))
+def database_url() -> str:
+    database_url = os.environ.get("KINETYPE_TEST_DATABASE_URL", "sqlite://")
+    url = make_url(database_url)
+    if url.get_backend_name() != "postgresql":
+        return database_url
+
+    if not (url.database or "").endswith("_test"):
+        pytest.fail("KINETYPE_TEST_DATABASE_URL must name a database that ends in _test")
+
+    engine = build_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+
+    engine.dispose()
+    return database_url
+
+
+@pytest.fixture
+def client(database_url: str) -> Iterator[TestClient]:
+    app = create_app(Settings(secret_key="test", database_url=database_url))
     with TestClient(app) as test_client:
         yield test_client
 

@@ -1,22 +1,40 @@
+import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import DateTime, Dialect, Engine, TypeDecorator
+from sqlalchemy import DateTime, Dialect, Engine, TypeDecorator, event
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine
 
 
+def normalize_database_url(database_url: str) -> URL:
+    url = make_url(database_url)
+    if url.drivername in {"postgres", "postgresql"}:
+        return url.set(drivername="postgresql+psycopg")
+
+    return url
+
+
+def _enable_sqlite_foreign_keys(connection: sqlite3.Connection, _: object) -> None:
+    connection.execute("PRAGMA foreign_keys=ON")
+
+
 def build_engine(database_url: str) -> Engine:
-    if not database_url.startswith("sqlite"):
-        return create_engine(database_url)
+    url = normalize_database_url(database_url)
+    if url.get_backend_name() != "sqlite":
+        return create_engine(url)
 
     connect_args = {"check_same_thread": False}
     if database_url in {"sqlite://", "sqlite:///:memory:"}:
-        return create_engine(database_url, connect_args=connect_args, poolclass=StaticPool)
+        engine = create_engine(url, connect_args=connect_args, poolclass=StaticPool)
+    else:
+        engine = create_engine(url, connect_args=connect_args)
 
-    return create_engine(database_url, connect_args=connect_args)
+    event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+    return engine
 
 
 def get_db_session(request: Request) -> Iterator[Session]:

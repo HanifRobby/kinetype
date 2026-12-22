@@ -2,7 +2,6 @@ import random
 from dataclasses import asdict
 from datetime import datetime
 
-from sqlalchemy import inspect, text
 from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
@@ -118,19 +117,6 @@ def check_attempt(
         label=attempt.label,
     )
     return ("accepted" if attempt.accepted else "rejected"), to_result(attempt)
-
-
-def add_label_column(db: Session) -> None:
-    columns = inspect(db.connection()).get_columns(Attempt.__tablename__)
-    if "label" in {column["name"] for column in columns}:
-        return
-
-    db.connection().execute(
-        text(
-            f"ALTER TABLE {Attempt.__tablename__} ADD COLUMN label VARCHAR NOT NULL DEFAULT 'owner'"
-        )
-    )
-    db.commit()
 
 
 def list_attempts(

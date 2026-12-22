@@ -9,8 +9,8 @@ from kinetype.settings import get_settings
 
 
 @pytest.fixture
-def database_url(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'seed.db'}"
+def seed_database_url(database_url, tmp_path, monkeypatch):
+    url = database_url if database_url != "sqlite://" else f"sqlite:///{tmp_path / 'seed.db'}"
     monkeypatch.setenv("KINETYPE_SECRET_KEY", "test")
     monkeypatch.setenv("KINETYPE_DATABASE_URL", url)
     get_settings.cache_clear()
@@ -23,14 +23,14 @@ def demo_user_exists(url: str) -> bool:
         return identity_service.find_user_by_username(db, demo_service.DEMO_USERNAME) is not None
 
 
-def test_creates_demo_user_in_configured_database(database_url, capsys):
+def test_creates_demo_user_in_configured_database(seed_database_url, capsys):
     assert main([]) == 0
 
-    assert demo_user_exists(database_url)
+    assert demo_user_exists(seed_database_url)
     assert demo_service.DEMO_USERNAME in capsys.readouterr().out
 
 
-def test_refuses_second_run_and_allows_reset(database_url, capsys):
+def test_refuses_second_run_and_allows_reset(seed_database_url, capsys):
     main([])
 
     assert main([]) == 1

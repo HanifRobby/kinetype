@@ -1,7 +1,7 @@
 from conftest import enroll_one, register_and_login, submission_for
-from sqlalchemy import text
 from sqlmodel import Session
 
+from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 
 PASSWORD = "correct horse"
@@ -51,12 +51,9 @@ def test_attempt_inspection_returns_the_stored_events_and_their_analysis(client)
 def test_attempt_without_stored_comparisons_says_no_score_was_made(client):
     attempt = enroll_and_check(client)["attempt"]
     with Session(client.app.state.engine) as db:
-        db.exec(
-            text(
-                "UPDATE attempts SET details = json_set(details, '$.comparisons', json('[]'))"
-                " WHERE id = :id"
-            ).bindparams(id=attempt["id"])
-        )
+        stored_attempt = db.get(Attempt, attempt["id"])
+        assert stored_attempt is not None
+        stored_attempt.details = stored_attempt.details | {"comparisons": []}
         db.commit()
 
     body = client.get(f"/api/inspect/attempts/{attempt['id']}").json()
