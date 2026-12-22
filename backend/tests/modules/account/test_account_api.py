@@ -264,9 +264,13 @@ def test_change_that_is_running_during_a_delete_is_401_and_writes_nothing(
 
 
 def wait_for_a_blocked_connection(client) -> None:
+    blocked_connections = text(
+        "SELECT count(*) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
     for _ in range(100):
         with client.app.state.engine.connect() as connection:
-            blocked = connection.scalar(text("SELECT count(*) FROM pg_locks WHERE NOT granted"))
+            blocked = connection.scalar(blocked_connections)
 
         if blocked:
             return
