@@ -10,9 +10,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.18 /uv /uvx /bin/
 WORKDIR /src/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv
-RUN uv sync --locked --no-dev --no-install-project
 COPY backend/src ./src
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.12.12-slim-bookworm AS runtime
 ENV PYTHONUNBUFFERED=1
