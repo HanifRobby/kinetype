@@ -48,6 +48,11 @@ def try_state(db: Session, user_id: int, now: datetime | None = None) -> TryStat
     return state_of(*stored_limit(db, user_id), now or utc_now())
 
 
+def refuse_during_wait(db: Session, user_id: int) -> None:
+    if try_state(db, user_id).wait_seconds:
+        raise ChecksPausedError
+
+
 def wait_after(failed_checks: int, now: datetime) -> datetime | None:
     if failed_checks % MAX_TRIES:
         return None

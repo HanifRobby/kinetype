@@ -1,7 +1,14 @@
 from collections import Counter
 
 import pytest
-from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
+from conftest import (
+    RHYTHM_MS,
+    enroll_one,
+    register_and_enroll,
+    register_and_login,
+    submission_for,
+)
+from fastapi.testclient import TestClient
 from sqlmodel import Session
 from typing_factory import typed_events_for
 
@@ -473,3 +480,48 @@ def test_refused_key_presses_do_not_use_a_try(client):
 
     assert client.post("/api/challenge", json=submission).status_code == 422
     assert client.get("/api/challenge").json()["attempts_left"] == check_limits_service.MAX_TRIES
+
+
+def test_during_a_wait_every_check_gets_the_same_answer(client):
+    enroll_and_login_again(client)
+    for seed in range(check_limits_service.MAX_TRIES):
+        post_new_challenge(client, seed, 2 * RHYTHM_MS)
+
+    sign_in_again(client)
+    challenge = client.get("/api/challenge").json()
+    typed, events = stored_events(client, "challenge")[0]
+    submissions = [
+        submission_for(challenge, 9),
+        {**submission_for(challenge, 9), "typed_text": "x" * len(challenge["text"])},
+        {**submission_for(challenge, 9), "events": []},
+        {"sentence_id": challenge["sentence_id"], "typed_text": typed, "events": events},
+    ]
+    answers = [client.post("/api/challenge", json=submission) for submission in submissions]
+
+    assert {answer.status_code for answer in answers} == {429}
+    assert len({answer.text for answer in answers}) == 1
+
+
+def test_profile_reset_and_new_enrollment_keep_the_failed_count(client):
+    register_and_enroll(client)
+    other_browser = TestClient(client.app)
+    other_browser.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    for seed in range(2):
+        post_new_challenge(other_browser, seed, 2 * RHYTHM_MS)
+
+    assert client.delete("/api/enroll").status_code == 204
+    for seed in range(20, 25):
+        enroll_one(client, seed)
+
+    assert client.get("/api/challenge").json()["attempts_left"] == 1
+
+
+def test_people_without_the_password_cannot_cause_a_wait(client):
+    enroll_and_login_again(client)
+    stranger = TestClient(client.app)
+    for _ in range(check_limits_service.MAX_TRIES + 1):
+        stranger.post("/api/login", json={"username": "nadia", "password": "wrong password"})
+        stranger.post("/api/challenge", json={"sentence_id": 1, "typed_text": "", "events": []})
+
+    challenge = client.get("/api/challenge").json()
+    assert (challenge["attempts_left"], challenge["wait_seconds"]) == (3, 0)

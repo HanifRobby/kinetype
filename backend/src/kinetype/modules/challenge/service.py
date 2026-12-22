@@ -76,6 +76,9 @@ def check_attempt(
     count_try: bool = False,
 ) -> tuple[Verdict, AttemptResult | None]:
     threshold = require_threshold(db, user_id)
+    if count_try:
+        check_limits_service.refuse_during_wait(db, user_id)
+
     if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
         raise SentenceNotIssuedError
 
