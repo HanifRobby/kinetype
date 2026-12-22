@@ -44,7 +44,7 @@ register_headers="$(mktemp)"
 register_body="$(mktemp)"
 register_code="$(curl -sS -o "$register_body" -D "$register_headers" -w '%{http_code}' \
   -H 'Content-Type: application/json' \
-  -d '{"username":"smoke-check","password":"smoke-check-password"}' \
+  -d '{"username":"smoke_check","password":"smoke-check-password"}' \
   "$base/api/register" || true)"
 if [[ "$register_code" != 403 ]]; then
   echo "FAIL sign-up without an invite code: gave $register_code, expected 403"
