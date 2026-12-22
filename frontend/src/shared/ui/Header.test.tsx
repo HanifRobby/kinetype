@@ -6,14 +6,19 @@ import { stubApi } from '../../test/stubApi'
 import { SessionProvider } from '../session/SessionProvider'
 import { Header } from './Header'
 
-function renderHeader(stage: string, mode: 'public' | 'pending' | 'app', enrolled = true) {
+function renderHeader(
+  stage: string,
+  mode: 'public' | 'pending' | 'app',
+  enrolled = true,
+  entry = '/start',
+) {
   stubApi(stage, { enrolled })
 
   render(
-    <MemoryRouter initialEntries={['/start']}>
+    <MemoryRouter initialEntries={[entry]}>
       <SessionProvider>
         <Routes>
-          <Route path="/start" element={<Header mode={mode} />} />
+          <Route path={entry} element={<Header mode={mode} />} />
           <Route path="/" element={<h1>Landing</h1>} />
           <Route path="/profile" element={<h1>Profile</h1>} />
         </Routes>
@@ -134,6 +139,20 @@ describe('Header on public pages', () => {
   it('shows neither while the session is loading', () => {
     renderHeader('anonymous', 'public')
 
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('hides get started on the register page', async () => {
+    renderHeader('anonymous', 'public', true, '/register')
+
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument()
+  })
+
+  it('hides sign in on the sign-in page', async () => {
+    renderHeader('anonymous', 'public', true, '/sign-in')
+
+    expect(await screen.findByRole('link', { name: 'Get started' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 })

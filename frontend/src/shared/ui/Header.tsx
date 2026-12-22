@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useSession } from '../session/useSession'
 import { AccountMenu } from './AccountMenu'
 import styles from './Header.module.css'
@@ -21,6 +21,7 @@ export function Header({ mode }: HeaderProps) {
   const { session, loading, verified, pending, signedInPath, signOut } = useSession()
   const visibleMode = mode === 'public' ? publicMode(verified, pending) : mode
   const logoTarget = loading ? undefined : (signedInPath ?? '/')
+  const { pathname } = useLocation()
   const navigate = useNavigate()
 
   async function cancelSignIn() {
@@ -35,12 +36,16 @@ export function Header({ mode }: HeaderProps) {
       {visibleMode === 'public' && !loading && (
         <nav className={styles.nav}>
           <ThemeSelect />
-          <Link to="/sign-in" className={styles.signIn}>
-            Sign in
-          </Link>
-          <Link to="/register" className={styles.getStarted}>
-            Get started
-          </Link>
+          {pathname !== '/sign-in' && (
+            <Link to="/sign-in" className={styles.signIn}>
+              Sign in
+            </Link>
+          )}
+          {pathname !== '/register' && (
+            <Link to="/register" className={styles.getStarted}>
+              Get started
+            </Link>
+          )}
         </nav>
       )}
 

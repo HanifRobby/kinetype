@@ -1,14 +1,19 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
 }
 
 .label {
+  margin-bottom: 6px;
   font: var(--label);
 }
 
+.box {
+  position: relative;
+}
+
 .input {
+  width: 100%;
   height: var(--control-md);
   padding: 0 var(--space-3);
   background: var(--surface-sunken);
@@ -19,6 +24,14 @@
   transition: border-color var(--duration-hover) var(--ease-out);
 }
 
+.withAdornment .input {
+  padding-right: 44px;
+}
+
+.input::-ms-reveal {
+  display: none;
+}
+
 .input:disabled {
   color: var(--ink-disabled);
   border-color: var(--line);
@@ -26,9 +39,4 @@
 
 .input[aria-invalid='true'] {
   border-color: var(--danger);
-}
-
-.error {
-  font: var(--caption);
-  color: var(--danger);
 }

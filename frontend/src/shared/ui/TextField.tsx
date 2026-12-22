@@ -1,40 +1,46 @@
-import { useId, type ComponentProps } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
+import { FieldMessage } from './FieldMessage'
 import styles from './TextField.module.css'
 
 type TextFieldProps = Omit<ComponentProps<'input'>, 'className'> & {
   label: string
+  hint?: string
   error?: string
+  endAdornment?: ReactNode
 }
 
 export function TextField({
   label,
+  hint,
   error,
+  endAdornment,
   id,
   'aria-describedby': describedBy,
   ...rest
 }: TextFieldProps) {
   const generatedId = useId()
   const inputId = id ?? generatedId
-  const errorId = `${inputId}-error`
-  const describedByIds = [describedBy, error ? errorId : undefined].filter(Boolean).join(' ')
+  const messageId = `${inputId}-message`
+  const message = error ?? hint
+  const isError = Boolean(error)
+  const describedByIds = [describedBy, messageId].filter(Boolean).join(' ')
 
   return (
     <div className={styles.field}>
       <label htmlFor={inputId} className={styles.label}>
         {label}
       </label>
-      <input
-        {...rest}
-        id={inputId}
-        className={styles.input}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedByIds || undefined}
-      />
-      {error && (
-        <p id={errorId} role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
+      <div className={endAdornment ? `${styles.box} ${styles.withAdornment}` : styles.box}>
+        <input
+          {...rest}
+          id={inputId}
+          className={styles.input}
+          aria-invalid={isError ? true : undefined}
+          aria-describedby={describedByIds}
+        />
+        {endAdornment}
+      </div>
+      <FieldMessage id={messageId} message={message} isError={isError} />
     </div>
   )
 }

@@ -2,13 +2,18 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
+import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { genericErrorMessage } from '../../shared/ui/messages'
+import { PasswordField } from '../../shared/ui/PasswordField'
 import { TextField } from '../../shared/ui/TextField'
+import { useFormFields } from '../../shared/ui/useFormFields'
 import { login } from './authApi'
 import { AuthPanel } from './AuthPanel'
 
 const wrongCredentials = 'Wrong username or password'
+
+type SignInField = 'username' | 'password'
 
 export function SignInPage() {
   const { refresh } = useSession()
@@ -16,25 +21,26 @@ export function SignInPage() {
   const location = useLocation()
   const { message, notice } = (location.state as { message?: string; notice?: string } | null) ?? {}
 
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [passwordError, setPasswordError] = useState<string>()
   const [formError, setFormError] = useState<string>()
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  const form = useFormFields<SignInField>({
+    username: (value) => (!value.trim() ? 'Enter your username.' : undefined),
+    password: (value) => (!value ? 'Enter your password.' : undefined),
+  })
+
+  async function submitSignIn() {
+    form.markSent()
     setBusy(true)
-    setPasswordError(undefined)
     setFormError(undefined)
     navigate('.', { replace: true, state: null })
 
     try {
-      await login({ username, password })
+      await login({ username: form.values.username, password: form.values.password })
       await refresh()
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        setPasswordError(wrongCredentials)
+      if (error instanceof ApiError && (error.status === 401 || error.status === 422)) {
+        form.setFieldError('password', wrongCredentials)
       } else if (error instanceof ApiError && error.status === 429) {
         setFormError(error.detail)
       } else {
@@ -45,13 +51,24 @@ export function SignInPage() {
     }
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFormError(undefined)
+
+    if (!form.validate(['username', 'password'])) {
+      return
+    }
+
+    void submitSignIn()
+  }
+
   return (
     <AuthPanel
       title="Sign in"
       intro="After your password, you'll type one short sentence to confirm it's you."
-      alert={formError ?? message}
+      alert={message}
       notice={notice}
-      onSubmit={(event) => void handleSubmit(event)}
+      onSubmit={handleSubmit}
       footer={
         <>
           New to KineType? <Link to="/register">Build your typing profile</Link>
@@ -61,19 +78,19 @@ export function SignInPage() {
       <TextField
         label="Username"
         autoComplete="username"
-        required
-        value={username}
-        onChange={(event) => setUsername(event.target.value)}
+        spellCheck={false}
+        autoCapitalize="none"
+        {...form.fieldProps('username')}
       />
-      <TextField
+      <PasswordField
         label="Password"
-        type="password"
         autoComplete="current-password"
-        required
-        value={password}
-        error={passwordError}
-        onChange={(event) => setPassword(event.target.value)}
+        hideSignal={form.hideSignal}
+        {...form.fieldProps('password')}
       />
+
+      {formError && <Alert>{formError}</Alert>}
+
       <Button type="submit" busy={busy}>
         Continue
       </Button>
