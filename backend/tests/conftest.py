@@ -1,4 +1,5 @@
 import os
+import random
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -19,6 +20,11 @@ RHYTHM_MS = 150.0
 PASSWORD = "correct horse"
 PUBLIC_KEY = "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa"
 INVITE_CODE = "friends-only"
+
+
+@pytest.fixture(autouse=True)
+def seed_random() -> None:
+    random.seed(0)
 
 
 @pytest.fixture
@@ -148,6 +154,7 @@ def fill_every_user_table(client, username: str = "nadia") -> int:
     client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
     challenge = client.get("/api/challenge").json()
     outcome = client.post("/api/challenge", json=submission_for(challenge, seed=3)).json()
+    assert outcome["status"] == "verified"
     client.put(f"/api/attempts/{outcome['attempt_id']}/tags", json={"tags": ["tired"]})
     return user_id_of(client, username)
 
