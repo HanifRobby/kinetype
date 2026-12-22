@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
@@ -6,32 +6,37 @@ import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { Card } from '../../shared/ui/Card'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
-import { TextField } from '../../shared/ui/TextField'
+import { PasswordField } from '../../shared/ui/PasswordField'
+import { passwordRule, repeatPasswordRule, useFormFields } from '../../shared/ui/useFormFields'
 import { changePassword } from './accountApi'
 import styles from './DeleteAccountPage.module.css'
 import { usePasswordAction } from './usePasswordAction'
 
+type ChangePasswordField = 'currentPassword' | 'newPassword' | 'repeatPassword'
+
 export function ChangePasswordPage() {
   const navigate = useNavigate()
 
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [repeatPassword, setRepeatPassword] = useState('')
-  const [repeatError, setRepeatError] = useState<string>()
-  const { busy, passwordError, formError, clearErrors, run } = usePasswordAction()
+  const form = useFormFields<ChangePasswordField>({
+    currentPassword: (value) => (!value ? 'Enter your current password.' : undefined),
+    newPassword: (value) => passwordRule(value),
+    repeatPassword: (value, values) => repeatPasswordRule(value, values.newPassword),
+  })
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const { busy, formError, run } = usePasswordAction((message) => {
+    form.setFieldError('currentPassword', message)
+  })
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setRepeatError(undefined)
 
-    if (newPassword !== repeatPassword) {
-      clearErrors()
-      setRepeatError('The passwords do not match.')
+    if (!form.validate(['currentPassword', 'newPassword', 'repeatPassword'])) {
       return
     }
 
-    await run(
-      () => changePassword(currentPassword, newPassword),
+    form.markSent()
+    void run(
+      () => changePassword(form.values.currentPassword, form.values.newPassword),
       () => {
         navigate('/profile', {
           replace: true,
@@ -52,38 +57,24 @@ export function ChangePasswordPage() {
         <h2 className={styles.title}>Confirm with your current password</h2>
         {formError && <Alert>{formError}</Alert>}
 
-        <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
-          <TextField
+        <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          <PasswordField
             label="Current password"
-            type="password"
             autoComplete="current-password"
-            required
-            minLength={8}
-            maxLength={128}
-            value={currentPassword}
-            error={passwordError}
-            onChange={(event) => setCurrentPassword(event.target.value)}
+            hideSignal={form.hideSignal}
+            {...form.fieldProps('currentPassword')}
           />
-          <TextField
+          <PasswordField
             label="New password"
-            type="password"
             autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={128}
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
+            hideSignal={form.hideSignal}
+            {...form.fieldProps('newPassword')}
           />
-          <TextField
+          <PasswordField
             label="Repeat new password"
-            type="password"
             autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={128}
-            value={repeatPassword}
-            error={repeatError}
-            onChange={(event) => setRepeatPassword(event.target.value)}
+            hideSignal={form.hideSignal}
+            {...form.fieldProps('repeatPassword')}
           />
           <div className={styles.actions}>
             <Button type="submit" busy={busy}>

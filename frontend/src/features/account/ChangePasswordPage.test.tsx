@@ -148,4 +148,95 @@ describe('ChangePasswordPage', () => {
 
     expect(await screen.findByRole('heading', { name: "Confirm it's you" })).toBeInTheDocument()
   })
+
+  it('validates empty current password, new password length, and repeat password on submit', async () => {
+    const fetchMock = renderPage()
+    const user = userEvent.setup()
+
+    const currentInput = await screen.findByLabelText('Current password')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+
+    expect(currentInput).toHaveFocus()
+    expect(currentInput).toHaveAccessibleDescription('Enter your current password.')
+    expect(screen.getByLabelText('New password')).toHaveAccessibleDescription(
+      'Use at least 8 characters.',
+    )
+    expect(screen.getByLabelText('Repeat new password')).toHaveAccessibleDescription(
+      'Type the same password again.',
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/account/password', expect.anything())
+  })
+
+  it('refuses a new password of 129 characters without cutting it', async () => {
+    const fetchMock = renderPage()
+    const user = userEvent.setup()
+    const longPassword = 'a'.repeat(129)
+
+    await user.type(await screen.findByLabelText('Current password'), 'correct horse')
+    await user.click(screen.getByLabelText('New password'))
+    await user.paste(longPassword)
+    await user.click(screen.getByLabelText('Repeat new password'))
+    await user.paste(longPassword)
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+
+    expect(screen.getByLabelText('New password')).toHaveValue(longPassword)
+    expect(screen.getByLabelText('New password')).toHaveAccessibleDescription(
+      'Use at most 128 characters.',
+    )
+    expect(screen.getByLabelText('New password')).toHaveFocus()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/account/password', expect.anything())
+  })
+
+  it('clears the 403 error on current password when the field changes', async () => {
+    renderPage({}, jsonResponse({ detail: 'Wrong password' }, 403))
+    const user = userEvent.setup()
+
+    await fillAndSubmit('wrong horse')
+
+    const currentInput = await screen.findByLabelText('Current password')
+    expect(currentInput).toHaveAccessibleDescription('Wrong password')
+
+    await user.type(currentInput, 'x')
+
+    expect(currentInput).toHaveAccessibleDescription('')
+  })
+
+  it('toggles each password field visibility and hides them again after sending', async () => {
+    renderPage()
+    const user = userEvent.setup()
+
+    const currentInput = await screen.findByLabelText('Current password')
+    const newInput = screen.getByLabelText('New password')
+    const repeatInput = screen.getByLabelText('Repeat new password')
+
+    const showCurrent = screen.getByRole('button', { name: 'Show current password' })
+    const showNew = screen.getByRole('button', { name: 'Show new password' })
+    const showRepeat = screen.getByRole('button', { name: 'Show repeat new password' })
+
+    await user.click(showCurrent)
+    await user.click(showNew)
+    await user.click(showRepeat)
+
+    expect(currentInput).toHaveAttribute('type', 'text')
+    expect(newInput).toHaveAttribute('type', 'text')
+    expect(repeatInput).toHaveAttribute('type', 'text')
+    expect(screen.getByRole('button', { name: 'Hide current password' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide new password' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide repeat new password' })).toBeInTheDocument()
+  })
+
+  it('hides password fields again after sending even if the server rejects', async () => {
+    renderPage({}, jsonResponse({ detail: 'Wrong password' }, 403))
+    const user = userEvent.setup()
+
+    const currentInput = await screen.findByLabelText('Current password')
+    await user.click(screen.getByRole('button', { name: 'Show current password' }))
+    expect(currentInput).toHaveAttribute('type', 'text')
+
+    await fillAndSubmit('wrong horse')
+
+    await screen.findByText('Wrong password')
+    expect(currentInput).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Show current password' })).toBeInTheDocument()
+  })
 })

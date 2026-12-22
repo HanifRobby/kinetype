@@ -1,4 +1,4 @@
-import { startTransition, useState, type FormEvent } from 'react'
+import { startTransition, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '../../shared/session/useSession'
 import { Alert } from '../../shared/ui/Alert'
@@ -9,7 +9,8 @@ import { DownloadButton } from '../../shared/ui/DownloadButton'
 import { backupNote, serverLogNote } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
-import { TextField } from '../../shared/ui/TextField'
+import { PasswordField } from '../../shared/ui/PasswordField'
+import { useFormFields } from '../../shared/ui/useFormFields'
 import { deleteAccount } from './accountApi'
 import styles from './DeleteAccountPage.module.css'
 import { usePasswordAction } from './usePasswordAction'
@@ -18,13 +19,24 @@ export function DeleteAccountPage() {
   const { session, verified, pending, signedInPath = '/', forget } = useSession()
   const navigate = useNavigate()
 
-  const [password, setPassword] = useState('')
-  const { busy, passwordError, formError, run } = usePasswordAction()
+  const form = useFormFields<'password'>({
+    password: (value) => (!value ? 'Enter your password.' : undefined),
+  })
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const { busy, formError, run } = usePasswordAction((message) => {
+    form.setFieldError('password', message)
+  })
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await run(
-      () => deleteAccount(password),
+
+    if (!form.validate(['password'])) {
+      return
+    }
+
+    form.markSent()
+    void run(
+      () => deleteAccount(form.values.password),
       () => {
         startTransition(() => {
           forget()
@@ -62,17 +74,12 @@ export function DeleteAccountPage() {
         )}
         {formError && <Alert>{formError}</Alert>}
 
-        <form className={styles.form} onSubmit={(event) => void handleSubmit(event)}>
-          <TextField
+        <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          <PasswordField
             label="Password"
-            type="password"
             autoComplete="current-password"
-            required
-            minLength={8}
-            maxLength={128}
-            value={password}
-            error={passwordError}
-            onChange={(event) => setPassword(event.target.value)}
+            hideSignal={form.hideSignal}
+            {...form.fieldProps('password')}
           />
           <div className={styles.actions}>
             <Button type="submit" variant="danger" busy={busy}>

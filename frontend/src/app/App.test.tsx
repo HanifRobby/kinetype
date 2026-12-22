@@ -43,6 +43,7 @@ describe('AppRoutes', () => {
   it.each([
     ['/sign-in', 'Sign in'],
     ['/register', 'Create your account'],
+    ['/privacy', 'How your data is used'],
   ])('renders the page at %s for an anonymous user', async (path, heading) => {
     renderAt(path, 'anonymous')
 

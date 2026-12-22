@@ -135,4 +135,65 @@ describe('DeleteAccountPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Delete your account' })).toBeInTheDocument()
   })
+
+  it('shows Enter your password. and focuses the field when submitted empty', async () => {
+    const fetchMock = renderPage()
+    const user = userEvent.setup()
+
+    const passwordInput = await screen.findByLabelText('Password')
+    await user.click(screen.getByRole('button', { name: 'Delete my account' }))
+
+    expect(passwordInput).toHaveFocus()
+    expect(passwordInput).toHaveAccessibleDescription('Enter your password.')
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true')
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/account/delete', expect.anything())
+  })
+
+  it('clears the 403 error when the password field changes', async () => {
+    renderPage({}, jsonResponse({ detail: 'Wrong password' }, 403))
+    const user = userEvent.setup()
+
+    await submitPassword('wrong horse')
+
+    const passwordInput = await screen.findByLabelText('Password')
+    expect(passwordInput).toHaveAccessibleDescription('Wrong password')
+
+    await user.type(passwordInput, 'x')
+
+    expect(passwordInput).toHaveAccessibleDescription('')
+  })
+
+  it('toggles the password eye button and hides the password again after sending', async () => {
+    renderPage({}, jsonResponse({ detail: 'Wrong password' }, 403))
+    const user = userEvent.setup()
+
+    const passwordInput = await screen.findByLabelText('Password')
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
+
+    expect(passwordInput).toHaveAttribute('type', 'text')
+    expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument()
+
+    await submitPassword('wrong horse')
+
+    await screen.findByText('Wrong password')
+    expect(passwordInput).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Show password' })).toBeInTheDocument()
+  })
+
+  it('does not cut a password of 129 characters', async () => {
+    const fetchMock = renderPage()
+    const user = userEvent.setup()
+    const longPassword = 'a'.repeat(129)
+
+    await user.click(await screen.findByLabelText('Password'))
+    await user.paste(longPassword)
+    await user.click(screen.getByRole('button', { name: 'Delete my account' }))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/account/delete',
+      expect.objectContaining({
+        body: JSON.stringify({ password: longPassword }),
+      }),
+    )
+  })
 })

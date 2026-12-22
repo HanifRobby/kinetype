@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '../features/account/ChangePasswordPage'
 import { DeleteAccountPage } from '../features/account/DeleteAccountPage'
 import { RebuildProfilePage } from '../features/account/RebuildProfilePage'
+import { PrivacyPage } from '../features/auth/PrivacyPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { SignInPage } from '../features/auth/SignInPage'
 import { ChallengePage } from '../features/challenge/ChallengePage'
@@ -19,6 +20,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route element={<RedirectSignedIn />}>
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />

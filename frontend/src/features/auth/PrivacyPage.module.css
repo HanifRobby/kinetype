@@ -1,0 +1,26 @@
+.facts {
+  max-width: 64ch;
+  margin: 0;
+}
+
+.facts dt {
+  margin-top: var(--space-6);
+  font: var(--title-sm);
+}
+
+.facts dt:first-child {
+  margin-top: 0;
+}
+
+.facts dd {
+  margin: 6px 0 0;
+}
+
+.facts ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.facts li {
+  margin: 2px 0;
+}
