@@ -5,7 +5,12 @@ import type { AttemptResult, SessionView, SomeoneElseOutcome } from '../../share
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { SomeoneElsePage } from './SomeoneElsePage'
 
-const verifiedSession: SessionView = { stage: 'verified', username: 'ana', enrolled: true }
+const verifiedSession: SessionView = {
+  stage: 'verified',
+  username: 'ana',
+  enrolled: true,
+  registration_requires_invite: false,
+}
 
 const result: AttemptResult = {
   id: 9,

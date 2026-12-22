@@ -6,8 +6,18 @@ import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { EnrollmentPage } from './EnrollmentPage'
 
-const passwordSession: SessionView = { stage: 'password_ok', username: 'ana', enrolled: false }
-const verifiedSession: SessionView = { stage: 'verified', username: 'ana', enrolled: true }
+const passwordSession: SessionView = {
+  stage: 'password_ok',
+  username: 'ana',
+  enrolled: false,
+  registration_requires_invite: false,
+}
+const verifiedSession: SessionView = {
+  stage: 'verified',
+  username: 'ana',
+  enrolled: true,
+  registration_requires_invite: false,
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })

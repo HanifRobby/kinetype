@@ -4,6 +4,7 @@ export type SessionView = {
   stage: SessionStage
   username: string | null
   enrolled: boolean
+  registration_requires_invite: boolean
 }
 
 export type LoginResult = {

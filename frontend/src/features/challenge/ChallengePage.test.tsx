@@ -6,9 +6,24 @@ import { SessionProvider } from '../../shared/session/SessionProvider'
 import { RequireStage } from '../../app/RequireStage'
 import { ChallengePage } from './ChallengePage'
 
-const passwordSession: SessionView = { stage: 'password_ok', username: 'ana', enrolled: true }
-const verifiedSession: SessionView = { stage: 'verified', username: 'ana', enrolled: true }
-const anonymousSession: SessionView = { stage: 'anonymous', username: null, enrolled: false }
+const passwordSession: SessionView = {
+  stage: 'password_ok',
+  username: 'ana',
+  enrolled: true,
+  registration_requires_invite: false,
+}
+const verifiedSession: SessionView = {
+  stage: 'verified',
+  username: 'ana',
+  enrolled: true,
+  registration_requires_invite: false,
+}
+const anonymousSession: SessionView = {
+  stage: 'anonymous',
+  username: null,
+  enrolled: false,
+  registration_requires_invite: false,
+}
 
 const result: AttemptResult = {
   id: 7,

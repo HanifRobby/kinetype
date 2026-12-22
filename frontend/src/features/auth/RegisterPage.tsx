@@ -11,10 +11,11 @@ import { AuthPanel } from './AuthPanel'
 const usernameTaken = 'Username is taken'
 
 export function RegisterPage() {
-  const { refresh } = useSession()
+  const { refresh, session } = useSession()
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [usernameError, setUsernameError] = useState<string>()
   const [formError, setFormError] = useState<string>()
@@ -26,11 +27,17 @@ export function RegisterPage() {
     setFormError(undefined)
 
     try {
-      await register({ username, password })
+      await register({
+        username,
+        password,
+        invite_code: session.registration_requires_invite ? inviteCode : undefined,
+      })
       await refresh()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setUsernameError(usernameTaken)
+      } else if (error instanceof ApiError && error.status === 403) {
+        setFormError(error.detail)
       } else {
         setFormError(genericErrorMessage)
       }
@@ -72,6 +79,15 @@ export function RegisterPage() {
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
+      {session.registration_requires_invite && (
+        <TextField
+          label="Invite code"
+          autoComplete="off"
+          required
+          value={inviteCode}
+          onChange={(event) => setInviteCode(event.target.value)}
+        />
+      )}
       <Button type="submit" busy={busy}>
         Create account
       </Button>
