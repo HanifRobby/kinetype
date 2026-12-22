@@ -10,6 +10,8 @@ from conftest import (
 
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE
+from kinetype.modules.lab import service as lab_service
+from kinetype.modules.lab.router import replay_slot
 
 DEFAULT_PARAMETERS = {
     "min_shared_pairs": 10,
@@ -352,3 +354,28 @@ def test_replay_holds_only_the_latest_checks_up_to_the_history_limit(client, mon
 
         assert [attempt["id"] for attempt in result["attempts"]] == [verified["id"]]
         assert result["beyond_limit"] == 1
+
+
+def test_replay_is_refused_while_another_replay_runs(client):
+    register_and_enroll(client)
+
+    with replay_slot:
+        response = client.post("/api/lab/replay", json=DEFAULT_PARAMETERS)
+
+    assert response.status_code == 429
+    assert response.json()["detail"] == "Another replay is running. Try again soon."
+    replay(client)
+
+
+def test_replay_slot_is_free_after_a_failed_replay(client, monkeypatch):
+    register_and_enroll(client)
+
+    def fail(*_):
+        raise RuntimeError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lab_service, "replay", fail)
+        with pytest.raises(RuntimeError):
+            client.post("/api/lab/replay", json=DEFAULT_PARAMETERS)
+
+    replay(client)
