@@ -102,11 +102,11 @@ def pressed(*keys: str) -> list[KeyEvent]:
 
 
 def test_keys_for_text_accept_matching_keys() -> None:
-    validate_keys_for_text(pressed("a", " ", "b", "."), "a b.")
+    validate_keys_for_text(pressed("a", " ", "b", "."), "a b.", 0)
 
 
 def test_keys_for_text_ignore_case_from_shift_and_caps_lock() -> None:
-    validate_keys_for_text(pressed("Shift", "A", "CapsLock", "B", "CapsLock", "c"), "abC")
+    validate_keys_for_text(pressed("Shift", "A", "CapsLock", "B", "CapsLock", "c"), "abC", 0)
 
 
 def test_keys_for_text_accept_corrections_and_caret_moves() -> None:
@@ -114,31 +114,38 @@ def test_keys_for_text_accept_corrections_and_caret_moves() -> None:
         "a", "x", "Backspace", "b", "ArrowLeft", "Delete", "Control", "Backspace", "ArrowRight", "c"
     )
 
-    validate_keys_for_text(keys, "abc")
+    validate_keys_for_text(keys, "abc", 0)
 
 
 def test_keys_for_text_accept_any_order() -> None:
-    validate_keys_for_text(pressed("b", "ArrowLeft", "a"), "ab")
+    validate_keys_for_text(pressed("b", "ArrowLeft", "a"), "ab", 0)
 
 
 @pytest.mark.parametrize("composing_key", ["Dead", "Process", "Unidentified"])
 def test_keys_for_text_let_a_composing_key_stand_for_one_character(composing_key: str) -> None:
-    validate_keys_for_text(pressed(composing_key, "b"), "ab")
+    validate_keys_for_text(pressed(composing_key, "b"), "ab", 0)
 
     with pytest.raises(InvalidEventsError):
-        validate_keys_for_text(pressed(composing_key, "c"), "abc")
+        validate_keys_for_text(pressed(composing_key, "c"), "abc", 0)
 
 
 def test_keys_for_text_refuse_a_character_without_a_key() -> None:
     with pytest.raises(InvalidEventsError) as error:
-        validate_keys_for_text(pressed("a", "b", "x"), "abc")
+        validate_keys_for_text(pressed("a", "b", "x"), "abc", 0)
 
     assert error.value.reason == "The key presses do not match the typed text."
 
 
 def test_keys_for_text_refuse_a_key_used_twice() -> None:
     with pytest.raises(InvalidEventsError):
-        validate_keys_for_text(pressed("a", "b"), "aab")
+        validate_keys_for_text(pressed("a", "b"), "aab", 0)
+
+
+def test_keys_for_text_allow_a_few_characters_without_a_key() -> None:
+    validate_keys_for_text(pressed("a", "b"), "abcd", 2)
+
+    with pytest.raises(InvalidEventsError):
+        validate_keys_for_text(pressed("a", "b"), "abcde", 2)
 
 
 def test_key_event_rejects_long_code_or_key() -> None:

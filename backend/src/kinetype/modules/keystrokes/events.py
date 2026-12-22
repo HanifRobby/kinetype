@@ -38,9 +38,9 @@ def validate_events(events: list[KeyEvent], typed_text: str, sentence: str) -> N
         raise InvalidEventsError(f"Typing must take less than {MAX_DURATION_MS} ms.")
 
 
-def validate_keys_for_text(events: list[KeyEvent], typed_text: str) -> None:
+def validate_keys_for_text(events: list[KeyEvent], typed_text: str, allowed_missing: int) -> None:
     pressed = Counter(event.key.casefold() for event in events)
     missing = Counter(typed_text.casefold()) - pressed
     composing = sum(pressed[key.casefold()] for key in COMPOSING_KEYS)
-    if missing.total() > composing:
+    if missing.total() > composing + allowed_missing:
         raise InvalidEventsError("The key presses do not match the typed text.")

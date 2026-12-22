@@ -1,5 +1,8 @@
+from collections import Counter
+
 from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
 from sqlmodel import Session
+from typing_factory import typed_events_for
 
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, max_typos_for
@@ -280,10 +283,12 @@ def stored_events(client, purpose: str) -> list[tuple[str, list[dict]]]:
         ]
 
 
-def challenge_not_longer_than(client, length: int) -> dict:
+def challenge_not_covered_by(client, typed: str) -> dict:
     while True:
         challenge = client.get("/api/challenge").json()
-        if len(challenge["text"]) <= length:
+        missing = Counter(challenge["text"]) - Counter(typed)
+        allowance = max_typos_for(challenge["text"], TYPO_RATIO)
+        if len(challenge["text"]) <= len(typed) and missing.total() > allowance:
             return challenge
 
 
@@ -296,8 +301,9 @@ def challenge_for_sentence(client, sentence_id: int) -> dict:
 
 def test_events_typed_for_another_sentence_are_refused(client):
     enroll_and_login_again(client)
-    _, events = max(stored_events(client, "enroll"), key=lambda sample: len(sample[1]))
-    challenge = challenge_not_longer_than(client, len(events))
+    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    events = typed_events_for(typed, RHYTHM_MS, 999)
+    challenge = challenge_not_covered_by(client, typed)
     submission = {
         "sentence_id": challenge["sentence_id"],
         "typed_text": challenge["text"],

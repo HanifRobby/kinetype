@@ -81,7 +81,9 @@ def submit_sample(
     if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
         raise TooManyTyposError
 
-    validate_keys_for_text(submission.events, submission.typed_text)
+    validate_keys_for_text(
+        submission.events, submission.typed_text, max_typos_for(sentence.text, TYPO_RATIO)
+    )
     samples_service.refuse_stored_timings(db, user_id, submission.events)
     completed = len(used_ids) + 1
     profile_ready = completed == REQUIRED_SAMPLES
