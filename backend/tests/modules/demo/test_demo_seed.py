@@ -10,6 +10,7 @@ from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.demo import service as demo_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.keystrokes.verifier import build_profile
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.tags import service as tags_service
 
@@ -53,7 +54,7 @@ def test_seeding_leaves_global_random_state_alone(db):
 def test_profile_has_human_spread(db):
     user_id = demo_service.seed_demo_user(db, reset=False, now=NOW)
 
-    profile = enrollment_service.load_profile(db, user_id)
+    profile = build_profile(enrollment_service.enrollment_digraphs(db, user_id))
 
     assert sum(pair.mad_down_down > 0 for pair in profile.values()) >= MIN_PAIRS_WITH_SPREAD
     assert sum(pair.mad_hold > 0 for pair in profile.values()) >= MIN_PAIRS_WITH_SPREAD

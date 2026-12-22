@@ -60,7 +60,7 @@ def test_boundary_check_detects_forbidden_imports(tmp_path):
         "from kinetype.modules.profile.models import Profile\n"
         "from ..profile import router\n"
         "import kinetype.modules.challenge.models\n"
-        "from kinetype.modules.profile.service import load_profile\n"
+        "from kinetype.modules.profile.service import profile_summary\n"
         "from kinetype.modules.profile.schemas import ProfileRead\n"
         "from kinetype.modules.keystrokes.verifier import VerifierSettings\n"
         "from kinetype.modules.auth.models import User\n"

@@ -10,6 +10,7 @@ from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.challenge.schemas import AttemptCounts
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.keystrokes.verifier import build_profile
 from kinetype.modules.profile.service import RECENT_WINDOW
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
@@ -24,7 +25,7 @@ def test_me_reports_threshold_and_profile_pairs(client):
     user_id = user_id_of(client)
     with Session(client.app.state.engine) as db:
         user = identity_service.get_user(db, user_id)
-        profile_pairs = len(enrollment_service.load_profile(db, user_id))
+        profile_pairs = len(build_profile(enrollment_service.enrollment_digraphs(db, user_id)))
         enrolled_at = samples_service.enrollment_samples(db, user_id)[-1].created_at
     assert response.json() == {
         "username": "nadia",

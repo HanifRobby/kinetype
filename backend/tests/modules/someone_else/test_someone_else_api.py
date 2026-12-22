@@ -4,6 +4,7 @@ from sqlmodel import Session
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.keystrokes.verifier import build_profile
 
 USER_ID = 1
 
@@ -18,7 +19,7 @@ def try_once(client, seed: int, rhythm_ms: float = RHYTHM_MS) -> dict:
 def owner_state(client) -> tuple:
     with Session(client.app.state.engine) as db:
         user = identity_service.get_user(db, USER_ID)
-        return user.threshold, enrollment_service.load_profile(db, USER_ID)
+        return user.threshold, build_profile(enrollment_service.enrollment_digraphs(db, USER_ID))
 
 
 def test_sentence_gives_no_attempt_count(client):
