@@ -166,7 +166,6 @@ def latest_attempts(db: Session, user_id: int, oldest_first: bool = False) -> li
 
 def delete_attempts(db: Session, user_id: int) -> None:
     db.exec(delete(Attempt).where(col(Attempt.user_id) == user_id))
-    db.commit()
 
 
 def attempt_counts(db: Session, user_id: int, since: datetime) -> AttemptCounts:

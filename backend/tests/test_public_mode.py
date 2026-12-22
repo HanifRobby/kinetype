@@ -157,6 +157,7 @@ PASSWORD_SESSION_ROUTES = {
     ("POST", "/api/enroll"),
     ("GET", "/api/challenge"),
     ("POST", "/api/challenge"),
+    ("POST", "/api/account/delete"),
 }
 
 

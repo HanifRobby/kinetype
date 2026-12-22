@@ -95,11 +95,11 @@ def learn_from_attempt(
 
 def clear_learned(db: Session, user_id: int) -> None:
     db.exec(delete(LearnedCheck).where(col(LearnedCheck.user_id) == user_id))
-    db.commit()
 
 
 def reset_to_enrollment(db: Session, user_id: int) -> AdaptiveProfileState:
     clear_learned(db, user_id)
+    db.commit()
     enrollment = samples_service.enrollment_samples(db, user_id)
     if enrollment:
         digraphs = samples_service.digraphs_of(enrollment, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)

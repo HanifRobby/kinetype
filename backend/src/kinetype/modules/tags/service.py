@@ -54,4 +54,3 @@ def attempt_ids_with_tag(db: Session, user_id: int, tag: str) -> set[int]:
 
 def delete_tags_of_user(db: Session, user_id: int) -> None:
     db.exec(delete(AttemptTag).where(col(AttemptTag.user_id) == user_id))
-    db.commit()
