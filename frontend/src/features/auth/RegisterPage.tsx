@@ -36,9 +36,7 @@ export function RegisterPage() {
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setUsernameError(usernameTaken)
-      } else if (error instanceof ApiError && error.status === 403) {
-        setFormError(error.detail)
-      } else if (error instanceof ApiError && error.status === 429) {
+      } else if (error instanceof ApiError && [403, 429].includes(error.status)) {
         setFormError(error.detail)
       } else {
         setFormError(genericErrorMessage)
@@ -86,6 +84,7 @@ export function RegisterPage() {
           label="Invite code"
           autoComplete="off"
           required
+          maxLength={128}
           value={inviteCode}
           onChange={(event) => setInviteCode(event.target.value)}
         />
