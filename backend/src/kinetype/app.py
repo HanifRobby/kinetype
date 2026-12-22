@@ -1,7 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import Engine, text
 from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
@@ -62,6 +65,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         https_only=settings.public,
     )
     app.add_middleware(RefuseOtherOrigins)
+
+    @app.exception_handler(RequestValidationError)
+    def validation_error_without_input(
+        _request: Request, error: RequestValidationError
+    ) -> JSONResponse:
+        errors = [
+            {key: value for key, value in item.items() if key != "input"} for item in error.errors()
+        ]
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": jsonable_encoder(errors)},
+        )
 
     app.include_router(identity_router)
     app.include_router(account_router)
