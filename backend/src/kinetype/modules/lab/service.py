@@ -15,7 +15,6 @@ from kinetype.modules.keystrokes.methods import (
     method_leave_one_out_scores,
 )
 from kinetype.modules.keystrokes.verifier import (
-    ADAPTIVE_WINDOW_SIZE,
     DEFAULT_VERIFIER_SETTINGS,
     Sample,
     VerifierSettings,
@@ -127,7 +126,7 @@ def replay_adaptive(
     poison_attempt_id: int | None = None,
 ) -> tuple[MethodReplay, AdaptiveReplaySummary]:
     learned: list[Sample] = []
-    window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
+    window = profile_window(enrollment, learned)
     profile = build_profile(window)
     threshold = compute_threshold(window, settings)
     initial_threshold = threshold
@@ -149,7 +148,7 @@ def replay_adaptive(
         )
         if should_learn:
             learned.append(digraphs)
-            window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
+            window = profile_window(enrollment, learned)
             profile = build_profile(window)
             threshold = compute_threshold(window, settings)
 

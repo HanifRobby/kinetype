@@ -41,7 +41,7 @@ def active_digraphs(
         else []
     )
     learned = samples_service.samples_by_ids(db, user_id, learned_ids)
-    window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
+    window = profile_window(enrollment, learned)
     return samples_service.digraphs_of(window, settings.outlier_gap_ms)
 
 
@@ -75,7 +75,7 @@ def learn_from_attempt(
     learned_ids = [row.sample_id for row in learned_checks(db, user_id)]
     learned_ids.append(sample_id)
     learned = samples_service.samples_by_ids(db, user_id, learned_ids)
-    window = profile_window(enrollment, learned, ADAPTIVE_WINDOW_SIZE)
+    window = profile_window(enrollment, learned)
     digraphs = samples_service.digraphs_of(window, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     threshold_after = compute_threshold(digraphs)
 
