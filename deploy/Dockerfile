@@ -5,7 +5,8 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM ghcr.io/astral-sh/uv:0.9.18 AS backend-build
+FROM python:3.12.12-slim-bookworm AS backend-build
+COPY --from=ghcr.io/astral-sh/uv:0.9.18 /uv /uvx /bin/
 WORKDIR /src/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv
