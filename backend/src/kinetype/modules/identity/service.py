@@ -79,7 +79,7 @@ def delete_user(db: Session, user_id: int) -> None:
 
 def next_session_version(db: Session, user_id: int) -> User:
     user = get_user(db, user_id)
-    user.session_version += 1
+    user.session_version = User.session_version + 1
     db.add(user)
     db.commit()
     db.refresh(user)

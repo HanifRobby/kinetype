@@ -9,6 +9,7 @@ from conftest import register_and_login
 from itsdangerous import TimestampSigner
 from sqlmodel import Session, select
 
+from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.models import User
 
@@ -225,3 +226,37 @@ def test_password_hashing_runs_at_most_a_few_at_a_time(monkeypatch):
         list(pool.map(identity_service.hash_password, ["correct horse"] * 8))
 
     assert hasher.peak == identity_service.PASSWORD_HASH_SLOTS
+
+
+def test_session_version_never_repeats_when_sessions_end_at_the_same_time(client):
+    register_and_login(client)
+    engine = client.app.state.engine
+    with Session(engine) as first, Session(engine) as second:
+        user = identity_service.get_user(first, 1)
+        assert user.session_version == 0
+        identity_service.next_session_version(second, 1)
+        identity_service.next_session_version(second, 1)
+
+        assert identity_service.next_session_version(first, 1).session_version == 3
+
+
+def test_request_in_flight_during_sign_out_gives_no_valid_cookie(client, monkeypatch):
+    register_and_login(client)
+    signed_in_cookie = client.cookies.get("session")
+    next_step = enrollment_service.next_step
+
+    def sign_out_meanwhile(db, user_id):
+        with Session(client.app.state.engine) as other:
+            identity_service.next_session_version(other, user_id)
+
+        return next_step(db, user_id)
+
+    monkeypatch.setattr(enrollment_service, "next_step", sign_out_meanwhile)
+    assert client.get("/api/enroll/next").status_code == 200
+    cookies = {signed_in_cookie, client.cookies.get("session")}
+    monkeypatch.undo()
+
+    for cookie in cookies:
+        client.cookies.clear()
+        client.cookies.set("session", cookie)
+        assert client.get("/api/enroll/next").status_code == 401
