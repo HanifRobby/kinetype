@@ -3,7 +3,7 @@ import re
 from collections.abc import Iterator
 
 import pytest
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, SQLModel, col, select
 
 from kinetype.database import build_engine
 from kinetype.modules.sentences import service
@@ -73,3 +73,15 @@ def test_pick_sentence_raises_when_all_are_excluded(db: Session):
     with pytest.raises(service.NoSentenceLeftError):
         service.pick_sentence(db, all_ids)
 
+
+def test_pick_sentence_follows_id_order_after_a_row_changes(db: Session):
+    service.seed_sentences(db)
+    first = db.exec(select(Sentence).order_by(col(Sentence.id))).first()
+    assert first is not None
+    first.text = f"{first.text} again"
+    db.commit()
+    sentences = db.exec(select(Sentence).order_by(col(Sentence.id))).all()
+
+    picked = service.pick_sentence(db, set(), random.Random(7))
+
+    assert picked.id == random.Random(7).choice(sentences).id
