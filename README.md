@@ -2,7 +2,38 @@
 
 Keystroke-dynamics verification for free text. Log in with a password, then prove it's really you by typing a random challenge sentence — Kinetype compares your typing rhythm against your enrolled profile and shows *why* it accepted or rejected you.
 
+![The demo user signs in with a password, types a random sentence and sees the score and the typing profile](docs/images/typing-check.gif)
+
+The demo user signs in. A script types the sentence, shown at twice the speed.
+
 > Status: backend API and frontend app work.
+
+## How it works
+
+```mermaid
+flowchart TD
+    register([Create an account]) --> enroll[Type 5 sentences to<br/>build your typing profile]
+    password([Sign in with the password]) -- Profile not complete --> enroll
+    password -- Profile complete --> sentence[Type a random sentence]
+
+    sentence --> match{Does the rhythm<br/>match your profile?}
+    match -- "No, tries left:<br/>new sentence" --> sentence
+    match -- No, third failed try --> wait[Signed out. Wait 1, 5, 15,<br/>then 60 minutes]
+    wait --> password
+
+    enroll --> inside([Signed in: typing profile,<br/>verifier lab, settings])
+    match -- Yes --> inside
+```
+
+- Your profile holds how long you usually hold a key and pause before the next one. The server compares the new sentence with it and gives a score.
+- The check passes when the score reaches your threshold. The threshold comes from your own five sentences. If learning is on in Settings, passed checks update your profile and the threshold.
+- A sentence with too many typos must be typed again. This does not count as a try.
+- After the third failed try you must wait: 1 minute the first time, then 5, 15 and 60 minutes. A passed check resets this.
+
+| A check that did not match | Verifier lab |
+| --- | --- |
+| ![Result with a score below the threshold and the three key pairs that differ most](docs/images/not-verified.png) | ![Stored checks replayed with another setting, next to the default scores](docs/images/verifier-lab.png) |
+| The result shows the key pairs that differ most from your profile. | The lab replays your stored checks with other settings. It does not change them. |
 
 ## Stack
 
