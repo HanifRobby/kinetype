@@ -8,6 +8,7 @@ import { TextField } from '../../shared/ui/TextField'
 import styles from './TagEditor.module.css'
 
 const maxTags = 5
+const maxTagInputLength = 64
 
 type TagEditorProps = {
   attemptId: number
@@ -96,6 +97,7 @@ export function TagEditor({ attemptId, tags, onSaved }: TagEditorProps) {
           <TextField
             label="Add a tag"
             value={draft}
+            maxLength={maxTagInputLength}
             disabled={pending}
             error={refusal ?? undefined}
             onChange={(event) => {

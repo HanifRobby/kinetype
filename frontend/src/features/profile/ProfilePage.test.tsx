@@ -486,6 +486,7 @@ describe('ProfilePage', () => {
       await screen.findByRole('button', { name: 'Remove tag laptop-keyboard' }),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Add a tag')).toHaveValue('')
+    expect(screen.getByLabelText('Add a tag')).toHaveAttribute('maxlength', '64')
   })
 
   it('asks to remove a tag before adding one when a check has five', async () => {
