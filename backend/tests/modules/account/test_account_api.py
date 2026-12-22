@@ -9,6 +9,7 @@ from kinetype.database import utc_now
 from kinetype.modules.account import service as account_service
 from kinetype.modules.check_limits.models import CheckLimit
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.samples import service as samples_service
 
 ANONYMOUS = "anonymous"
 TABLES_WITHOUT_USER_REFERENCE = {"users", "sentences"}
@@ -175,3 +176,35 @@ def test_no_password_hash_is_checked_during_a_wait(client, monkeypatch):
     monkeypatch.setattr(identity_service, "password_matches", refuse_hash)
 
     assert delete_account(client).status_code == 429
+
+
+def test_second_delete_at_the_same_time_is_401(client, monkeypatch):
+    register_and_login(client)
+    user_id = user_id_of(client)
+
+    def delete_meanwhile(password_hash: str, password: str) -> bool:
+        with Session(client.app.state.engine) as other:
+            account_service.delete_account(other, user_id)
+
+        return True
+
+    monkeypatch.setattr(identity_service, "password_matches", delete_meanwhile)
+
+    assert delete_account(client).status_code == 401
+
+
+def test_typing_check_during_a_delete_is_401(client, monkeypatch):
+    enroll_and_verify(client)
+    client.post("/api/logout")
+    client.post("/api/login", json={"username": "nadia", "password": PASSWORD})
+    challenge = client.get("/api/challenge").json()
+
+    def delete_meanwhile(db, user_id, digraphs) -> None:
+        with Session(client.app.state.engine) as other:
+            account_service.delete_account(other, user_id)
+
+    monkeypatch.setattr(samples_service, "refuse_stored_timings", delete_meanwhile)
+
+    response = client.post("/api/challenge", json=submission_for(challenge, seed=4))
+
+    assert response.status_code == 401

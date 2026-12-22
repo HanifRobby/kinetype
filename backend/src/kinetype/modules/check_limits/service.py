@@ -75,6 +75,7 @@ def start_try(db: Session, user_id: int, now: datetime | None = None) -> TryStat
         add_limit_row(db, user_id)
 
     while True:
+        db.exec(select(CheckLimit.user_id).where(CheckLimit.user_id == user_id)).one()
         failed_checks, wait_until = stored_limit(db, user_id)
         current = state_of(failed_checks, wait_until, now)
         if current.wait_seconds:

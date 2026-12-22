@@ -85,9 +85,13 @@ def issued_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KE
     return request.session.get(key)
 
 
+def not_authenticated() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+
+
 def require_user_in_stages(request: Request, db: Session, allowed_stages: set[SessionStage]) -> int:
     if current_stage(request) not in allowed_stages or current_user(request, db) is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+        raise not_authenticated()
 
     return request.session[USER_ID_KEY]
 

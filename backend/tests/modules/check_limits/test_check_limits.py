@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from threading import Barrier, Thread
 
 import pytest
+from sqlalchemy.exc import NoResultFound
 from sqlmodel import Session
 
 from kinetype.app import prepare_database
@@ -132,3 +133,8 @@ def test_try_is_counted_when_a_verified_check_clears_the_limit_meanwhile(db, use
     worker.join(timeout=5)
 
     assert [state.attempts_left for state in states] == [2]
+
+
+def test_try_of_a_user_that_is_gone_ends_with_an_error(db):
+    with pytest.raises(NoResultFound):
+        service.start_try(db, 999, NOW)
