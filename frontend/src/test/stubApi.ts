@@ -7,6 +7,7 @@ type StubOptions = {
   profileStatus?: number
   profileResponses?: Array<Promise<Response>>
   deleteResponse?: Promise<Response>
+  exportResponse?: Response
   loginStage?: string
 }
 
@@ -27,6 +28,7 @@ export function stubApi(
     profileStatus = 200,
     profileResponses = [],
     deleteResponse = Promise.resolve(new Response(null, { status: 204 })),
+    exportResponse,
     loginStage = 'password_ok',
   }: StubOptions = {},
 ) {
@@ -48,6 +50,10 @@ export function stubApi(
       const queued = profileResponses[profileCalls]
       profileCalls += 1
       return queued ?? profileResponse('2026-12-08T12:00:00Z', profileStatus)
+    }
+
+    if (path === '/api/export.json' && exportResponse) {
+      return exportResponse
     }
 
     if (path === '/api/login' && init?.method === 'POST') {
