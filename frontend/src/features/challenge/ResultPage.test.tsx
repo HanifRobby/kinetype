@@ -3,23 +3,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { passwordSession, verifiedSession } from '../../test/pageHelpers'
 import { jsonResponse } from '../../test/stubApi'
 import { ResultPage } from './ResultPage'
-
-const passwordSession: SessionView = {
-  stage: 'password_ok',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: false,
-  public: false,
-}
-const verifiedSession: SessionView = {
-  stage: 'verified',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: false,
-  public: false,
-}
 
 const accepted: AttemptResult = {
   id: 7,

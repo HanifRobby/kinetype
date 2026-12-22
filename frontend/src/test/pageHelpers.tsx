@@ -1,5 +1,19 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { useLocation } from 'react-router'
+import type { SessionView } from '../shared/api/types'
+import { anonymousSession } from '../shared/session/useSession'
+
+export const passwordSession: SessionView = {
+  ...anonymousSession,
+  stage: 'password_ok',
+  username: 'ana',
+  enrolled: true,
+}
+
+export const verifiedSession: SessionView = {
+  ...passwordSession,
+  stage: 'verified',
+}
 
 export function LocationProbe() {
   const location = useLocation()

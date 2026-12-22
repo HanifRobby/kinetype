@@ -1,19 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import type { AttemptResult, SessionView, SomeoneElseOutcome } from '../../shared/api/types'
+import type { AttemptResult, SomeoneElseOutcome } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
-import { LocationProbe, typeSentence } from '../../test/pageHelpers'
+import { LocationProbe, typeSentence, verifiedSession } from '../../test/pageHelpers'
 import { jsonResponse } from '../../test/stubApi'
 import { SomeoneElsePage } from './SomeoneElsePage'
-
-const verifiedSession: SessionView = {
-  stage: 'verified',
-  username: 'ana',
-  enrolled: true,
-  registration_requires_invite: false,
-  public: false,
-}
 
 const result: AttemptResult = {
   id: 9,
