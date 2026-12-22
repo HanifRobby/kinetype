@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, apiRequest } from '../api/client'
 import { useSession } from './useSession'
@@ -9,7 +9,7 @@ export function useRebuildProfile() {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  const rebuild = useCallback(async () => {
+  async function rebuild() {
     setPending(true)
     setFailed(false)
 
@@ -22,7 +22,7 @@ export function useRebuildProfile() {
     } finally {
       setPending(false)
     }
-  }, [refresh, navigate])
+  }
 
   return { rebuild, pending, failed }
 }

@@ -9,17 +9,16 @@ const groups = [
 
 type ThemeSelectProps = {
   id?: string
-  className?: string
 }
 
-export function ThemeSelect({ id, className }: ThemeSelectProps) {
+export function ThemeSelect({ id }: ThemeSelectProps) {
   const { theme, chooseTheme } = useTheme()
 
   return (
     <select
       id={id}
       aria-label={id ? undefined : 'Theme'}
-      className={[styles.select, className].filter(Boolean).join(' ')}
+      className={styles.select}
       value={theme}
       onChange={(event) => chooseTheme(event.target.value as ThemeId)}
     >

@@ -49,27 +49,30 @@
   text-wrap: pretty;
 }
 
-.control,
-.downloadRow button {
+.rowControl {
   flex: none;
+}
+
+.rowControl button,
+.rowControl a,
+.rowControl select {
   min-width: 156px;
   height: var(--control-md);
+}
+
+.rowControl button,
+.rowControl a {
   padding: 0 var(--space-4);
   font: var(--label);
   font-weight: 600;
 }
 
-.select {
-  flex: none;
-  min-width: 156px;
-}
-
-.downloadRow > div:last-child {
+.rowControl > div {
   align-items: flex-end;
 }
 
 .checkbox {
-  flex: none;
+  display: block;
   width: 20px;
   height: 20px;
   margin: 0;
@@ -99,7 +102,7 @@
     flex-wrap: nowrap;
   }
 
-  .downloadRow > div:last-child {
+  .rowControl > div {
     align-items: flex-start;
   }
 }

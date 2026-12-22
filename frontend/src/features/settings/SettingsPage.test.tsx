@@ -184,10 +184,17 @@ describe('SettingsPage', () => {
         'Deletes your account and all your typing data. It cannot be undone.',
       ),
     ).toBeInTheDocument()
-    expect(within(account).getByRole('link', { name: 'Delete account' })).toHaveAttribute(
-      'href',
-      '/delete-account',
-    )
+    const deleteLink = within(account).getByRole('link', { name: 'Delete account' })
+    expect(deleteLink).toHaveAttribute('href', '/delete-account')
+    expect(deleteLink.className).toMatch(/dangerOutline/)
+  })
+
+  it('uses singular copy when one sample comes from a check', async () => {
+    renderSettings({
+      adaptiveState: { ...defaultAdaptive, learned_count: 1 },
+    })
+
+    expect(await screen.findByText('1 of your samples comes from a check.')).toBeInTheDocument()
   })
 
   it('shows local rebuild copy and hides learned checks when learned_count is 0', async () => {
@@ -315,8 +322,9 @@ describe('SettingsPage', () => {
 
     resolveReset(jsonResponse({ ...defaultAdaptive, learned_count: 0 }))
 
-    await screen.findByRole('checkbox', { name: 'Learn from verified checks' })
+    const checkbox = await screen.findByRole('checkbox', { name: 'Learn from verified checks' })
     expect(screen.queryByRole('button', { name: 'Remove learned checks' })).not.toBeInTheDocument()
+    expect(checkbox).toHaveFocus()
   })
 
   it('shows an alert when removing learned checks fails', async () => {

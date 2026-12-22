@@ -53,7 +53,8 @@ export function AccountMenu() {
   }, [open])
 
   function handleBlur(event: FocusEvent<HTMLDivElement>) {
-    if (open && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+    const nextTarget = event.relatedTarget as Node | null
+    if (open && nextTarget && !event.currentTarget.contains(nextTarget)) {
       setOpen(false)
     }
   }

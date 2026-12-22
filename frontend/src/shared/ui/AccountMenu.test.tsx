@@ -120,6 +120,15 @@ describe('AccountMenu', () => {
     expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
   })
 
+  it('stays open when clicking the username inside the menu', async () => {
+    stubApi('verified')
+    const { user } = await openMenu()
+
+    await user.click(screen.getByText('nadia'))
+
+    expect(screen.getByRole('navigation', { name: 'Account' })).toBeInTheDocument()
+  })
+
   it('closes when a link is clicked', async () => {
     stubApi('verified')
     const { user } = await openMenu('/profile')
