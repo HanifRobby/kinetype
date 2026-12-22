@@ -3,7 +3,7 @@ from threading import BoundedSemaphore
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select, update
 
 from kinetype.modules.identity.models import User
 
@@ -101,13 +101,11 @@ def delete_user(db: Session, user_id: int) -> None:
     db.commit()
 
 
-def next_session_version(db: Session, user_id: int) -> User:
-    user = get_user(db, user_id)
-    user.session_version = User.session_version + 1
-    db.add(user)
+def next_session_version(db: Session, user_id: int) -> None:
+    db.exec(
+        update(User).where(col(User.id) == user_id).values(session_version=User.session_version + 1)
+    )
     db.commit()
-    db.refresh(user)
-    return user
 
 
 def clear_enrollment(db: Session, user_id: int) -> None:
