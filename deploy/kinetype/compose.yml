@@ -5,7 +5,7 @@ services:
     image: ghcr.io/hanifrobby/kinetype:${KINETYPE_TAG:?KINETYPE_TAG is not set}
     env_file: kinetype.env
     environment:
-      KINETYPE_PUBLIC: on
+      KINETYPE_PUBLIC: "on"
     networks:
       - infra
     ports:

@@ -2,21 +2,20 @@
 set -euo pipefail
 
 event="${1:-}"
-from_ci="${2:-}"
-typed="${3:-}"
-run_sha="${4:-}"
-main_tip="${5:-}"
+typed="${2:-}"
+run_sha="${3:-}"
+main_tip="${4:-}"
 
 case "$event" in
-  workflow_run)
-    if [[ "$from_ci" != "$main_tip" ]]; then
+  push)
+    if [[ "$run_sha" != "$main_tip" ]]; then
       echo "skip"
       exit 0
     fi
-    sha="$from_ci"
+    sha="$run_sha"
     ;;
   workflow_dispatch)
-    sha="${typed:-$run_sha}"
+    sha="${typed:-$main_tip}"
     ;;
   *)
     echo "resolve-commit: unexpected event '$event'" >&2

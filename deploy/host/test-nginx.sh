@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image="${1:-mirror.gcr.io/library/nginx:1.24.0-alpine}"
+image="${1:-mirror.gcr.io/library/nginx:1.28.3-alpine}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT

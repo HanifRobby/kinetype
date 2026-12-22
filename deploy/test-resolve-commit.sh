@@ -25,11 +25,13 @@ expect() {
   fi
 }
 
-expect "$a" workflow_run "$a" '' "$a" "$a"
-expect skip workflow_run "$a" '' "$a" "$b"
-expect "$b" workflow_dispatch '' "$b" "$a" "$a"
-expect "$a" workflow_dispatch '' '' "$a" "$b"
-expect error workflow_dispatch '' 'abc' "$a" "$a"
-expect error workflow_dispatch '' ABCDEF0123456789ABCDEF0123456789ABCDEF01 "$a" "$a"
-expect error push "$a" '' "$a" "$a"
+expect "$a" push '' "$a" "$a"
+expect skip push '' "$a" "$b"
+expect "$b" workflow_dispatch "$b" "$a" "$a"
+expect "$b" workflow_dispatch '' "$a" "$b"
+expect error workflow_dispatch abc "$a" "$a"
+expect error workflow_dispatch ABCDEF0123456789ABCDEF0123456789ABCDEF01 "$a" "$a"
+expect error workflow_dispatch "$a; id" "$a" "$a"
+expect error pull_request '' "$a" "$a"
+
 exit $((failures > 0))
