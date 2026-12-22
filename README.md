@@ -10,20 +10,7 @@ The demo user signs in. A script types the sentence, shown at twice the speed.
 
 ## How it works
 
-```mermaid
-flowchart TD
-    register([Create an account]) --> enroll[Type 5 sentences to<br/>build your typing profile]
-    password([Sign in with the password]) -- Profile not complete --> enroll
-    password -- Profile complete --> sentence[Type a random sentence]
-
-    sentence --> match{Does the rhythm<br/>match your profile?}
-    match -- "No, tries left:<br/>new sentence" --> sentence
-    match -- No, third failed try --> wait[Signed out. Wait 1, 5, 15,<br/>then 60 minutes]
-    wait --> password
-
-    enroll --> inside([Signed in: typing profile,<br/>verifier lab, settings])
-    match -- Yes --> inside
-```
+![App flow: a new user creates an account and types 5 sentences. Each later sign-in asks for the password and a random sentence. A match signs you in. After three failed tries you are signed out and must wait.](docs/images/app-flow.svg)
 
 - Your profile holds how long you usually hold a key and pause before the next one. The server compares the new sentence with it and gives a score.
 - The check passes when the score reaches your threshold. The threshold comes from your own five sentences. If learning is on in Settings, passed checks update your profile and the threshold.
