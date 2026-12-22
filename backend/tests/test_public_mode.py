@@ -85,3 +85,33 @@ def test_local_use_keeps_details_for_password_only_session(client):
 
     assert outcome["result"]["score"] < outcome["result"]["threshold"]
     assert outcome["attempt_id"] == outcome["result"]["id"]
+
+
+PASSWORD_SESSION_ROUTES = {
+    ("POST", "/api/register"),
+    ("POST", "/api/login"),
+    ("POST", "/api/logout"),
+    ("GET", "/api/session"),
+    ("GET", "/api/enroll/next"),
+    ("POST", "/api/enroll"),
+    ("GET", "/api/challenge"),
+    ("POST", "/api/challenge"),
+}
+
+
+def test_every_other_route_refuses_a_password_only_session(public_client):
+    enroll_and_sign_in_again(public_client)
+    attempt_id = post_challenge(public_client, 1, 2 * RHYTHM_MS)["attempt_id"]
+    paths = create_app(Settings(secret_key="test")).openapi()["paths"]
+    routes = {(method.upper(), path) for path, methods in paths.items() for method in methods}
+
+    statuses = {
+        (method, path): public_client.request(
+            method, path.format(attempt_id=attempt_id, sample_id=1), json={}
+        ).status_code
+        for method, path in routes - PASSWORD_SESSION_ROUTES
+    }
+
+    assert routes >= PASSWORD_SESSION_ROUTES
+    assert ("GET", "/api/inspect/attempts/{attempt_id}") in statuses
+    assert set(statuses.values()) == {401}
