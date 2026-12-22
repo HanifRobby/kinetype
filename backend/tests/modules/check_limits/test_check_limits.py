@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from threading import Barrier
+from threading import Barrier, Thread
 
 import pytest
 from sqlmodel import Session
@@ -111,3 +111,24 @@ def test_two_tries_at_the_same_time_are_both_counted(database_url, tmp_path, mon
 
     engine.dispose()
     assert state == service.TryState(attempts_left=0, wait_seconds=60)
+
+
+def test_try_is_counted_when_a_verified_check_clears_the_limit_meanwhile(db, user_id, monkeypatch):
+    service.start_try(db, user_id, NOW)
+    read_limit = service.stored_limit
+    reads = iter(range(1))
+
+    def read_then_clear(session, user_id):
+        stored = read_limit(session, user_id)
+        if next(reads, None) is not None:
+            service.clear(session, user_id)
+
+        return stored
+
+    monkeypatch.setattr(service, "stored_limit", read_then_clear)
+    states = []
+    worker = Thread(target=lambda: states.append(service.start_try(db, user_id, NOW)), daemon=True)
+    worker.start()
+    worker.join(timeout=5)
+
+    assert [state.attempts_left for state in states] == [2]

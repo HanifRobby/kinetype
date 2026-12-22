@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, delete, select, update
+from sqlmodel import Session, select, update
 
 from kinetype.database import utc_now
 from kinetype.modules.check_limits.models import CheckLimit
@@ -88,5 +88,9 @@ def start_try(db: Session, user_id: int, now: datetime | None = None) -> TryStat
 
 
 def clear(db: Session, user_id: int) -> None:
-    db.exec(delete(CheckLimit).where(CheckLimit.user_id == user_id))
+    db.exec(
+        update(CheckLimit)
+        .where(CheckLimit.user_id == user_id)
+        .values(failed_checks=0, wait_until=None)
+    )
     db.commit()
