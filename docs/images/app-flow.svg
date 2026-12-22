@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="850" viewBox="0 0 800 850" role="img" aria-labelledby="title">
+  <title id="title">App flow of Kinetype</title>
+
+  <style>
+    svg { --page: #ffffff; --edge: #d4d4d4; --card: #f8f8f8; --card-line: #b4b4b4; --ink: #1f1f1f; --muted: #5a5a5a; --main: #005fb8; --main-soft: #e5f0fa; --side: #767676; --good: #1a7f37; --good-soft: #e6f4ea; --bad: #b3261e; --bad-soft: #fbe9e7; }
+
+    @media (prefers-color-scheme: dark) {
+      svg { --page: #1f1f1f; --edge: #3c3c3c; --card: #2a2a2a; --card-line: #5a5a5a; --ink: #f0f0f0; --muted: #b0b0b0; --main: #4daafc; --main-soft: #12324a; --side: #9a9a9a; --good: #7fd98a; --good-soft: #1d3a22; --bad: #f88070; --bad-soft: #43211d; }
+    }
+
+    text { font-family: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+    .detail { font-size: 13px; font-weight: 400; fill: var(--muted); }
+    .label { font-size: 13px; font-weight: 400; fill: var(--ink); }
+    .start { text-anchor: start; }
+    .end { text-anchor: end; }
+    .page { fill: var(--page); stroke: var(--edge); }
+    .step { fill: var(--card); stroke: var(--card-line); stroke-width: 1.5; }
+    .entry { fill: var(--main); }
+    .on-entry { fill: var(--page); }
+    .choice { fill: var(--main-soft); stroke: var(--main); stroke-width: 1.5; }
+    .good { fill: var(--good-soft); stroke: var(--good); stroke-width: 1.5; }
+    .bad { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 1.5; }
+    .main { fill: none; stroke: var(--main); stroke-width: 2.5; marker-end: url(#main-arrow); }
+    .side { fill: none; stroke: var(--side); stroke-width: 1.75; marker-end: url(#side-arrow); }
+    .main-head { fill: var(--main); }
+    .side-head { fill: var(--side); }
+  </style>
+
+  <defs>
+    <marker id="main-arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path class="main-head" d="M0 0 12 6 0 12z" />
+    </marker>
+    <marker id="side-arrow" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" refX="9" refY="5.5" orient="auto">
+      <path class="side-head" d="M0 0 11 5.5 0 11z" />
+    </marker>
+  </defs>
+
+  <rect class="page" x="0.5" y="0.5" width="799" height="849" rx="8" />
+
+  <g>
+    <path class="main" d="M385 84V149" />
+    <path class="main" d="M385 241V304" />
+    <path class="main" d="M385 366V429" />
+    <path class="main" d="M385 521V579" />
+    <path class="main" d="M385 671V748" />
+  </g>
+
+  <g>
+    <path class="side" d="M125 84V164" />
+    <path class="side" d="M297 195H225" />
+    <path class="side" d="M125 226V780H270" />
+    <path class="side" d="M297 475H255V335H280" />
+    <path class="side" d="M473 625H557" />
+    <path class="side" d="M645 579V335H490" />
+    <path class="side" d="M645 671V748" />
+    <path class="side" d="M750 780H774V60H490" />
+  </g>
+
+  <g>
+    <rect class="entry" x="35" y="36" width="180" height="48" rx="24" />
+    <text class="on-entry" x="125" y="65">Create an account</text>
+    <rect class="entry" x="280" y="36" width="210" height="48" rx="24" />
+    <text class="on-entry" x="385" y="65">Sign in with password</text>
+
+    <path class="choice" d="M385 149 473 195 385 241 297 195z" />
+    <text x="385" y="191">Profile<tspan x="385" dy="18">complete?</tspan></text>
+    <rect class="step" x="25" y="164" width="200" height="62" rx="6" />
+    <text x="125" y="190">Type 5 sentences</text>
+    <text class="detail" x="125" y="211">builds your typing profile</text>
+
+    <rect class="step" x="280" y="304" width="210" height="62" rx="6" />
+    <text x="385" y="330">Type a random sentence</text>
+    <text class="detail" x="385" y="351">up to 3 tries</text>
+
+    <path class="choice" d="M385 429 473 475 385 521 297 475z" />
+    <text x="385" y="471">Too many<tspan x="385" dy="18">typos?</tspan></text>
+
+    <path class="choice" d="M385 579 473 625 385 671 297 625z" />
+    <text x="385" y="621">Rhythm<tspan x="385" dy="18">matches?</tspan></text>
+    <path class="choice" d="M645 579 733 625 645 671 557 625z" />
+    <text x="645" y="621">Tries<tspan x="645" dy="18">left?</tspan></text>
+
+    <rect class="good" x="270" y="748" width="230" height="64" rx="6" />
+    <text x="385" y="775">Signed in</text>
+    <text class="detail" x="385" y="796">typing profile, lab, settings</text>
+    <rect class="bad" x="540" y="748" width="210" height="64" rx="6" />
+    <text x="645" y="775">Signed out</text>
+    <text class="detail" x="645" y="796">wait 1, 5, 15, then 60 min</text>
+  </g>
+
+  <g>
+    <text class="label" x="261" y="187">No</text>
+    <text class="label start" x="395" y="276">Yes</text>
+    <text class="label end" x="246" y="402">Yes: same<tspan x="246" dy="17">sentence</tspan></text>
+    <text class="label start" x="395" y="554">No</text>
+    <text class="label start" x="395" y="713">Yes</text>
+    <text class="label" x="515" y="617">No</text>
+    <text class="label end" x="636" y="462">Yes: new sentence</text>
+    <text class="label start" x="655" y="713">No</text>
+    <text class="label" x="632" y="51">after the wait</text>
+  </g>
+</svg>

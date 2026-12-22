@@ -2,7 +2,25 @@
 
 Keystroke-dynamics verification for free text. Log in with a password, then prove it's really you by typing a random challenge sentence — Kinetype compares your typing rhythm against your enrolled profile and shows *why* it accepted or rejected you.
 
+![The demo user signs in with a password, types a random sentence and sees the score and the typing profile](docs/images/typing-check.gif)
+
+The demo user signs in. A script types the sentence, shown at twice the speed.
+
 > Status: backend API and frontend app work.
+
+## How it works
+
+![App flow: a new user creates an account and types 5 sentences. Each later sign-in asks for the password and a random sentence. A match signs you in. After three failed tries you are signed out and must wait.](docs/images/app-flow.svg)
+
+- Your profile holds how long you usually hold a key and pause before the next one. The server compares the new sentence with it and gives a score.
+- The check passes when the score reaches your threshold. The threshold comes from your own five sentences. If learning is on in Settings, passed checks update your profile and the threshold.
+- A sentence with too many typos must be typed again. This does not count as a try.
+- After the third failed try you must wait: 1 minute the first time, then 5, 15 and 60 minutes. A passed check resets this.
+
+| A check that did not match | Verifier lab |
+| --- | --- |
+| ![Result with a score below the threshold and the three key pairs that differ most](docs/images/not-verified.png) | ![Stored checks replayed with another setting, next to the default scores](docs/images/verifier-lab.png) |
+| The result shows the key pairs that differ most from your profile. | The lab replays your stored checks with other settings. It does not change them. |
 
 ## Stack
 
