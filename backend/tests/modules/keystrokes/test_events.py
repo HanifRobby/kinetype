@@ -1,7 +1,12 @@
 import pytest
 from pydantic import ValidationError
 
-from kinetype.modules.keystrokes.events import InvalidEventsError, KeyEvent, validate_events
+from kinetype.modules.keystrokes.events import (
+    InvalidEventsError,
+    KeyEvent,
+    validate_events,
+    validate_keys_for_text,
+)
 
 
 def key(code: str, key_char: str, down: float, up: float) -> KeyEvent:
@@ -88,3 +93,49 @@ def test_key_event_rejects_negative_times() -> None:
         key("KeyA", "a", -1, 50)
     with pytest.raises(ValidationError):
         key("KeyA", "a", 0, -1)
+
+
+def pressed(*keys: str) -> list[KeyEvent]:
+    return [
+        key("KeyA", key_char, index * 100, index * 100 + 50) for index, key_char in enumerate(keys)
+    ]
+
+
+def test_keys_for_text_accept_matching_keys() -> None:
+    validate_keys_for_text(pressed("a", " ", "b", "."), "a b.")
+
+
+def test_keys_for_text_ignore_case_from_shift_and_caps_lock() -> None:
+    validate_keys_for_text(pressed("Shift", "A", "CapsLock", "B", "CapsLock", "c"), "abC")
+
+
+def test_keys_for_text_accept_corrections_and_caret_moves() -> None:
+    keys = pressed(
+        "a", "x", "Backspace", "b", "ArrowLeft", "Delete", "Control", "Backspace", "ArrowRight", "c"
+    )
+
+    validate_keys_for_text(keys, "abc")
+
+
+def test_keys_for_text_accept_any_order() -> None:
+    validate_keys_for_text(pressed("b", "ArrowLeft", "a"), "ab")
+
+
+@pytest.mark.parametrize("composing_key", ["Dead", "Process", "Unidentified"])
+def test_keys_for_text_let_a_composing_key_stand_for_one_character(composing_key: str) -> None:
+    validate_keys_for_text(pressed(composing_key, "b"), "ab")
+
+    with pytest.raises(InvalidEventsError):
+        validate_keys_for_text(pressed(composing_key, "c"), "abc")
+
+
+def test_keys_for_text_refuse_a_character_without_a_key() -> None:
+    with pytest.raises(InvalidEventsError) as error:
+        validate_keys_for_text(pressed("a", "b", "x"), "abc")
+
+    assert error.value.reason == "The key presses do not match the typed text."
+
+
+def test_keys_for_text_refuse_a_key_used_twice() -> None:
+    with pytest.raises(InvalidEventsError):
+        validate_keys_for_text(pressed("a", "b"), "aab")

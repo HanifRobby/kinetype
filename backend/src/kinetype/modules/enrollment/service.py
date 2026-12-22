@@ -6,7 +6,7 @@ from sqlmodel import Session
 from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.events import validate_events
+from kinetype.modules.keystrokes.events import validate_events, validate_keys_for_text
 from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import (
@@ -81,6 +81,7 @@ def submit_sample(
     if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
         raise TooManyTyposError
 
+    validate_keys_for_text(submission.events, submission.typed_text)
     completed = len(used_ids) + 1
     profile_ready = completed == REQUIRED_SAMPLES
     threshold = profile_threshold(db, user_id, submission) if profile_ready else None

@@ -1,8 +1,10 @@
+from collections import Counter
 from itertools import pairwise
 
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_DURATION_MS = 300_000
+COMPOSING_KEYS = {"Dead", "Process", "Unidentified"}
 
 
 class KeyEvent(BaseModel):
@@ -33,3 +35,11 @@ def validate_events(events: list[KeyEvent], typed_text: str, sentence: str) -> N
 
     if events and max(event.up for event in events) >= MAX_DURATION_MS:
         raise InvalidEventsError(f"Typing must take less than {MAX_DURATION_MS} ms.")
+
+
+def validate_keys_for_text(events: list[KeyEvent], typed_text: str) -> None:
+    pressed = Counter(event.key.casefold() for event in events)
+    missing = Counter(typed_text.casefold()) - pressed
+    composing = sum(pressed[key.casefold()] for key in COMPOSING_KEYS)
+    if missing.total() > composing:
+        raise InvalidEventsError("The key presses do not match the typed text.")

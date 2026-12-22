@@ -18,7 +18,7 @@ from kinetype.modules.challenge.schemas import (
 )
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.events import validate_events
+from kinetype.modules.keystrokes.events import validate_events, validate_keys_for_text
 from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS, score_attempt
@@ -81,6 +81,7 @@ def check_attempt(
     if count_typos(submission.typed_text, sentence.text) > max_typos_for(sentence.text, TYPO_RATIO):
         return "too_many_typos", None
 
+    validate_keys_for_text(submission.events, submission.typed_text)
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
     sample = samples_service.save_sample(

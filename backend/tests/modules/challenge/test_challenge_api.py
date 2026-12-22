@@ -255,3 +255,35 @@ def test_too_many_typos_keeps_sentence_for_retyping(client):
 
     assert first["status"] == "too_many_typos"
     assert retyped["status"] == "verified"
+
+
+def stored_events(client, purpose: str) -> list[tuple[str, list[dict]]]:
+    with Session(client.app.state.engine) as db:
+        return [
+            (sample.typed_text, sample.events)
+            for sample in samples_service.samples_of(db, USER_ID, purpose)
+        ]
+
+
+def challenge_not_longer_than(client, length: int) -> dict:
+    while True:
+        challenge = client.get("/api/challenge").json()
+        if len(challenge["text"]) <= length:
+            return challenge
+
+
+def test_events_typed_for_another_sentence_are_refused(client):
+    enroll_and_login_again(client)
+    _, events = max(stored_events(client, "enroll"), key=lambda sample: len(sample[1]))
+    challenge = challenge_not_longer_than(client, len(events))
+    submission = {
+        "sentence_id": challenge["sentence_id"],
+        "typed_text": challenge["text"],
+        "events": events,
+    }
+
+    response = client.post("/api/challenge", json=submission)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The key presses do not match the typed text."
+    assert challenge_samples(client) == []
