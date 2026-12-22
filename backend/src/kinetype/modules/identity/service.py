@@ -89,7 +89,7 @@ def expect_session_version(db: Session, session_version: int) -> None:
 
 
 def lock_user(db: Session, user_id: int) -> User:
-    user = db.get_one(User, user_id, with_for_update=True)
+    user = db.get_one(User, user_id, with_for_update=True, populate_existing=True)
     if db.info.get(SESSION_VERSION_KEY, user.session_version) != user.session_version:
         raise SessionEndedError
 

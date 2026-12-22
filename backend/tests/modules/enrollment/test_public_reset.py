@@ -185,24 +185,30 @@ def test_running_reset_never_removes_a_newer_enrollment(public_client, monkeypat
     assert row_counts(public_client, user_id)["samples"] == 1
 
 
-def test_sample_that_is_running_during_a_reset_is_401_and_is_not_stored(public_client, monkeypatch):
+@pytest.mark.parametrize(
+    ("module", "step"),
+    [(enrollment_service, "submit_sample"), (samples_service, "refuse_stored_timings")],
+)
+def test_sample_that_is_running_during_a_reset_is_401_and_is_not_stored(
+    public_client, monkeypatch, module, step
+):
     register_and_login(public_client)
     user_id = user_id_of(public_client)
     for seed in range(REQUIRED - 1):
         enroll_one(public_client, seed)
-    original_submit = enrollment_service.submit_sample
+    original_step = getattr(module, step)
 
     def finish_and_reset_first(*args, **kwargs):
-        monkeypatch.setattr(enrollment_service, "submit_sample", original_submit)
+        monkeypatch.setattr(module, step, original_step)
         other = another_client(public_client)
         assert enroll_one(other, REQUIRED)["profile_ready"] is True
         assert other.delete("/api/enroll").status_code == 204
-        return original_submit(*args, **kwargs)
+        return original_step(*args, **kwargs)
 
-    step = public_client.get("/api/enroll/next").json()
-    monkeypatch.setattr(enrollment_service, "submit_sample", finish_and_reset_first)
+    sentence = public_client.get("/api/enroll/next").json()
+    monkeypatch.setattr(module, step, finish_and_reset_first)
 
-    response = public_client.post("/api/enroll", json=submission_for(step, seed=9))
+    response = public_client.post("/api/enroll", json=submission_for(sentence, seed=9))
 
     assert response.status_code == 401
     assert history_rows(public_client, user_id) == [0, 0, 0, 0]
