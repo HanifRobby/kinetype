@@ -2,6 +2,8 @@ import type { AttemptReplay } from '../../shared/api/types'
 import { attemptLabelDisplay } from '../../shared/format/attemptLabelDisplay'
 import { Card } from '../../shared/ui/Card'
 import styles from './SomeoneElseComparison.module.css'
+import labStyles from './LabPage.module.css'
+import stripStyles from './ScoreStrip.module.css'
 import { Axis, Dot, Row, ThresholdMark } from './StripParts'
 import { jitter, stripWidth, xOf as stripXOf } from './stripLayout'
 
@@ -86,51 +88,42 @@ export function SomeoneElseComparison({
         {ownerDisplay.name} and {someoneElseDisplay.name.toLowerCase()}
       </h2>
 
-      <div className={styles.stats}>
-        <div className={styles.stat}>
-          <span className={styles.statLabel}>{ownerDisplay.passingChecks}</span>
-          <span className={styles.statValue}>{passCount(ownerAttempts)}</span>
+      <div className={labStyles.stats}>
+        <div className={labStyles.stat}>
+          <span className={labStyles.statLabel}>{ownerDisplay.passingChecks}</span>
+          <span className={labStyles.statValue}>{passCount(ownerAttempts)}</span>
         </div>
-        <div className={styles.stat}>
-          <span className={styles.statLabel}>{someoneElseDisplay.passingChecks}</span>
-          <span className={styles.statValue}>{passCount(someoneElseAttempts)}</span>
+        <div className={labStyles.stat}>
+          <span className={labStyles.statLabel}>{someoneElseDisplay.passingChecks}</span>
+          <span className={labStyles.statValue}>{passCount(someoneElseAttempts)}</span>
         </div>
       </div>
 
-      <figure className={styles.figure}>
+      <figure className={stripStyles.figure}>
         <svg
           viewBox={`0 0 ${stripWidth} ${axisY + 24}`}
-          className={styles.svg}
+          className={stripStyles.svg}
           role="img"
           aria-label={`Lab scores against the threshold ${threshold.toFixed(2)}. ${ownerDisplay.ariaChecks}: ${ownerScores}. ${someoneElseDisplay.ariaChecks}: ${someoneElseScores}.`}
         >
-          <Row
-            y={ownerRowY}
-            label={ownerDisplay.name}
-            plotLeft={plotLeft}
-            plotRight={plotRight}
-            labelClassName={styles.rowLabel}
-            railClassName={styles.rail}
-          />
+          <Row y={ownerRowY} label={ownerDisplay.name} plotLeft={plotLeft} plotRight={plotRight} />
           <ScorePoints
             attempts={ownerAttempts}
             y={ownerRowY}
             label={ownerDisplay.name}
-            dotClass={styles.owner}
+            dotClass={stripStyles.owner}
           />
           <Row
             y={someoneElseRowY}
             label={someoneElseDisplay.name}
             plotLeft={plotLeft}
             plotRight={plotRight}
-            labelClassName={styles.rowLabel}
-            railClassName={styles.rail}
           />
           <ScorePoints
             attempts={someoneElseAttempts}
             y={someoneElseRowY}
             label={someoneElseDisplay.name}
-            dotClass={styles.someoneElse}
+            dotClass={stripStyles.someoneElse}
           />
 
           <ThresholdMark
@@ -140,29 +133,20 @@ export function SomeoneElseComparison({
             lineStart={ownerRowY - 20}
             lineEnd={someoneElseRowY + 16}
             labelY={ownerRowY - 26}
-            lineClassName={styles.threshold}
-            labelClassName={styles.thresholdLabel}
           />
-          <Axis
-            y={axisY}
-            xOf={xOf}
-            plotLeft={plotLeft}
-            plotRight={plotRight}
-            axisClassName={styles.axis}
-            tickLabelClassName={styles.tickLabel}
-          />
+          <Axis y={axisY} xOf={xOf} plotLeft={plotLeft} plotRight={plotRight} />
         </svg>
 
-        <figcaption className={styles.legend}>
-          <span className={styles.key}>
+        <figcaption className={stripStyles.legend}>
+          <span className={stripStyles.key}>
             <svg width="20" height="20" aria-hidden="true">
-              <circle cx={10} cy={10} r={5} className={styles.owner} />
+              <circle cx={10} cy={10} r={5} className={stripStyles.owner} />
             </svg>
             {ownerDisplay.name}
           </span>
-          <span className={styles.key}>
+          <span className={stripStyles.key}>
             <svg width="20" height="20" aria-hidden="true">
-              <circle cx={10} cy={10} r={5} className={styles.someoneElse} />
+              <circle cx={10} cy={10} r={5} className={stripStyles.someoneElse} />
             </svg>
             {someoneElseDisplay.name}
           </span>

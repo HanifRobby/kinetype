@@ -4,6 +4,7 @@ import {
   ticks,
   xOf as defaultXOf,
 } from './stripLayout'
+import styles from './ScoreStrip.module.css'
 
 type DotClassNames = {
   ring: string
@@ -61,8 +62,6 @@ type ThresholdMarkProps = {
   lineEnd: number
   labelY: number
   xOf?: (value: number) => number
-  lineClassName: string
-  labelClassName: string
 }
 
 export function ThresholdMark({
@@ -72,13 +71,17 @@ export function ThresholdMark({
   lineEnd,
   labelY,
   xOf = defaultXOf,
-  lineClassName,
-  labelClassName,
 }: ThresholdMarkProps) {
   return (
     <g>
-      <line x1={xOf(value)} x2={xOf(value)} y1={lineStart} y2={lineEnd} className={lineClassName} />
-      <text x={xOf(value)} y={labelY} className={labelClassName}>
+      <line
+        x1={xOf(value)}
+        x2={xOf(value)}
+        y1={lineStart}
+        y2={lineEnd}
+        className={styles.threshold}
+      />
+      <text x={xOf(value)} y={labelY} className={styles.thresholdLabel}>
         {label} {value.toFixed(2)}
       </text>
     </g>
@@ -90,8 +93,6 @@ type RowProps = {
   label: string
   plotLeft?: number
   plotRight?: number
-  labelClassName: string
-  railClassName: string
 }
 
 export function Row({
@@ -99,15 +100,13 @@ export function Row({
   label,
   plotLeft = defaultPlotLeft,
   plotRight = defaultPlotRight,
-  labelClassName,
-  railClassName,
 }: RowProps) {
   return (
     <g>
-      <text x={0} y={y + 4} className={labelClassName}>
+      <text x={0} y={y + 4} className={styles.rowLabel}>
         {label}
       </text>
-      <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className={railClassName} />
+      <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className={styles.rail} />
     </g>
   )
 }
@@ -117,8 +116,6 @@ type AxisProps = {
   plotLeft?: number
   plotRight?: number
   xOf?: (value: number) => number
-  axisClassName: string
-  tickLabelClassName: string
 }
 
 export function Axis({
@@ -126,16 +123,14 @@ export function Axis({
   plotLeft = defaultPlotLeft,
   plotRight = defaultPlotRight,
   xOf = defaultXOf,
-  axisClassName,
-  tickLabelClassName,
 }: AxisProps) {
   return (
     <g>
-      <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className={axisClassName} />
+      <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className={styles.axis} />
       {ticks.map((tick) => (
         <g key={tick}>
-          <line x1={xOf(tick)} x2={xOf(tick)} y1={y} y2={y + 4} className={axisClassName} />
-          <text x={xOf(tick)} y={y + 18} className={tickLabelClassName}>
+          <line x1={xOf(tick)} x2={xOf(tick)} y1={y} y2={y + 4} className={styles.axis} />
+          <text x={xOf(tick)} y={y + 18} className={styles.tickLabel}>
             {tick.toFixed(2)}
           </text>
         </g>
