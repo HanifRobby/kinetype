@@ -1,9 +1,12 @@
+import json
 import threading
 import time
+from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 
 from argon2.exceptions import VerifyMismatchError
 from conftest import register_and_login
+from itsdangerous import TimestampSigner
 from sqlmodel import Session, select
 
 from kinetype.modules.identity import service as identity_service
@@ -80,6 +83,49 @@ def test_logout_clears_session(client):
 
     assert response.status_code == 204
     assert client.get("/api/session").json() == ANONYMOUS_SESSION
+
+
+def test_sign_out_makes_older_cookies_invalid(client):
+    register_and_login(client)
+    older_cookie = client.cookies.get("session")
+
+    client.post("/api/logout")
+    client.cookies.clear()
+    client.cookies.set("session", older_cookie)
+
+    assert client.get("/api/enroll/next").status_code == 401
+    assert client.get("/api/session").json() == ANONYMOUS_SESSION
+
+
+def test_new_sign_in_keeps_other_sessions(client):
+    register_and_login(client)
+    first_cookie = client.cookies.get("session")
+
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    client.cookies.clear()
+    client.cookies.set("session", first_cookie)
+
+    assert client.get("/api/enroll/next").status_code == 200
+
+
+def test_cookie_without_a_session_version_is_401(client):
+    register_and_login(client)
+    data = {"stage": "password_ok", "user_id": 1}
+    cookie = TimestampSigner("test").sign(b64encode(json.dumps(data).encode())).decode()
+    client.cookies.clear()
+    client.cookies.set("session", cookie)
+
+    assert client.get("/api/enroll/next").status_code == 401
+
+
+def test_cookie_of_deleted_user_is_401(client):
+    register_and_login(client)
+    with Session(client.app.state.engine) as db:
+        identity_service.delete_user(db, 1)
+
+    assert client.get("/api/challenge").status_code == 401
+    assert client.get("/api/enroll/next").status_code == 401
+    assert client.post("/api/logout").status_code == 204
 
 
 def test_password_hash_is_never_plain_text(client):

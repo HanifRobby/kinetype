@@ -5,9 +5,9 @@ from kinetype.modules.identity import service
 from kinetype.modules.identity.schemas import Credentials, LoginResult, SessionView
 from kinetype.web_session import (
     SessionStage,
-    clear_session,
     current_stage,
-    session_user_id,
+    current_user,
+    end_all_sessions,
     start_password_session,
 )
 
@@ -23,7 +23,7 @@ def register(credentials: Credentials, request: Request, db: DbSessionDep) -> Lo
             status_code=status.HTTP_409_CONFLICT, detail="Username is taken"
         ) from error
 
-    start_password_session(request, user.id)
+    start_password_session(request, user)
     return LoginResult(username=user.username, next="enroll")
 
 
@@ -35,24 +35,23 @@ def login(credentials: Credentials, request: Request, db: DbSessionDep) -> Login
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong username or password"
         )
 
-    start_password_session(request, user.id)
+    start_password_session(request, user)
     return LoginResult(
         username=user.username, next="challenge" if service.is_enrolled(user) else "enroll"
     )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(request: Request) -> None:
-    clear_session(request)
+def logout(request: Request, db: DbSessionDep) -> None:
+    end_all_sessions(request, db)
 
 
 @router.get("/session")
 def read_session(request: Request, db: DbSessionDep) -> SessionView:
-    stage = current_stage(request)
-    user_id = session_user_id(request)
-    user = None if user_id is None else service.find_user(db, user_id)
+    user = current_user(request, db)
     if user is None:
-        clear_session(request)
         return SessionView(stage=SessionStage.ANONYMOUS, username=None, enrolled=False)
 
-    return SessionView(stage=stage, username=user.username, enrolled=service.is_enrolled(user))
+    return SessionView(
+        stage=current_stage(request), username=user.username, enrolled=service.is_enrolled(user)
+    )

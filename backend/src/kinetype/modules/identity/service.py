@@ -77,6 +77,15 @@ def delete_user(db: Session, user_id: int) -> None:
     db.commit()
 
 
+def next_session_version(db: Session, user_id: int) -> User:
+    user = get_user(db, user_id)
+    user.session_version += 1
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 def set_threshold(db: Session, user_id: int, threshold: float | None) -> None:
     user = get_user(db, user_id)
     user.threshold = threshold

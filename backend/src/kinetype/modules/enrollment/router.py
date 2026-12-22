@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from kinetype.database import DbSessionDep
 from kinetype.modules.enrollment import service
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import InvalidEventsError
 from kinetype.web_session import (
     PasswordUserIdDep,
@@ -51,4 +52,4 @@ def submit_sample(
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def reset_enrollment(request: Request, user_id: VerifiedUserIdDep, db: DbSessionDep) -> None:
     service.reset_enrollment(db, user_id)
-    start_password_session(request, user_id)
+    start_password_session(request, identity_service.next_session_version(db, user_id))

@@ -109,6 +109,8 @@ def test_rebuild_profile_resets_enrollment(client):
     for seed in range(REQUIRED):
         enroll_one(client, seed)
 
+    older_cookie = client.cookies.get("session")
+
     response = client.delete("/api/enroll")
 
     assert response.status_code == 204
@@ -119,6 +121,9 @@ def test_rebuild_profile_resets_enrollment(client):
     }
     assert client.get("/api/enroll/next").json()["completed"] == 0
     assert enroll_one(client, 9)["completed"] == 1
+    client.cookies.clear()
+    client.cookies.set("session", older_cookie)
+    assert client.get("/api/enroll/next").status_code == 401
 
 
 def fail_on_call(*args, **kwargs):
