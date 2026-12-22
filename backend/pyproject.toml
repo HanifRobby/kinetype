@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 kinetype-seed = "kinetype.seed:main"
+kinetype-migrate = "kinetype.migrate:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -5,21 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>KineType</title>
-    <script>
-      (function () {
-        var themes = ['vscode-dark', 'vscode-light', 'catppuccin-mocha', 'catppuccin-latte']
-        var stored = null
-
-        try {
-          stored = localStorage.getItem('kinetype-theme')
-        } catch (error) {}
-
-        var prefersDark = matchMedia('(prefers-color-scheme: dark)').matches
-
-        document.documentElement.dataset.theme =
-          themes.indexOf(stored) >= 0 ? stored : prefersDark ? 'vscode-dark' : 'vscode-light'
-      })()
-    </script>
+    <script src="/src/theme-init.ts"></script>
   </head>
   <body>
     <div id="root"></div>

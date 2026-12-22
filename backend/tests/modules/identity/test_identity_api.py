@@ -6,14 +6,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 from argon2.exceptions import VerifyMismatchError
 from conftest import register_and_login
+from fastapi.testclient import TestClient
 from itsdangerous import TimestampSigner
 from sqlmodel import Session, select
 
-from kinetype.modules.enrollment import service as enrollment_service
-from fastapi.testclient import TestClient
-from sqlmodel import Session, select
-
 from kinetype.app import create_app
+from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.models import User
 from kinetype.settings import Settings

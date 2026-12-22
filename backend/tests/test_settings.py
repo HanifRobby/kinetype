@@ -51,6 +51,7 @@ def test_refused_settings_do_not_show_their_values():
     assert "short-key" not in str(error.value)
     assert "db/app" not in str(error.value)
 
+
 def test_empty_invite_code_is_unset(monkeypatch):
     monkeypatch.setenv("KINETYPE_INVITE_CODE", "")
 

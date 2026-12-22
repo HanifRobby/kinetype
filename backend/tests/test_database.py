@@ -31,3 +31,11 @@ def test_sqlite_engine_enables_foreign_keys() -> None:
     engine.dispose()
 
     assert foreign_keys_enabled == 1
+
+
+def test_postgres_engine_checks_connections_before_use() -> None:
+    engine = build_engine("postgresql://user:password@db:5432/kinetype")
+
+    assert engine.pool._pre_ping is True
+
+    engine.dispose()

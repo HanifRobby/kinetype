@@ -38,6 +38,8 @@ export function RegisterPage() {
         setUsernameError(usernameTaken)
       } else if (error instanceof ApiError && error.status === 403) {
         setFormError(error.detail)
+      } else if (error instanceof ApiError && error.status === 429) {
+        setFormError(error.detail)
       } else {
         setFormError(genericErrorMessage)
       }

@@ -112,6 +112,14 @@ describe('SignInPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
   })
 
+  it('shows a readable message when sign-in is rate limited', async () => {
+    renderAuth('/sign-in', jsonResponse({ detail: 'Too many requests' }, 429))
+
+    await fillAndSubmit('Continue', 'ana', 'correct horse')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
+  })
+
   it('shows the message carried in location state', () => {
     renderAuth(
       { pathname: '/sign-in', state: { message: 'Too many attempts. Sign in again.' } },
@@ -177,6 +185,19 @@ describe('RegisterPage', () => {
     await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'wrong-code')
 
     expect(await screen.findByText('A valid invite code is required')).toBeInTheDocument()
+  })
+
+  it('shows a readable message when registration is rate limited', async () => {
+    renderAuth(
+      '/register',
+      jsonResponse({ detail: 'Too many requests' }, 429),
+      anonymousSession,
+      true,
+    )
+
+    await fillAndSubmit('Create account', 'new_user', 'long enough pw', 'friends-only')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests')
   })
 
   it('registers and refreshes the session', async () => {
