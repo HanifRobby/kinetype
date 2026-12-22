@@ -139,3 +139,12 @@ def test_keys_for_text_refuse_a_character_without_a_key() -> None:
 def test_keys_for_text_refuse_a_key_used_twice() -> None:
     with pytest.raises(InvalidEventsError):
         validate_keys_for_text(pressed("a", "b"), "aab")
+
+
+def test_key_event_rejects_long_code_or_key() -> None:
+    key("NumpadParenRight", "AudioVolumeDown", 0, 50)
+
+    with pytest.raises(ValidationError):
+        key("K" * 33, "a", 0, 50)
+    with pytest.raises(ValidationError):
+        key("KeyA", "a" * 33, 0, 50)

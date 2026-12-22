@@ -4,14 +4,15 @@ from itertools import pairwise
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_DURATION_MS = 300_000
+MAX_KEY_NAME_LENGTH = 32
 COMPOSING_KEYS = {"Dead", "Process", "Unidentified"}
 
 
 class KeyEvent(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
 
-    code: str
-    key: str
+    code: str = Field(max_length=MAX_KEY_NAME_LENGTH)
+    key: str = Field(max_length=MAX_KEY_NAME_LENGTH)
     down: float = Field(ge=0)
     up: float = Field(ge=0)
 
