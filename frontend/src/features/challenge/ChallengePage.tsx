@@ -1,4 +1,4 @@
-import { startTransition, useCallback, type FormEvent } from 'react'
+import { startTransition, useCallback, useEffect, useEffectEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import type { ChallengeOutcome } from '../../shared/api/types'
@@ -55,6 +55,17 @@ export function ChallengePage() {
     typos,
     retryLoad,
   } = check
+
+  const showSentenceAfterWait = useEffectEvent(retryLoad)
+
+  useEffect(() => {
+    if (!challenge?.wait_seconds) {
+      return
+    }
+
+    const timer = setTimeout(showSentenceAfterWait, challenge.wait_seconds * 1000)
+    return () => clearTimeout(timer)
+  }, [challenge])
 
   async function handleOutcome(outcome: ChallengeOutcome) {
     if (outcome.status === 'locked_out') {

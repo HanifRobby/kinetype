@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, ChallengeOutcome, SessionView } from '../../shared/api/types'
@@ -136,6 +136,20 @@ describe('ChallengePage', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
     expect(screen.queryByText('Attempt 3 of 3')).toBeNull()
+  })
+
+  it('loads a new sentence when the wait is over', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat', 0, 1)), jsonResponse(sentence('a dog'))],
+    })
+    expect(await screen.findByText(/Checks are paused/)).toBeInTheDocument()
+
+    await waitFor(() => expect(screen.queryByText(/Checks are paused/)).toBeNull(), {
+      timeout: 3000,
+    })
+    typeSentence(await typingInput(), 'a dog')
+
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled()
   })
 
   it('reloads the sentence to show the wait when checks became paused', async () => {
