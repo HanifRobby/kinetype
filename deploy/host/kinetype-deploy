@@ -52,10 +52,10 @@ compose() { "$DOCKER" compose --project-directory "$KINETYPE_DIR" -f "$KINETYPE_
 
 select_version() {
   local id
-  id="$("$DOCKER" create "$REGISTRY/kinetype:$1")"
-  "$DOCKER" cp "$id:/kinetype/compose.yml" "$KINETYPE_DIR/compose.yml"
-  "$DOCKER" rm "$id" > /dev/null
-  printf 'KINETYPE_TAG=%s\n' "$1" > "$KINETYPE_DIR/.env"
+  id="$("$DOCKER" create "$REGISTRY/kinetype:$1")" &&
+    "$DOCKER" cp "$id:/kinetype/compose.yml" "$KINETYPE_DIR/compose.yml" &&
+    "$DOCKER" rm "$id" > /dev/null &&
+    printf 'KINETYPE_TAG=%s\n' "$1" > "$KINETYPE_DIR/.env"
 }
 
 healthy() {
@@ -66,16 +66,16 @@ start() {
   select_version "$1" && compose up -d --wait --remove-orphans && healthy
 }
 
-have_images() {
+have_image() {
   "$DOCKER" image inspect "$REGISTRY/kinetype:$1" > /dev/null 2>&1
 }
 
-previous_of() { cat "$KINETYPE_DIR/$1" 2> /dev/null || true; }
+recorded() { cat "$KINETYPE_DIR/$1" 2> /dev/null || true; }
 
 prune() {
   local history keep repo ref tag
   history="$(cat "$KINETYPE_DIR/deployed" 2> /dev/null || true)"
-  keep="$(tail -n "$KEEP" <<< "$history"; previous_of current; previous_of previous)"
+  keep="$(tail -n "$KEEP" <<< "$history"; recorded current; recorded previous)"
   repo="$REGISTRY/kinetype"
   while read -r ref; do
     tag="${ref##*:}"
@@ -87,10 +87,10 @@ prune() {
 }
 
 if [[ "$action" == rollback ]]; then
-  prev="$(previous_of previous)"
-  cur="$(previous_of current)"
+  prev="$(recorded previous)"
+  cur="$(recorded current)"
   [[ -n "$prev" ]] || { say "there is no previous version to go back to"; exit 1; }
-  have_images "$prev" || { say "the images for $prev are no longer on this server; use Run workflow on GitHub"; exit 1; }
+  have_image "$prev" || { say "the image for $prev is no longer on this server; use Run workflow on GitHub"; exit 1; }
   say "going back to $prev"
   if start "$prev"; then
     printf '%s\n' "$prev" > "$KINETYPE_DIR/current"
@@ -103,7 +103,7 @@ if [[ "$action" == rollback ]]; then
   exit 1
 fi
 
-running="$(previous_of current)"
+running="$(recorded current)"
 
 if ((via_ssh)); then
   token="$(cat)"
@@ -116,12 +116,11 @@ if ((via_ssh)); then
   "$DOCKER" pull --quiet "$REGISTRY/kinetype:$sha"
   "$DOCKER" logout ghcr.io > /dev/null 2>&1 || true
 else
-  have_images "$sha" || { say "the images for $sha are not on this server"; exit 1; }
+  have_image "$sha" || { say "the image for $sha is not on this server"; exit 1; }
 fi
 
 say "migrating for $sha"
-select_version "$sha"
-if ! compose run --rm kinetype kinetype-migrate; then
+if ! { select_version "$sha" && compose run --rm kinetype kinetype-migrate; }; then
   say "migrations failed; nothing was restarted"
   if [[ -n "$running" ]]; then select_version "$running"; fi
   exit 1
