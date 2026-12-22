@@ -100,11 +100,10 @@ def digraphs_of(
     return [extract_digraphs(events_of(sample), outlier_gap_ms) for sample in samples]
 
 
-def timing_marks(events: list[dict[str, Any]]) -> set[tuple[str, str, float, float]]:
+def stored_timing_marks(events: list[dict[str, Any]]) -> set[tuple[str, float, float]]:
     return {
         (
-            first["code"],
-            second["code"],
+            f"{first['code']}>{second['code']}",
             round(second["down"] - first["down"], 1),
             round(first["up"] - first["down"], 1),
         )
@@ -112,8 +111,14 @@ def timing_marks(events: list[dict[str, Any]]) -> set[tuple[str, str, float, flo
     }
 
 
-def refuse_stored_timings(db: Session, user_id: int, events: list[KeyEvent]) -> None:
-    marks = timing_marks([event.model_dump() for event in events])
+def refuse_stored_timings(
+    db: Session, user_id: int, digraphs: dict[str, list[DigraphTiming]]
+) -> None:
+    marks = {
+        (pair_code, round(timing.down_down, 1), round(timing.hold_first, 1))
+        for pair_code, timings in digraphs.items()
+        for timing in timings
+    }
     query = (
         select(Sample.events)
         .where(Sample.user_id == user_id)
@@ -121,5 +126,6 @@ def refuse_stored_timings(db: Session, user_id: int, events: list[KeyEvent]) -> 
         .limit(RECENT_SAMPLES)
     )
     for stored in db.exec(query):
-        if marks and 2 * len(marks & timing_marks(stored)) >= len(marks):
+        repeated_pairs = {pair_code for pair_code, *_ in marks & stored_timing_marks(stored)}
+        if repeated_pairs and 2 * len(repeated_pairs) >= len(digraphs):
             raise InvalidEventsError("These key timings were already sent.")

@@ -1,11 +1,16 @@
-from collections import Counter
+from collections import Counter, defaultdict
+from collections.abc import Collection
 from itertools import pairwise
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from kinetype.modules.keystrokes.layouts import LAYOUTS
+
 MAX_DURATION_MS = 300_000
 MAX_KEY_NAME_LENGTH = 32
 COMPOSING_KEYS = {"Dead", "Process", "Unidentified"}
+MIN_PAIRS_IN_TEXT = 0.65
+KEYS_DO_NOT_MATCH = "The key presses do not match the typed text."
 
 
 class KeyEvent(BaseModel):
@@ -43,4 +48,34 @@ def validate_keys_for_text(events: list[KeyEvent], typed_text: str, allowed_miss
     missing = Counter(typed_text.casefold()) - pressed
     composing = sum(pressed[key.casefold()] for key in COMPOSING_KEYS)
     if missing.total() > composing + allowed_missing:
-        raise InvalidEventsError("The key presses do not match the typed text.")
+        raise InvalidEventsError(KEYS_DO_NOT_MATCH)
+
+
+def characters_by_code(events: list[KeyEvent]) -> dict[str, str]:
+    characters: dict[str, Counter[str]] = defaultdict(Counter)
+    for event in events:
+        if len(event.key) == 1:
+            characters[event.code][event.key.casefold()] += 1
+
+    return {code: counts.most_common(1)[0][0] for code, counts in characters.items()}
+
+
+def validate_scored_pairs(
+    events: list[KeyEvent], typed_text: str, allowed_missing: int, pair_codes: Collection[str]
+) -> None:
+    text = typed_text.casefold()
+    named_characters = characters_by_code(events)
+
+    def fits_text(layout: dict[str, str]) -> bool:
+        characters = layout | named_characters
+        missing = Counter(text) - Counter(characters.get(event.code) for event in events)
+        pairs_in_text = sum(
+            "".join(characters.get(code, "\n") for code in pair_code.split(">")) in text
+            for pair_code in pair_codes
+        )
+        return missing.total() <= allowed_missing and pairs_in_text >= MIN_PAIRS_IN_TEXT * len(
+            pair_codes
+        )
+
+    if not any(fits_text(layout) for layout in LAYOUTS):
+        raise InvalidEventsError(KEYS_DO_NOT_MATCH)

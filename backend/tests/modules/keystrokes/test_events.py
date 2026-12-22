@@ -1,11 +1,22 @@
 import pytest
 from pydantic import ValidationError
+from typing_factory import key_code, typed_events_for
 
 from kinetype.modules.keystrokes.events import (
     InvalidEventsError,
     KeyEvent,
     validate_events,
     validate_keys_for_text,
+    validate_scored_pairs,
+)
+from kinetype.modules.keystrokes.features import extract_digraphs
+from kinetype.modules.keystrokes.layouts import (
+    AZERTY,
+    COLEMAK,
+    DVORAK,
+    PHYSICAL_KEYS,
+    QWERTY,
+    QWERTZ,
 )
 
 
@@ -155,3 +166,64 @@ def test_key_event_rejects_long_code_or_key() -> None:
         key("K" * 33, "a", 0, 50)
     with pytest.raises(ValidationError):
         key("KeyA", "a" * 33, 0, 50)
+
+
+SENTENCE = "the quiet river turns north, and small boats wait near the old stone bridge."
+OTHER_SENTENCE = "my cousin plays five long games of chess, but her uncle always wins them."
+
+
+def events_for(text: str) -> list[KeyEvent]:
+    return [KeyEvent.model_validate(event) for event in typed_events_for(text, 150, 1)]
+
+
+def check_scored_pairs(events: list[KeyEvent], typed_text: str) -> None:
+    validate_scored_pairs(events, typed_text, 7, extract_digraphs(events, 1500).keys())
+
+
+@pytest.mark.parametrize("characters", [QWERTY, QWERTZ, AZERTY, DVORAK, COLEMAK])
+def test_scored_pairs_accept_an_input_method_on_a_known_layout(characters: str) -> None:
+    codes = dict(zip(characters, PHYSICAL_KEYS, strict=True))
+    events = [
+        event.model_copy(update={"code": codes[event.key], "key": "Process"})
+        for event in events_for(SENTENCE)
+    ]
+
+    check_scored_pairs(events, SENTENCE)
+
+
+def test_scored_pairs_accept_any_layout_that_names_its_keys() -> None:
+    codes = dict(zip(sorted(set(SENTENCE)), PHYSICAL_KEYS, strict=False))
+    events = [event.model_copy(update={"code": codes[event.key]}) for event in events_for(SENTENCE)]
+
+    check_scored_pairs(events, SENTENCE)
+
+
+def test_scored_pairs_accept_words_typed_out_of_order() -> None:
+    words = SENTENCE.split(" ")
+    typed_order = " ".join([*words[7:], *words[:7]])
+
+    check_scored_pairs(events_for(typed_order), SENTENCE)
+
+
+def test_scored_pairs_refuse_another_sentence_with_the_missing_keys_added() -> None:
+    events = events_for(OTHER_SENTENCE)
+    last_down = events[-1].down
+    added = [
+        key(key_code(character), character, last_down + 1600 * index, last_down + 1600 * index + 50)
+        for index, character in enumerate(SENTENCE, start=1)
+    ]
+
+    with pytest.raises(InvalidEventsError) as error:
+        check_scored_pairs([*events, *added], SENTENCE)
+
+    assert error.value.reason == "The key presses do not match the typed text."
+
+
+def test_scored_pairs_refuse_unknown_physical_keys_that_only_compose() -> None:
+    events = [
+        event.model_copy(update={"code": f"Extra{index}", "key": "Process"})
+        for index, event in enumerate(events_for(SENTENCE))
+    ]
+
+    with pytest.raises(InvalidEventsError):
+        check_scored_pairs(events, SENTENCE)

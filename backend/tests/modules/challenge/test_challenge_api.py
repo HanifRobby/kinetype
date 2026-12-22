@@ -1,5 +1,6 @@
 from collections import Counter
 
+import pytest
 from conftest import RHYTHM_MS, register_and_enroll, register_and_login, submission_for
 from sqlmodel import Session
 from typing_factory import typed_events_for
@@ -346,3 +347,71 @@ def test_stored_timings_with_an_extra_key_are_refused(client):
 
     assert response.status_code == 422
     assert response.json()["detail"] == "These key timings were already sent."
+
+
+def owner_events_for_another_sentence(client) -> tuple[str, list[dict]]:
+    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    return typed, typed_events_for(typed, RHYTHM_MS, 999)
+
+
+def refused_check(client, challenge: dict, events: list[dict]) -> str:
+    response = client.post(
+        "/api/challenge",
+        json={
+            "sentence_id": challenge["sentence_id"],
+            "typed_text": challenge["text"],
+            "events": events,
+        },
+    )
+    assert response.status_code == 422, response.json()
+    return response.json()["detail"]
+
+
+@pytest.mark.parametrize("composing_key", ["Dead", "Process", "Unidentified"])
+def test_composing_keys_typed_for_another_sentence_are_refused(client, composing_key):
+    enroll_and_login_again(client)
+    typed, events = owner_events_for_another_sentence(client)
+    challenge = challenge_not_covered_by(client, typed)
+
+    detail = refused_check(client, challenge, [event | {"key": composing_key} for event in events])
+
+    assert detail == "The key presses do not match the typed text."
+
+
+def test_key_names_that_do_not_belong_to_their_physical_keys_are_refused(client):
+    enroll_and_login_again(client)
+    typed, events = owner_events_for_another_sentence(client)
+    challenge = challenge_not_covered_by(client, typed)
+    names = challenge["text"].ljust(len(events))
+
+    detail = refused_check(
+        client,
+        challenge,
+        [event | {"key": name} for event, name in zip(events, names, strict=True)],
+    )
+
+    assert detail == "The key presses do not match the typed text."
+
+
+def test_stored_timings_with_many_unscored_keys_are_refused(client):
+    enroll_and_login_again(client)
+    first = client.get("/api/challenge").json()
+    submission = submission_for(first, 100)
+    assert client.post("/api/challenge", json=submission).json()["status"] == "verified"
+
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    challenge_for_sentence(client, first["sentence_id"])
+    last_down = submission["events"][-1]["down"]
+    shifts = [
+        {
+            "code": "ShiftLeft",
+            "key": "Shift",
+            "down": last_down + 7 * index,
+            "up": last_down + 57 + 8 * index,
+        }
+        for index in range(1, len(submission["events"]) + 5)
+    ]
+
+    detail = refused_check(client, first, submission["events"] + shifts)
+
+    assert detail == "These key timings were already sent."

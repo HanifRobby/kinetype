@@ -18,7 +18,7 @@ from kinetype.modules.challenge.schemas import (
 )
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.events import validate_events, validate_keys_for_text
+from kinetype.modules.keystrokes.events import validate_events, validate_scored_pairs
 from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS, score_attempt
@@ -83,13 +83,16 @@ def check_attempt(
     if count_typos(submission.typed_text, sentence.text) > max_typos:
         return "too_many_typos", None
 
-    validate_keys_for_text(submission.events, submission.typed_text, max_typos)
-    samples_service.refuse_stored_timings(db, user_id, submission.events)
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
     if scored.score is None:
         return "not_enough_data", None
 
+    scored_pairs = {
+        comparison.pair_code: digraphs[comparison.pair_code] for comparison in scored.comparisons
+    }
+    validate_scored_pairs(submission.events, submission.typed_text, max_typos, scored_pairs)
+    samples_service.refuse_stored_timings(db, user_id, scored_pairs)
     sample = samples_service.save_sample(
         db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
