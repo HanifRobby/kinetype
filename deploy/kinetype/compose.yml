@@ -1,0 +1,36 @@
+name: kinetype
+
+services:
+  kinetype:
+    image: ghcr.io/hanifrobby/kinetype:${KINETYPE_TAG:?KINETYPE_TAG is not set}
+    env_file: kinetype.env
+    environment:
+      KINETYPE_PUBLIC: on
+    networks:
+      - infra
+    ports:
+      - "127.0.0.1:8082:8000"
+    mem_limit: 256m
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+networks:
+  infra:
+    external: true
+    name: infra
