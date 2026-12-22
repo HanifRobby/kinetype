@@ -1,4 +1,4 @@
-import { useCallback, type FormEvent } from 'react'
+import { startTransition, useCallback, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../shared/api/client'
 import type { ChallengeOutcome } from '../../shared/api/types'
@@ -18,15 +18,15 @@ import styles from './ChallengePage.module.css'
 import type { ResultState } from './resultState'
 import { HiddenRhythmNote, TypoRules } from './TypingNotes'
 import { useTypingCheck } from './useTypingCheck'
+import { waitText } from './waitText'
 
 const totalAttempts = 3
 const tooManyTypos =
   'Too many typos to compare your rhythm. Start this sentence again. This does not count as an attempt.'
 const notEnoughData = 'Type a little more naturally and try again. This counts as an attempt.'
-const lockedOutMessage = 'Too many attempts. Sign in again.'
 
 export function ChallengePage() {
-  const { verified: practice, refresh } = useSession()
+  const { verified: practice, refresh, forget } = useSession()
   const navigate = useNavigate()
 
   const goToEnrollment = useCallback(
@@ -58,18 +58,22 @@ export function ChallengePage() {
 
   async function handleOutcome(outcome: ChallengeOutcome) {
     if (outcome.status === 'locked_out') {
-      await refresh()
-      navigate('/sign-in', { state: { message: lockedOutMessage } })
+      const message = `Too many attempts. Sign in again in ${waitText(outcome.wait_seconds)}.`
+      startTransition(() => {
+        forget()
+        navigate('/sign-in', { state: { message } })
+      })
       return
     }
 
-    if (outcome.result && (outcome.status === 'verified' || outcome.status === 'rejected')) {
+    const checked = outcome.status === 'verified' || outcome.status === 'rejected'
+    if (checked && outcome.attempt_id !== null) {
       if (outcome.status === 'verified') {
         await refresh()
       }
 
       const state: ResultState = { result: outcome.result, attemptsLeft: outcome.attempts_left }
-      navigate(`/result/${outcome.result.id}`, { state })
+      navigate(`/result/${outcome.attempt_id}`, { state })
       return
     }
 
@@ -90,6 +94,13 @@ export function ChallengePage() {
     event.preventDefault()
     void check.submit(async (submission) => handleOutcome(await submitChallenge(submission)))
   }
+
+  const paused = Boolean(challenge?.wait_seconds)
+  const pausedMessage =
+    challenge && paused
+      ? `Checks are paused for this account. Try again in ${waitText(challenge.wait_seconds)}.`
+      : undefined
+  const alert = alertMessage ?? pausedMessage
 
   return (
     <PageShell headerMode={practice ? 'app' : 'pending'} grid>
@@ -113,20 +124,24 @@ export function ChallengePage() {
             actions={
               <>
                 <div className={styles.attempts}>
-                  <AttemptPips
-                    total={totalAttempts}
-                    used={totalAttempts - challenge.attempts_left}
-                  />
-                  <span className={styles.hint}>
-                    After {totalAttempts} attempts, you'll go back to sign in.
-                  </span>
+                  {!paused && (
+                    <>
+                      <AttemptPips
+                        total={totalAttempts}
+                        used={totalAttempts - challenge.attempts_left}
+                      />
+                      <span className={styles.hint}>
+                        After {totalAttempts} attempts, you'll go back to sign in.
+                      </span>
+                    </>
+                  )}
                 </div>
 
                 <div className={styles.verify}>
-                  {!isComplete && (
+                  {!isComplete && !paused && (
                     <span className={styles.hint}>Finish the sentence to verify</span>
                   )}
-                  <Button type="submit" disabled={!isComplete} busy={busy}>
+                  <Button type="submit" disabled={!isComplete || paused} busy={busy}>
                     {busy ? 'Verifying' : 'Verify'}
                   </Button>
                 </div>
@@ -135,7 +150,7 @@ export function ChallengePage() {
           >
             <SentenceDisplay sentence={challenge.text} typedText={typedText} />
 
-            {alertMessage && <Alert>{alertMessage}</Alert>}
+            {alert && <Alert>{alert}</Alert>}
 
             <HiddenRhythmNote>
               Your rhythm stays hidden while you type, so watching it doesn't change it. You'll see

@@ -102,6 +102,26 @@ function renderResult({ session, state, attempt }: Setup) {
 }
 
 describe('ResultPage', () => {
+  it('shows only the verdict when the details are hidden', async () => {
+    renderResult({ session: passwordSession, state: { result: null, attemptsLeft: 2 } })
+
+    expect(await screen.findByText("Your rhythm didn't match this time")).toBeInTheDocument()
+    expect(screen.getByText('Not verified')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'The score and the key pairs of this check are in your profile after you sign in.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("2 attempts left. After that, you'll go back to sign in."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Try a new sentence' })).toHaveAttribute(
+      'href',
+      '/challenge',
+    )
+    expect(screen.queryByText(/threshold/)).toBeNull()
+  })
+
   it('shows a verified result from router state', async () => {
     renderResult({ session: verifiedSession, state: { result: accepted, attemptsLeft: 3 } })
 

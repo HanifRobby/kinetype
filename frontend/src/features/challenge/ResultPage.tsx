@@ -57,6 +57,26 @@ export function ResultPage() {
   const result = routedState?.result ?? fetchedResult
   const headerMode = verified ? 'app' : 'pending'
 
+  if (routedState?.result === null) {
+    return (
+      <PageShell headerMode={headerMode}>
+        <div className={`${styles.verdict} ${styles.danger}`}>
+          <div className={styles.summary}>
+            <div className={styles.text}>
+              <StatusBadge tone="danger">Not verified</StatusBadge>
+              <h1>Your rhythm didn't match this time</h1>
+              <p className={styles.explain}>
+                The score and the key pairs of this check are in your profile after you sign in.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <OwnerActions accepted={false} attemptsLeft={routedState.attemptsLeft} />
+      </PageShell>
+    )
+  }
+
   if (!result) {
     if (loading || (shouldFetch && !fetchFailed)) {
       return (
