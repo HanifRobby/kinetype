@@ -2,7 +2,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
-from fastapi.responses import FileResponse
 from sqlalchemy import Engine, text
 from sqlmodel import Session, SQLModel
 from starlette.middleware.sessions import SessionMiddleware
@@ -54,7 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.engine = build_engine(settings.database_url)
     app.state.public = settings.public
-    app.state.settings = settings
+    app.state.invite_code = settings.invite_code
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.secret_key,
@@ -87,23 +86,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     if settings.frontend_dist:
-
-        @app.get("/{full_path:path}", include_in_schema=False)
-        def frontend_fallback(full_path: str) -> FileResponse:
-            excluded = {"docs", "redoc", "openapi.json"}
-            if (
-                full_path in excluded
-                or full_path.startswith("api/")
-                or full_path.startswith("assets/")
-            ):
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-
-            index = settings.frontend_dist / "index.html"
-            if not index.is_file():
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-
-            return FileResponse(index)
-
         app.frontend("/", directory=settings.frontend_dist)
 
     return app
