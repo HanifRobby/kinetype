@@ -17,7 +17,7 @@
   cursor: pointer;
 }
 
-.button:disabled {
+.button[aria-disabled='true'] {
   color: var(--ink-disabled);
   cursor: progress;
 }

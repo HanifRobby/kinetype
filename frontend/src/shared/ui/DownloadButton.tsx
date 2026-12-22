@@ -22,6 +22,10 @@ export function DownloadButton({ path, children }: DownloadButtonProps) {
   const [message, setMessage] = useState<string>()
 
   async function download() {
+    if (busy) {
+      return
+    }
+
     setBusy(true)
     setMessage(undefined)
 
@@ -44,7 +48,7 @@ export function DownloadButton({ path, children }: DownloadButtonProps) {
       <button
         type="button"
         className={styles.button}
-        disabled={busy}
+        aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
         onClick={() => void download()}
       >

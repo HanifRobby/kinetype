@@ -57,10 +57,18 @@ describe('DownloadButton', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/export.json', expect.anything())
   })
 
-  it('is disabled while the file is prepared', async () => {
-    await clickDownload(new Promise(() => {}))
+  it('keeps the focus and starts only one download while the file is prepared', async () => {
+    const fetchMock = await clickDownload(new Promise(() => {}))
+    const button = screen.getByRole('button', { name: 'Preparing the download' })
 
-    expect(screen.getByRole('button', { name: 'Preparing the download' })).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toBeEnabled()
+    expect(button).toHaveFocus()
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(button)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('shows the answer of a busy server', async () => {
