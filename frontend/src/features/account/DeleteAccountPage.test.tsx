@@ -82,7 +82,7 @@ describe('DeleteAccountPage', () => {
 
     await submitPassword('wrong horse')
 
-    expect(await screen.findByText('Wrong password')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong password')
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Wrong password')
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeEnabled()
   })

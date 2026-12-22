@@ -31,7 +31,7 @@ export function TextField({
         aria-describedby={describedByIds || undefined}
       />
       {error && (
-        <p id={errorId} className={styles.error}>
+        <p id={errorId} role="alert" className={styles.error}>
           {error}
         </p>
       )}
