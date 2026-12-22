@@ -296,6 +296,13 @@ describe('ChallengePage', () => {
     expect(input).toHaveValue('')
   })
 
+  it('says when to try again after too many checks in a day', async () => {
+    const detail = 'This account saved 500 checks in 24 hours. Try again in 3 h 30 min.'
+    renderChallenge({ sentences: [jsonResponse({ detail }, 429)], submits: [] })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+  })
+
   it('shows the load error when the new sentence fails to load', async () => {
     renderChallenge({
       sentences: [jsonResponse(sentence('the cat')), jsonResponse({ detail: 'boom' }, 500)],

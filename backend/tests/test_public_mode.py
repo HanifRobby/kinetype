@@ -1,12 +1,17 @@
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 
 import pytest
 from conftest import PASSWORD, RHYTHM_MS, enroll_one, submission_for
 from fastapi.testclient import TestClient
+from sqlmodel import Session, select
 
 from kinetype.app import create_app
+from kinetype.database import utc_now
+from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
+from kinetype.modules.samples.models import Sample
 from kinetype.settings import Settings
 
 PUBLIC_KEY = "k3Jq9vT2mX7pL4wZ8rN1bC6yH5dF0gSa"
@@ -26,11 +31,11 @@ def public_client(database_url: str) -> Iterator[TestClient]:
         yield test_client
 
 
-def enroll_and_sign_in_again(client: TestClient) -> None:
+def enroll_and_sign_in_again(client: TestClient, username: str = "nadia") -> None:
     registration = client.post(
         "/api/register",
         json={
-            "username": "nadia",
+            "username": username,
             "password": PASSWORD,
             "invite_code": "friends-only",
             "consent": True,
@@ -40,7 +45,7 @@ def enroll_and_sign_in_again(client: TestClient) -> None:
     for seed in range(DEFAULT_VERIFIER_SETTINGS.enrollment_samples):
         enroll_one(client, seed)
     client.post("/api/logout")
-    client.post("/api/login", json={"username": "nadia", "password": PASSWORD})
+    client.post("/api/login", json={"username": username, "password": PASSWORD})
 
 
 def post_challenge(client: TestClient, seed: int, rhythm_ms: float = RHYTHM_MS) -> dict:
@@ -177,3 +182,75 @@ def test_every_other_route_refuses_a_password_only_session(public_client):
     assert routes >= PASSWORD_SESSION_ROUTES
     assert ("GET", "/api/inspect/attempts/{attempt_id}") in statuses
     assert set(statuses.values()) == {401}
+
+
+def store_checks(client: TestClient, count: int, created_at: datetime) -> None:
+    with Session(client.app.state.engine) as db:
+        attempt = db.exec(select(Attempt)).first()
+        sample = db.get_one(Sample, attempt.sample_id)
+        samples = [Sample(**sample.model_dump(exclude={"id"})) for _ in range(count)]
+        db.add_all(samples)
+        db.flush()
+        db.add_all(
+            Attempt(
+                **attempt.model_dump(exclude={"id", "sample_id", "created_at"}),
+                sample_id=copy.id,
+                created_at=created_at,
+            )
+            for copy in samples
+        )
+        db.commit()
+
+
+CHECK_PATHS = ["/api/challenge", "/api/someone-else"]
+
+
+@pytest.mark.parametrize("path", CHECK_PATHS)
+def test_an_account_can_save_500_checks_in_24_hours(public_client, path):
+    enroll_and_sign_in_again(public_client)
+    post_challenge(public_client, 1)
+    store_checks(public_client, 498, utc_now() - timedelta(hours=20, minutes=30))
+    step = public_client.get(path).json()
+
+    last = public_client.post(path, json=submission_for(step, 2))
+    refused = [public_client.get(check_path) for check_path in CHECK_PATHS]
+    refused += [
+        public_client.post(check_path, json=submission_for(step, 3)) for check_path in CHECK_PATHS
+    ]
+
+    assert last.status_code == 200
+    assert last.json()["result"] is not None
+    assert {response.status_code for response in refused} == {429}
+    assert {response.json()["detail"] for response in refused} == {
+        "This account saved 500 checks in 24 hours. Try again in 3 h 30 min."
+    }
+
+
+@pytest.mark.parametrize("path", CHECK_PATHS)
+def test_checks_older_than_24_hours_do_not_count(public_client, path):
+    enroll_and_sign_in_again(public_client)
+    post_challenge(public_client, 1)
+    store_checks(public_client, 500, utc_now() - timedelta(hours=24, minutes=1))
+    step = public_client.get(path).json()
+
+    assert public_client.post(path, json=submission_for(step, 2)).status_code == 200
+
+
+def test_local_use_has_no_daily_limit(client):
+    enroll_and_sign_in_again(client)
+    post_challenge(client, 1)
+    store_checks(client, 500, utc_now())
+
+    for path in CHECK_PATHS:
+        step = client.get(path).json()
+        assert client.post(path, json=submission_for(step, 2)).status_code == 200
+
+
+def test_checks_of_another_account_do_not_count(public_client):
+    enroll_and_sign_in_again(public_client)
+    post_challenge(public_client, 1)
+    store_checks(public_client, 500, utc_now())
+    public_client.post("/api/logout")
+    enroll_and_sign_in_again(public_client, "omar")
+
+    assert public_client.get("/api/challenge").status_code == 200

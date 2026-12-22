@@ -50,9 +50,8 @@ describe('DeleteAccountPage', () => {
   it('says that the delete is final and offers the JSON download first', async () => {
     renderPage()
 
-    const download = await screen.findByRole('link', { name: 'Download my data (JSON)' })
+    const download = await screen.findByRole('button', { name: 'Download my data (JSON)' })
 
-    expect(download).toHaveAttribute('href', '/api/export.json')
     expect(screen.getByText(/cannot be undone/)).toBeInTheDocument()
     expect(download.compareDocumentPosition(screen.getByLabelText('Password'))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

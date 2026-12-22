@@ -1,7 +1,8 @@
 import random
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from sqlalchemy.orm import defer
 from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
@@ -27,6 +28,8 @@ from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
 
 HISTORY_LIMIT = 2000
+DAILY_CHECKS = 500
+DAILY_WINDOW = timedelta(hours=24)
 
 
 class NotEnrolledError(Exception):
@@ -35,6 +38,28 @@ class NotEnrolledError(Exception):
 
 class SentenceNotIssuedError(Exception):
     pass
+
+
+class DailyChecksError(Exception):
+    def __init__(self, wait: timedelta) -> None:
+        super().__init__(wait)
+        self.wait = wait
+
+
+def refuse_over_daily_checks(db: Session, user_id: int) -> None:
+    oldest_counted = db.exec(
+        select(Attempt.created_at)
+        .where(Attempt.user_id == user_id)
+        .order_by(col(Attempt.created_at).desc())
+        .offset(DAILY_CHECKS - 1)
+        .limit(1)
+    ).first()
+    if oldest_counted is None:
+        return
+
+    wait = oldest_counted + DAILY_WINDOW - utc_now()
+    if wait > timedelta(0):
+        raise DailyChecksError(wait)
 
 
 def require_threshold(db: Session, user_id: int) -> float:
@@ -151,9 +176,13 @@ def list_attempts(
     limit: int | None = 20,
     attempt_ids: set[int] | None = None,
     oldest_first: bool = False,
+    with_details: bool = False,
 ) -> list[Attempt]:
     newest_first = (col(Attempt.created_at).desc(), col(Attempt.id).desc())
     query = select(Attempt).where(Attempt.user_id == user_id).order_by(*newest_first).limit(limit)
+    if not with_details:
+        query = query.options(defer(Attempt.details))
+
     if attempt_ids is not None:
         query = query.where(col(Attempt.id).in_(attempt_ids))
 
@@ -161,8 +190,13 @@ def list_attempts(
     return attempts[::-1] if oldest_first else attempts
 
 
-def latest_attempts(db: Session, user_id: int, oldest_first: bool = False) -> list[Attempt]:
-    return list_attempts(db, user_id, HISTORY_LIMIT, oldest_first=oldest_first)
+def latest_attempts(db: Session, user_id: int) -> list[Attempt]:
+    return list_attempts(db, user_id, HISTORY_LIMIT)
+
+
+def all_attempt_ids(db: Session, user_id: int) -> list[int]:
+    query = select(Attempt.id).where(Attempt.user_id == user_id)
+    return list(db.exec(query.order_by(col(Attempt.created_at), col(Attempt.id))).all())
 
 
 def delete_attempts(db: Session, user_id: int) -> None:

@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.schemas import IssuedSentence
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.someone_else.schemas import SomeoneElseOutcome
-from kinetype.web_errors import typing_check_errors
+from kinetype.web_errors import require_daily_checks_left, typing_check_errors
 from kinetype.web_session import (
     SOMEONE_ELSE_SENTENCE_KEY,
     VerifiedUserIdDep,
@@ -14,7 +14,11 @@ from kinetype.web_session import (
     remember_challenge_sentence,
 )
 
-router = APIRouter(prefix="/api/someone-else", tags=["someone-else"])
+router = APIRouter(
+    prefix="/api/someone-else",
+    tags=["someone-else"],
+    dependencies=[Depends(require_daily_checks_left)],
+)
 
 
 @router.get("")

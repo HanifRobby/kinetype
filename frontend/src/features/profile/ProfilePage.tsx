@@ -8,6 +8,7 @@ import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
 import { Alert } from '../../shared/ui/Alert'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { Card } from '../../shared/ui/Card'
+import { DownloadButton } from '../../shared/ui/DownloadButton'
 import { LoadError } from '../../shared/ui/LoadError'
 import { genericErrorMessage } from '../../shared/ui/messages'
 import { PageShell } from '../../shared/ui/PageShell'
@@ -80,18 +81,14 @@ export function ProfilePage() {
             Curious how other verifier settings would decide your checks? Open the{' '}
             <Link to="/lab">verifier lab</Link>.
           </p>
-          <p className={styles.downloads}>
-            <a href="/api/export.json" download>
-              Download my data (JSON)
-            </a>
-            <a href="/api/export.csv" download>
-              Check summary (CSV)
-            </a>
-          </p>
+          <div className={styles.downloads}>
+            <DownloadButton path="/api/export.json">Download my data (JSON)</DownloadButton>
+            <DownloadButton path="/api/export.csv">Check summary (CSV)</DownloadButton>
+          </div>
           {profile.attempts_total > profile.history_limit && (
             <p className={styles.subtitle}>
-              The trend, the downloads and the lab use your latest{' '}
-              {profile.history_limit.toLocaleString('en-US')} checks.
+              The trend and the lab use your latest {profile.history_limit.toLocaleString('en-US')}{' '}
+              checks.
             </p>
           )}
         </div>

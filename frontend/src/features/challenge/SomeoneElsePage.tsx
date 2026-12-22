@@ -27,7 +27,7 @@ export function SomeoneElsePage() {
   const check = useTypingCheck(fetchSomeoneElseSentence)
   const {
     sentence,
-    loadFailed,
+    loadError,
     busy,
     alertMessage,
     typoLimitHit,
@@ -66,9 +66,9 @@ export function SomeoneElsePage() {
         intro={`Hand the keyboard to someone else. They type the sentence for ${session.username ?? 'this'}'s account.`}
       />
 
-      {!sentence && !loadFailed && <Spinner label="Loading sentence" />}
+      {!sentence && !loadError && <Spinner label="Loading sentence" />}
 
-      {loadFailed && <LoadError message="Could not load the sentence." onRetry={retryLoad} />}
+      {loadError && <LoadError message={loadError} onRetry={retryLoad} />}
 
       {sentence && (
         <form className={styles.form} onSubmit={handleSubmit}>

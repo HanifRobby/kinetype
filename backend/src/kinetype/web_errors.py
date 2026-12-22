@@ -1,11 +1,36 @@
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 
+from kinetype.database import DbSessionDep
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.keystrokes.events import InvalidEventsError
+from kinetype.web_session import PasswordUserIdDep
+
+
+def wait_text(wait: timedelta) -> str:
+    hours, minutes = divmod(math.ceil(wait.total_seconds() / 60), 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def require_daily_checks_left(
+    request: Request, user_id: PasswordUserIdDep, db: DbSessionDep
+) -> None:
+    if not request.app.state.public:
+        return
+
+    try:
+        challenge_service.refuse_over_daily_checks(db, user_id)
+    except challenge_service.DailyChecksError as error:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"This account saved {challenge_service.DAILY_CHECKS} checks in 24 hours. "
+            f"Try again in {wait_text(error.wait)}.",
+        ) from error
 
 
 @contextmanager

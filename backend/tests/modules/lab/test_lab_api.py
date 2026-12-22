@@ -8,10 +8,10 @@ from conftest import (
     submission_for,
 )
 
+from kinetype.heavy_jobs import heavy_job_slot
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE
 from kinetype.modules.lab import service as lab_service
-from kinetype.modules.lab.router import replay_slot
 
 DEFAULT_PARAMETERS = {
     "min_shared_pairs": 10,
@@ -356,14 +356,14 @@ def test_replay_holds_only_the_latest_checks_up_to_the_history_limit(client, mon
         assert result["beyond_limit"] == 1
 
 
-def test_replay_is_refused_while_another_replay_runs(client):
+def test_replay_is_refused_while_another_heavy_job_runs(client):
     register_and_enroll(client)
 
-    with replay_slot:
+    with heavy_job_slot:
         response = client.post("/api/lab/replay", json=DEFAULT_PARAMETERS)
 
     assert response.status_code == 429
-    assert response.json()["detail"] == "Another replay is running. Try again soon."
+    assert response.json()["detail"] == "Another replay or download is running. Try again soon."
     replay(client)
 
 

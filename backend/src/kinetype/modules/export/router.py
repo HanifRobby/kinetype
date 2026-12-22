@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Response
-from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter
 
 from kinetype.database import DbSessionDep, utc_now
+from kinetype.heavy_jobs import HeavyStreamingResponse
 from kinetype.modules.export import service
 from kinetype.web_session import VerifiedUserIdDep
 
@@ -14,14 +13,17 @@ def attachment(extension: str) -> dict[str, str]:
     return {"Content-Disposition": f'attachment; filename="{filename}"'}
 
 
-@router.get("/export.json")
-def export_json(user_id: VerifiedUserIdDep, db: DbSessionDep) -> JSONResponse:
-    data = jsonable_encoder(service.export_data(db, user_id))
-    return JSONResponse(data, headers=attachment("json"))
+@router.get("/export.json", response_class=HeavyStreamingResponse)
+def export_json(user_id: VerifiedUserIdDep, db: DbSessionDep) -> HeavyStreamingResponse:
+    return HeavyStreamingResponse(
+        service.export_json(db, user_id),
+        media_type="application/json",
+        headers=attachment("json"),
+    )
 
 
-@router.get("/export.csv")
-def export_csv(user_id: VerifiedUserIdDep, db: DbSessionDep) -> Response:
-    return Response(
+@router.get("/export.csv", response_class=HeavyStreamingResponse)
+def export_csv(user_id: VerifiedUserIdDep, db: DbSessionDep) -> HeavyStreamingResponse:
+    return HeavyStreamingResponse(
         service.export_csv(db, user_id), media_type="text/csv", headers=attachment("csv")
     )

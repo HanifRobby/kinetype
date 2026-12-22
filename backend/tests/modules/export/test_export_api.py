@@ -1,11 +1,29 @@
+import asyncio
 import csv
 import io
+import json
+from dataclasses import asdict
+from datetime import datetime
 
 import pytest
-from conftest import enroll_and_verify, register_and_login, submission_for
+from conftest import (
+    enroll_and_verify,
+    register_and_enroll,
+    register_and_login,
+    submission_for,
+    user_id_of,
+)
+from sqlmodel import Session
 
+from kinetype.heavy_jobs import heavy_job_slot
 from kinetype.modules.challenge import service as challenge_service
+from kinetype.modules.export import service as export_service
+from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
+from kinetype.modules.samples import service as samples_service
+from kinetype.modules.sentences import service as sentences_service
+
+EXPORT_PATHS = ["/api/export.json", "/api/export.csv"]
 
 
 def test_json_export_has_samples_attempts_events_tags_and_settings(client):
@@ -100,12 +118,164 @@ def test_csv_export_cannot_start_a_cell_with_a_formula(client, prefix):
     assert client.get("/api/export.json").json()["attempts"][-1]["typed_text"] == formula
 
 
-def test_export_holds_only_the_latest_checks_up_to_the_history_limit(client, monkeypatch):
-    _, verified = enroll_and_verify(client)
+def test_export_has_every_check_also_past_the_history_limit(client, monkeypatch):
+    rejected, verified = enroll_and_verify(client)
     monkeypatch.setattr(challenge_service, "HISTORY_LIMIT", 1)
+    monkeypatch.setattr(export_service, "BATCH_SIZE", 1)
 
     data = client.get("/api/export.json").json()
     rows = list(csv.DictReader(io.StringIO(client.get("/api/export.csv").text)))
 
-    assert [attempt["id"] for attempt in data["attempts"]] == [verified["id"]]
-    assert [row["attempt_id"] for row in rows] == [str(verified["id"])]
+    attempt_ids = [rejected["id"], verified["id"]]
+    assert [attempt["id"] for attempt in data["attempts"]] == attempt_ids
+    assert [int(row["attempt_id"]) for row in rows] == attempt_ids
+
+
+def test_json_export_keeps_its_structure_and_field_order(client):
+    _, verified = enroll_and_verify(client)
+    client.put(f"/api/attempts/{verified['id']}/tags", json={"tags": ["tired"]})
+
+    response = client.get("/api/export.json")
+
+    exported_at = response.json()["exported_at"]
+    assert datetime.fromisoformat(exported_at).tzinfo is not None
+    with Session(client.app.state.engine) as db:
+        user_id = user_id_of(client)
+        user = identity_service.get_user(db, user_id)
+        attempts = challenge_service.list_attempts(db, user_id, oldest_first=True)
+        samples = {
+            sample.id: sample
+            for sample in samples_service.samples_by_ids(
+                db, user_id, [attempt.sample_id for attempt in attempts]
+            )
+        }
+
+        def sample_fields(sample) -> dict:
+            return {
+                "sample_id": sample.id,
+                "sentence_id": sample.sentence_id,
+                "sentence": sentences_service.get_sentence(db, sample.sentence_id).text,
+                "typed_text": sample.typed_text,
+                "events": sample.events,
+            }
+
+        expected = {
+            "exported_at": exported_at,
+            "user": {
+                "username": "nadia",
+                "created_at": user.created_at.isoformat(),
+                "threshold": user.threshold,
+            },
+            "verifier_settings": asdict(DEFAULT_VERIFIER_SETTINGS)
+            | {"features": ["down_down", "hold", "up_down"], "threshold": user.threshold},
+            "enrollment_samples": [
+                {"created_at": sample.created_at.isoformat(), **sample_fields(sample)}
+                for sample in samples_service.enrollment_samples(db, user_id)
+            ],
+            "attempts": [
+                {
+                    "id": attempt.id,
+                    "created_at": attempt.created_at.isoformat(),
+                    "score": attempt.score,
+                    "threshold": attempt.threshold,
+                    "decision": "verified" if attempt.accepted else "rejected",
+                    "tags": ["tired"] if attempt.id == verified["id"] else [],
+                    **sample_fields(samples[attempt.sample_id]),
+                    "details": attempt.details,
+                }
+                for attempt in attempts
+            ],
+        }
+
+    assert response.text == json.dumps(expected, ensure_ascii=False, separators=(",", ":"))
+
+
+def test_export_of_an_account_without_checks_is_complete(client):
+    register_and_enroll(client)
+
+    assert client.get("/api/export.json").json()["attempts"] == []
+    assert len(client.get("/api/export.csv").text.splitlines()) == 1
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_export_holds_no_database_connection_between_groups(client, monkeypatch, path):
+    enroll_and_verify(client)
+    monkeypatch.setattr(export_service, "BATCH_SIZE", 1)
+    read_groups = export_service.attempt_groups
+    open_transactions = []
+
+    def watched_groups(db, user_id):
+        for group in read_groups(db, user_id):
+            open_transactions.append(db.in_transaction())
+            yield group
+
+    monkeypatch.setattr(export_service, "attempt_groups", watched_groups)
+
+    assert client.get(path).status_code == 200
+    assert open_transactions == [False, False]
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_export_breaks_off_when_checks_are_removed_meanwhile(client, monkeypatch, path):
+    enroll_and_verify(client)
+    monkeypatch.setattr(export_service, "BATCH_SIZE", 1)
+    read_groups = export_service.attempt_groups
+
+    def remove_checks_after_the_first_group(db, user_id):
+        for group in read_groups(db, user_id):
+            yield group
+            challenge_service.delete_attempts(db, user_id)
+            db.commit()
+
+    monkeypatch.setattr(export_service, "attempt_groups", remove_checks_after_the_first_group)
+
+    with pytest.raises(export_service.IncompleteExportError):
+        client.get(path)
+
+    assert not heavy_job_slot.locked()
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_broken_export_never_sends_the_end_of_the_file(client, monkeypatch, path):
+    enroll_and_verify(client)
+    messages = []
+
+    def broken_groups(db, user_id):
+        raise export_service.IncompleteExportError
+        yield
+
+    async def receive():
+        await asyncio.Event().wait()
+
+    async def send(message):
+        messages.append(message)
+
+    monkeypatch.setattr(export_service, "attempt_groups", broken_groups)
+    cookie = f"session={client.cookies['session']}"
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "method": "GET",
+        "path": path,
+        "query_string": b"",
+        "headers": [(b"cookie", cookie.encode())],
+    }
+
+    with pytest.raises(export_service.IncompleteExportError):
+        asyncio.run(client.app(scope, receive, send))
+
+    assert messages[0]["status"] == 200
+    assert all(message["more_body"] for message in messages[1:])
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_export_is_refused_while_another_heavy_job_runs(client, path):
+    register_and_enroll(client)
+
+    with heavy_job_slot:
+        response = client.get(path)
+
+    assert response.status_code == 429
+    assert response.json() == {"detail": "Another replay or download is running. Try again soon."}
+    assert client.get(path).status_code == 200
+    assert not heavy_job_slot.locked()
