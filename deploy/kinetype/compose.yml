@@ -10,7 +10,7 @@ services:
       - infra
     ports:
       - "127.0.0.1:8082:8000"
-    mem_limit: 256m
+    mem_limit: 384m
     restart: unless-stopped
     read_only: true
     tmpfs:

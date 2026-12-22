@@ -24,7 +24,7 @@ uv run pytest -q
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
-Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
+Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
 
 ### Existing SQLite database without migrations
 
@@ -61,62 +61,87 @@ npm run build
 
 ## Deploy
 
-Set up `/srv/kinetype` on the Ubuntu VPS in this order:
+Every push to `main` runs all checks, builds one image on GitHub and starts it on the server. While the GitHub secrets are missing, the deploy is skipped.
 
-1. Create `/srv/kinetype` owned by `deploy`, with `/srv/infra` running PostgreSQL on the external Docker network `infra`.
-2. Run `sudo /srv/infra/new-database.sh kinetype` and save the printed PostgreSQL URL privately.
-3. Create `/srv/kinetype/kinetype.env` with mode `600`, including `KINETYPE_SECRET_KEY`, `KINETYPE_DATABASE_URL`, `KINETYPE_INVITE_CODE`, and `KINETYPE_FRONTEND_DIST=/app/frontend/dist`.
-4. Generate the secret and invite code on the VPS. Do not print, commit or share them.
-5. Add a second restricted `kinetype-deploy` line to `/home/deploy/.ssh/authorized_keys`; keep any existing deploy entries unchanged.
-6. Install `deploy/host/kinetype-deploy` as `/usr/local/bin/kinetype-deploy`.
-7. Install `deploy/host/nginx-kinetype-limits.conf`, the HTTP site, and then the HTTPS site. Run certbot for `kinetype.hanifrobby.my.id`.
-8. Add `DEPLOY_HOST`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` to the GitHub `production` environment. Make the `ghcr.io/hanifrobby/kinetype` package public, or rely on the deployment token.
+### Set up the server once
 
-Merge to `main` to redeploy the newest passing commit. Run the GitHub Actions workflow by hand with a commit ID to roll back or redeploy that image.
+You need Docker, nginx, certbot, the user `deploy` (in the `docker` group), PostgreSQL on the Docker network `infra`, and a DNS record for the site. The HTTPS site also needs `options-ssl-nginx.conf` and `ssl-dhparams.pem` in `/etc/letsencrypt`, which certbot makes when it first runs with `--nginx`. Merge first, because these steps download files from `main`. Run the commands in Bash (Git Bash on Windows).
 
-Back up PostgreSQL with `sudo docker exec postgres pg_dump -U postgres kinetype > kinetype.sql`. Migrations only add things older images can ignore, so an application rollback does not undo database migrations.
+1. On the server, make the folder, the database and the settings file. The secrets go into the file and are not shown.
 
-## Deploy
+   ```bash
+   sudo install -d -o deploy -g deploy -m 755 /srv/kinetype
+   sudo bash <<'EOF'
+   set -euo pipefail
+   umask 077
+   url="$(/srv/infra/new-database.sh kinetype)"
+   printf 'KINETYPE_DATABASE_URL=%s\nKINETYPE_SECRET_KEY=%s\nKINETYPE_INVITE_CODE=%s\n' \
+     "$url" "$(openssl rand -hex 32)" "$(openssl rand -hex 8)" > /srv/kinetype/kinetype.env
+   chown deploy:deploy /srv/kinetype/kinetype.env
+   EOF
+   ```
 
-The Ubuntu deployment uses Docker Compose with nginx in front of KineType. From the VPS, clone the repository into `~/kinetype`, then prepare the environment:
+   To give the invite code to a friend, open `/srv/kinetype/kinetype.env` with `sudo nano`.
 
-```bash
-git clone https://github.com/HanifRobby/kinetype.git ~/kinetype
-cd ~/kinetype
-cp .env.example .env
-```
+2. On your computer, make a new key for this project only, and copy the public half to your home folder on the server.
 
-Before starting the app, set `KINETYPE_SECRET_KEY` to a new value (for example, generate one with `openssl rand -hex 32`) and set `KINETYPE_INVITE_CODE` to a private code. Keep `KINETYPE_SESSION_COOKIE_SECURE=true`. Compose runs the app as a non-root user, stores SQLite in its named volume, and binds Uvicorn to `127.0.0.1:8010`.
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C kinetype-deploy -f kinetype_deploy
+   scp kinetype_deploy.pub <you>@<server>:
+   ```
 
-Start the app, install the provided nginx config, validate and reload nginx, then enable TLS with Certbot:
+3. On the server, install the deploy script, then add the key. `tee -a` adds a line. Do not replace the file, because it also holds the keys of other projects.
 
-```bash
-docker compose up -d --build
-sudo cp deploy/nginx/kinetype.hanifrobby.my.id.conf /etc/nginx/sites-available/kinetype
-sudo ln -s /etc/nginx/sites-available/kinetype /etc/nginx/sites-enabled/kinetype
-sudo nginx -t
-sudo systemctl reload nginx
-sudo certbot --nginx -d kinetype.hanifrobby.my.id
-```
+   ```bash
+   files=https://raw.githubusercontent.com/HanifRobby/kinetype/main/deploy/host
+   curl -fsSLO "$files/kinetype-deploy"
+   sudo install -o root -g root -m 755 kinetype-deploy /usr/local/bin/kinetype-deploy
+   printf '\nrestrict,command="/usr/local/bin/kinetype-deploy" %s\n' "$(cat kinetype_deploy.pub)" \
+     | sudo tee -a /home/deploy/.ssh/authorized_keys > /dev/null
+   ```
 
-Add these repository Actions secrets: `DEPLOY_HOST`, `DEPLOY_USER`, and `DEPLOY_SSH_KEY`. `DEPLOY_PATH` is optional and defaults to `~/kinetype`. Pushes to `main` deploy only after both backend and frontend checks pass. To redeploy manually, run `git fetch`, `git reset --hard origin/main`, then `docker compose up -d --build` from the app folder.
+4. In the same shell, install the limits and the HTTP site, get the certificate, then install the HTTPS site.
 
-To back up the SQLite volume, stop the app while archiving it; the subshell trap starts it again if the archive command fails:
+   ```bash
+   curl -fsSLO "$files/nginx-kinetype-limits.conf" -O "$files/nginx-kinetype-http.conf" -O "$files/nginx-kinetype.conf"
+   site=/etc/nginx/sites-available/kinetype.hanifrobby.my.id
+   sudo install -d -m 755 /var/www/html
+   sudo install -m 644 nginx-kinetype-limits.conf /etc/nginx/conf.d/kinetype-limits.conf
+   sudo install -m 644 nginx-kinetype-http.conf "$site"
+   sudo ln -s "$site" /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo certbot certonly --webroot -w /var/www/html -d kinetype.hanifrobby.my.id --deploy-hook "systemctl reload nginx"
+   sudo install -m 644 nginx-kinetype.conf "$site"
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
 
-The archive contains raw typing data; store it securely.
+5. On your computer, add the secrets to the GitHub environment `production`. Compare the fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server before you store it. Then delete the private key.
 
-```bash
-(
-  set -e
-  trap 'docker compose start' EXIT
-  docker compose stop
-  volume=$(docker volume ls -q --filter label=com.docker.compose.volume=kinetype-data)
-  docker run --rm -v "$volume:/data:ro" -v "$HOME:/backup" alpine \
-    tar -czf "/backup/kinetype-data-$(date +%F).tar.gz" -C /data .
-  docker compose start
-  trap - EXIT
-)
-```
+   ```bash
+   export GH_REPO=HanifRobby/kinetype
+   gh api -X PUT repos/HanifRobby/kinetype/environments/production > /dev/null
+   ssh-keyscan -t ed25519 <server> > known_hosts_kinetype
+   ssh-keygen -lf known_hosts_kinetype
+   gh secret set DEPLOY_HOST --env production --body <server>
+   gh secret set DEPLOY_KNOWN_HOSTS --env production < known_hosts_kinetype
+   gh secret set DEPLOY_SSH_KEY --env production < kinetype_deploy
+   rm kinetype_deploy
+   ```
+
+   The image package can stay private, because each deploy sends a short-lived token.
+
+6. Start the first deploy with `gh workflow run deploy.yml --ref main`.
+
+### Deploy again, go back, back up
+
+- Deploy a commit of `main` again: `gh workflow run deploy.yml -f commit=<full commit ID>`.
+- Go back to the previous version: `sudo kinetype-deploy rollback` on the server. This does not undo migrations, so a migration may only add things that the previous version can ignore.
+- After a change to a file in `deploy/host`, install that file again by hand.
+- Back up the database. The file holds raw typing data, so keep it private.
+
+  ```bash
+  (umask 077; sudo docker compose -f /srv/infra/compose.yml exec -T postgres pg_dump -U postgres -Fc kinetype > "kinetype-$(date +%F).dump")
+  ```
 
 ## License
 
