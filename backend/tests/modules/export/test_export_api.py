@@ -15,6 +15,7 @@ from conftest import (
 )
 from sqlmodel import Session
 
+from kinetype import heavy_jobs
 from kinetype.heavy_jobs import heavy_job_slot
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.export import service as export_service
@@ -22,6 +23,7 @@ from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
+from kinetype.modules.tags import service as tags_service
 
 EXPORT_PATHS = ["/api/export.json", "/api/export.csv"]
 
@@ -204,8 +206,8 @@ def test_export_holds_no_database_connection_between_groups(client, monkeypatch,
     read_groups = export_service.attempt_groups
     open_transactions = []
 
-    def watched_groups(db, user_id):
-        for group in read_groups(db, user_id):
+    def watched_groups(db, *args):
+        for group in read_groups(db, *args):
             open_transactions.append(db.in_transaction())
             yield group
 
@@ -221,8 +223,8 @@ def test_export_breaks_off_when_checks_are_removed_meanwhile(client, monkeypatch
     monkeypatch.setattr(export_service, "BATCH_SIZE", 1)
     read_groups = export_service.attempt_groups
 
-    def remove_checks_after_the_first_group(db, user_id):
-        for group in read_groups(db, user_id):
+    def remove_checks_after_the_first_group(db, user_id, *args):
+        for group in read_groups(db, user_id, *args):
             yield group
             challenge_service.delete_attempts(db, user_id)
             db.commit()
@@ -235,12 +237,83 @@ def test_export_breaks_off_when_checks_are_removed_meanwhile(client, monkeypatch
     assert not heavy_job_slot.locked()
 
 
+def remove_checks(client) -> None:
+    with Session(client.app.state.engine) as db:
+        user_id = user_id_of(client)
+        tags_service.delete_tags_of_user(db, user_id)
+        challenge_service.delete_attempts(db, user_id)
+        db.commit()
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_export_breaks_off_when_checks_are_removed_after_its_first_part(client, monkeypatch, path):
+    enroll_and_verify(client)
+    read_groups = export_service.attempt_groups
+
+    def remove_checks_before_the_first_group(*args):
+        remove_checks(client)
+        yield from read_groups(*args)
+
+    monkeypatch.setattr(export_service, "attempt_groups", remove_checks_before_the_first_group)
+
+    with pytest.raises(export_service.IncompleteExportError):
+        client.get(path)
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_export_never_leaves_out_only_the_tags_of_removed_checks(client, monkeypatch, path):
+    _, verified = enroll_and_verify(client)
+    client.put(f"/api/attempts/{verified['id']}/tags", json={"tags": ["tired"]})
+    read_tags = tags_service.tags_by_attempt
+
+    def remove_checks_first(*args):
+        remove_checks(client)
+        return read_tags(*args)
+
+    monkeypatch.setattr(tags_service, "tags_by_attempt", remove_checks_first)
+
+    with pytest.raises(export_service.IncompleteExportError):
+        client.get(path)
+
+
+@pytest.mark.parametrize("path", EXPORT_PATHS)
+def test_client_that_stops_reading_gives_the_slot_back(client, monkeypatch, path):
+    enroll_and_verify(client)
+    monkeypatch.setattr(heavy_jobs, "SEND_TIMEOUT_S", 0.05)
+
+    async def wait_forever(*args):
+        await asyncio.Event().wait()
+
+    async def finishes_without_the_client() -> bool:
+        export = asyncio.create_task(
+            client.app(export_scope(client, path), wait_forever, wait_forever)
+        )
+        finished, _ = await asyncio.wait([export], timeout=3)
+        export.cancel()
+        await asyncio.wait([export])
+        return bool(finished)
+
+    assert asyncio.run(finishes_without_the_client())
+    assert not heavy_job_slot.locked()
+
+
+def export_scope(client, path: str) -> dict:
+    return {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "method": "GET",
+        "path": path,
+        "query_string": b"",
+        "headers": [(b"cookie", f"session={client.cookies['session']}".encode())],
+    }
+
+
 @pytest.mark.parametrize("path", EXPORT_PATHS)
 def test_broken_export_never_sends_the_end_of_the_file(client, monkeypatch, path):
     enroll_and_verify(client)
     messages = []
 
-    def broken_groups(db, user_id):
+    def broken_groups(*args):
         raise export_service.IncompleteExportError
         yield
 
@@ -251,18 +324,9 @@ def test_broken_export_never_sends_the_end_of_the_file(client, monkeypatch, path
         messages.append(message)
 
     monkeypatch.setattr(export_service, "attempt_groups", broken_groups)
-    cookie = f"session={client.cookies['session']}"
-    scope = {
-        "type": "http",
-        "asgi": {"version": "3.0", "spec_version": "2.4"},
-        "method": "GET",
-        "path": path,
-        "query_string": b"",
-        "headers": [(b"cookie", cookie.encode())],
-    }
 
     with pytest.raises(export_service.IncompleteExportError):
-        asyncio.run(client.app(scope, receive, send))
+        asyncio.run(client.app(export_scope(client, path), receive, send))
 
     assert messages[0]["status"] == 200
     assert all(message["more_body"] for message in messages[1:])

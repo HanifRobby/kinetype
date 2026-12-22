@@ -83,6 +83,7 @@ def account_fields(db: Session, user_id: int) -> dict[str, Any]:
 
 
 def attempt_group(db: Session, user_id: int, attempt_ids: set[int]) -> list[dict[str, Any]]:
+    tags = tags_service.tags_by_attempt(db, user_id, attempt_ids)
     attempts = challenge_service.list_attempts(
         db, user_id, limit=None, attempt_ids=attempt_ids, oldest_first=True, with_details=True
     )
@@ -95,7 +96,6 @@ def attempt_group(db: Session, user_id: int, attempt_ids: set[int]) -> list[dict
     if len(samples) < len(attempt_ids):
         raise IncompleteExportError
 
-    tags = tags_service.tags_by_attempt(db, user_id, attempt_ids)
     return [
         {
             "id": attempt.id,
@@ -111,8 +111,9 @@ def attempt_group(db: Session, user_id: int, attempt_ids: set[int]) -> list[dict
     ]
 
 
-def attempt_groups(db: Session, user_id: int) -> Iterator[list[dict[str, Any]]]:
-    attempt_ids = challenge_service.all_attempt_ids(db, user_id)
+def attempt_groups(
+    db: Session, user_id: int, attempt_ids: list[int]
+) -> Iterator[list[dict[str, Any]]]:
     for group_ids in batched(attempt_ids, BATCH_SIZE):
         group = attempt_group(db, user_id, set(group_ids))
         db.rollback()
@@ -120,12 +121,13 @@ def attempt_groups(db: Session, user_id: int) -> Iterator[list[dict[str, Any]]]:
 
 
 def export_json(db: Session, user_id: int) -> Iterator[str]:
+    attempt_ids = challenge_service.all_attempt_ids(db, user_id)
     account = to_json(account_fields(db, user_id))
     db.rollback()
     yield account.removesuffix("}") + ',"attempts":['
 
     separator = ""
-    for group in attempt_groups(db, user_id):
+    for group in attempt_groups(db, user_id, attempt_ids):
         for attempt in group:
             yield separator + to_json(attempt)
             separator = ","
@@ -160,8 +162,9 @@ def csv_text(rows: list[dict[str, Any]], with_header: bool = False) -> str:
 
 
 def export_csv(db: Session, user_id: int) -> Iterator[str]:
+    attempt_ids = challenge_service.all_attempt_ids(db, user_id)
     db.rollback()
     yield csv_text([], with_header=True)
 
-    for group in attempt_groups(db, user_id):
+    for group in attempt_groups(db, user_id, attempt_ids):
         yield csv_text([csv_row(attempt) for attempt in group])
