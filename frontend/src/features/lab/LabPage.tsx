@@ -25,7 +25,7 @@ import { SomeoneElseComparison } from './SomeoneElseComparison'
 import { ThresholdSummary } from './ThresholdSummary'
 import { useReplay } from './useReplay'
 
-export const minimumAttempts = 3
+const minimumAttempts = 3
 
 export function LabPage() {
   const { data: defaults, failed, retry } = useLoad(fetchLabDefaults)
