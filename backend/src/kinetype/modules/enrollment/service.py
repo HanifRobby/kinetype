@@ -82,6 +82,7 @@ def submit_sample(
         raise TooManyTyposError
 
     validate_keys_for_text(submission.events, submission.typed_text)
+    samples_service.refuse_stored_timings(db, user_id, submission.events)
     completed = len(used_ids) + 1
     profile_ready = completed == REQUIRED_SAMPLES
     threshold = profile_threshold(db, user_id, submission) if profile_ready else None

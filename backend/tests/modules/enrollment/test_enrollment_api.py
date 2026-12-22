@@ -191,3 +191,27 @@ def test_typing_factory_same_rhythm_passes_and_double_rhythm_fails_on_new_senten
         assert genuine is not None
         assert genuine >= threshold
         assert impostor < threshold
+
+
+def test_enroll_refuses_timings_already_stored_with_new_keys(client):
+    register_and_login(client)
+    first_step = client.get("/api/enroll/next").json()
+    while len(first_step["text"]) < 100:
+        first_step = client.get("/api/enroll/next").json()
+
+    first = submission_for(first_step, 0)
+    client.post("/api/enroll", json=first)
+    step = client.get("/api/enroll/next").json()
+    while len(step["text"]) > len(first["events"]):
+        step = client.get("/api/enroll/next").json()
+
+    keys = [*step["text"], *["Shift"] * (len(first["events"]) - len(step["text"]))]
+    events = [event | {"key": key} for event, key in zip(first["events"], keys, strict=True)]
+    response = client.post(
+        "/api/enroll",
+        json={"sentence_id": step["sentence_id"], "typed_text": step["text"], "events": events},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "These key timings were already sent."
+    assert client.get("/api/enroll/next").json()["completed"] == 1

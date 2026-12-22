@@ -272,6 +272,13 @@ def challenge_not_longer_than(client, length: int) -> dict:
             return challenge
 
 
+def challenge_for_sentence(client, sentence_id: int) -> dict:
+    while True:
+        challenge = client.get("/api/challenge").json()
+        if challenge["sentence_id"] == sentence_id:
+            return challenge
+
+
 def test_events_typed_for_another_sentence_are_refused(client):
     enroll_and_login_again(client)
     _, events = max(stored_events(client, "enroll"), key=lambda sample: len(sample[1]))
@@ -287,3 +294,18 @@ def test_events_typed_for_another_sentence_are_refused(client):
     assert response.status_code == 422
     assert response.json()["detail"] == "The key presses do not match the typed text."
     assert challenge_samples(client) == []
+
+
+def test_timings_already_stored_are_refused(client):
+    enroll_and_login_again(client)
+    first = client.get("/api/challenge").json()
+    submission = submission_for(first, 100)
+    assert client.post("/api/challenge", json=submission).json()["status"] == "verified"
+
+    client.post("/api/login", json={"username": "nadia", "password": "correct horse"})
+    challenge_for_sentence(client, first["sentence_id"])
+    response = client.post("/api/challenge", json=submission)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "These key timings were already sent."
+    assert len(challenge_samples(client)) == 1

@@ -82,6 +82,7 @@ def check_attempt(
         return "too_many_typos", None
 
     validate_keys_for_text(submission.events, submission.typed_text)
+    samples_service.refuse_stored_timings(db, user_id, submission.events)
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
     sample = samples_service.save_sample(

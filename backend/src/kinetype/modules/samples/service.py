@@ -1,10 +1,10 @@
 from datetime import datetime
 from typing import Literal
 
-from sqlmodel import Session, col, delete, select
+from sqlmodel import Session, col, delete, func, select
 
 from kinetype.database import utc_now
-from kinetype.modules.keystrokes.events import KeyEvent
+from kinetype.modules.keystrokes.events import InvalidEventsError, KeyEvent
 from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.samples.models import Sample
 
@@ -96,3 +96,18 @@ def digraphs_of(
     samples: list[Sample], outlier_gap_ms: float
 ) -> list[dict[str, list[DigraphTiming]]]:
     return [extract_digraphs(events_of(sample), outlier_gap_ms) for sample in samples]
+
+
+def relative_timings(events: list[KeyEvent]) -> list[tuple[float, float]]:
+    start = events[0].down if events else 0
+    return [(round(event.down - start, 3), round(event.up - start, 3)) for event in events]
+
+
+def refuse_stored_timings(db: Session, user_id: int, events: list[KeyEvent]) -> None:
+    query = select(Sample.events).where(
+        Sample.user_id == user_id, func.json_array_length(Sample.events) == len(events)
+    )
+    timings = relative_timings(events)
+    for stored in db.exec(query):
+        if relative_timings([KeyEvent.model_validate(event) for event in stored]) == timings:
+            raise InvalidEventsError("These key timings were already sent.")
