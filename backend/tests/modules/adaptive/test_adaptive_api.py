@@ -4,7 +4,11 @@ from sqlmodel import Session
 from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE, DEFAULT_VERIFIER_SETTINGS
+from kinetype.modules.keystrokes.verifier import (
+    ADAPTIVE_WINDOW_SIZE,
+    DEFAULT_VERIFIER_SETTINGS,
+    build_profile,
+)
 
 USER_ID = 1
 
@@ -36,7 +40,7 @@ def test_setting_off_keeps_identical_scores_and_threshold(client):
     register_and_enroll(client)
     with Session(client.app.state.engine) as db:
         initial_threshold = identity_service.get_user(db, USER_ID).threshold
-        initial_profile = enrollment_service.load_profile(db, USER_ID)
+        initial_profile = build_profile(enrollment_service.enrollment_digraphs(db, USER_ID))
 
     state = client.get("/api/adaptive").json()
     assert state["learn_from_verified"] is False
@@ -101,7 +105,7 @@ def test_reset_restores_enrollment_only_profile_and_threshold(client):
     register_and_enroll(client)
     with Session(client.app.state.engine) as db:
         enrollment_threshold = identity_service.get_user(db, USER_ID).threshold
-        enrollment_profile = enrollment_service.load_profile(db, USER_ID)
+        enrollment_profile = build_profile(enrollment_service.enrollment_digraphs(db, USER_ID))
 
     client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
     submit_check(client, 30, RHYTHM_MS)
@@ -140,7 +144,7 @@ def test_learning_never_uses_someone_else_checks(client):
     register_and_enroll(client)
     with Session(client.app.state.engine) as db:
         initial_threshold = identity_service.get_user(db, USER_ID).threshold
-        initial_profile = enrollment_service.load_profile(db, USER_ID)
+        initial_profile = build_profile(enrollment_service.enrollment_digraphs(db, USER_ID))
 
     client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
     sentence = client.get("/api/someone-else").json()
@@ -162,7 +166,7 @@ def test_setting_off_after_learning_scores_with_enrollment_only(client):
     register_and_enroll(client)
     with Session(client.app.state.engine) as db:
         enrollment_threshold = identity_service.get_user(db, USER_ID).threshold
-        enrollment_profile = enrollment_service.load_profile(db, USER_ID)
+        enrollment_profile = build_profile(enrollment_service.enrollment_digraphs(db, USER_ID))
 
     client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
     submit_check(client, 60, RHYTHM_MS)

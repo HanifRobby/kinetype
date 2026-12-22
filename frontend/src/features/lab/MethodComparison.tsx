@@ -42,20 +42,13 @@ function MethodStrips({ replay }: { replay: LabReplay }) {
 
           return (
             <g key={method.name}>
-              <Row
-                y={y}
-                label={methodFields[method.name].label}
-                labelClassName={stripStyles.rowLabel}
-                railClassName={stripStyles.rail}
-              />
+              <Row y={y} label={methodFields[method.name].label} />
               <ThresholdMark
                 value={method.threshold.value}
                 lineStart={y - 18}
                 lineEnd={y + 18}
                 labelY={y - 24}
                 label="Threshold"
-                lineClassName={stripStyles.threshold}
-                labelClassName={stripStyles.thresholdLabel}
               />
               {method.attempts.map(
                 (attempt, index) =>
@@ -75,11 +68,7 @@ function MethodStrips({ replay }: { replay: LabReplay }) {
           )
         })}
 
-        <Axis
-          y={axisY}
-          axisClassName={stripStyles.axis}
-          tickLabelClassName={stripStyles.tickLabel}
-        />
+        <Axis y={axisY} />
       </svg>
 
       <figcaption className={stripStyles.legend}>

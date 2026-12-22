@@ -11,9 +11,7 @@ from kinetype.modules.keystrokes.features import DigraphTiming, extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import (
     DEFAULT_VERIFIER_SETTINGS,
-    Profile,
     VerifierSettings,
-    build_profile,
     compute_threshold,
 )
 from kinetype.modules.samples import service as samples_service
@@ -105,7 +103,3 @@ def reset_enrollment(db: Session, user_id: int) -> None:
     identity_service.set_threshold(db, user_id, None)
     adaptive_service.clear_learned(db, user_id)
     samples_service.delete_enrollment_samples(db, user_id)
-
-
-def load_profile(db: Session, user_id: int) -> Profile:
-    return build_profile(enrollment_digraphs(db, user_id))

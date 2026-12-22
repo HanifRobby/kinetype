@@ -3,26 +3,12 @@
 }
 
 .table {
-  width: 100%;
-  border-collapse: collapse;
+  composes: table from '../../shared/ui/Table.module.css';
   font-size: 14px;
 }
 
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-
 .table thead tr {
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
   font-size: 12px;
-}
-
-.table th {
-  font-weight: 500;
 }
 
 .mono,

@@ -29,13 +29,8 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
         role="img"
         aria-label={`Scores of ${attempts.length} checks. Default threshold ${threshold.default_value.toFixed(2)}, lab threshold ${threshold.value.toFixed(2)}. ${changedCount} decisions change.`}
       >
-        <Row
-          y={defaultRowY}
-          label="Default"
-          labelClassName={styles.rowLabel}
-          railClassName={styles.rail}
-        />
-        <Row y={labRowY} label="Lab" labelClassName={styles.rowLabel} railClassName={styles.rail} />
+        <Row y={defaultRowY} label="Default" />
+        <Row y={labRowY} label="Lab" />
 
         {attempts.map(
           (attempt, index) =>
@@ -57,8 +52,6 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
           lineStart={defaultRowY - 18}
           lineEnd={defaultRowY + 18}
           labelY={defaultRowY - 24}
-          lineClassName={styles.threshold}
-          labelClassName={styles.thresholdLabel}
         />
         <ThresholdMark
           value={threshold.value}
@@ -66,8 +59,6 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
           lineStart={labRowY - 18}
           lineEnd={labRowY + 18}
           labelY={labRowY - 24}
-          lineClassName={styles.threshold}
-          labelClassName={styles.thresholdLabel}
         />
 
         {attempts.map((attempt, index) => (
@@ -91,7 +82,7 @@ export function ScoreStrip({ attempts, threshold }: ScoreStripProps) {
           </g>
         ))}
 
-        <Axis y={axisY} axisClassName={styles.axis} tickLabelClassName={styles.tickLabel} />
+        <Axis y={axisY} />
       </svg>
 
       <figcaption className={styles.legend}>

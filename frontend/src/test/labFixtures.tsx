@@ -55,7 +55,7 @@ export function replayedAttempt(
   }
 }
 
-export function methodReplay(
+function methodReplay(
   name: MethodName,
   threshold: number,
   scores: Record<number, number | null>,
