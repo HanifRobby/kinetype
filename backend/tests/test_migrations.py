@@ -171,3 +171,22 @@ def test_previous_app_version_can_still_add_and_delete_users(database_url: str) 
         assert limits == 0
     finally:
         engine.dispose()
+
+
+def test_database_from_a_newer_app_version_still_starts(database_url: str) -> None:
+    engine = build_engine(database_url)
+    try:
+        prepare_database(engine)
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE alembic_version SET version_num = '9999_newer_app'"))
+
+        prepare_database(engine)
+
+        with engine.connect() as connection:
+            version = connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).scalar_one()
+
+        assert version == "9999_newer_app"
+    finally:
+        engine.dispose()

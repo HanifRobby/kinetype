@@ -2,6 +2,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
 
@@ -21,6 +23,15 @@ def run_migrations(engine: Engine) -> None:
 
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).parent))
+    known_revisions = {
+        script.revision for script in ScriptDirectory.from_config(config).walk_revisions()
+    }
+    with engine.connect() as connection:
+        current_revisions = set(MigrationContext.configure(connection).get_current_heads())
+
+    if not current_revisions <= known_revisions:
+        return
+
     with engine.connect() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
