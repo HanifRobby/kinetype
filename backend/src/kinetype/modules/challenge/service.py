@@ -85,11 +85,12 @@ def check_attempt(
     samples_service.refuse_stored_timings(db, user_id, submission.events)
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
+    if scored.score is None:
+        return "not_enough_data", None
+
     sample = samples_service.save_sample(
         db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
-    if scored.score is None:
-        return "not_enough_data", None
 
     attempt = Attempt(
         user_id=user_id,

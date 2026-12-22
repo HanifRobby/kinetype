@@ -126,25 +126,40 @@ def test_too_many_typos_does_not_count_as_attempt(client):
     assert client.get("/api/challenge").json()["attempts_left"] == 3
 
 
-def test_not_enough_data_stores_sample_but_does_not_count(client):
-    enroll_and_login_again(client)
+def post_too_little_data(client) -> dict:
     challenge = client.get("/api/challenge").json()
     submission = {
         "sentence_id": challenge["sentence_id"],
         "typed_text": challenge["text"],
         "events": paused_events(challenge["text"]),
     }
+    return client.post("/api/challenge", json=submission).json()
 
-    response = client.post("/api/challenge", json=submission)
 
-    assert response.json() == {
+def test_not_enough_data_counts_as_attempt_and_is_not_stored(client):
+    enroll_and_login_again(client)
+
+    outcome = post_too_little_data(client)
+
+    assert outcome == {
         "status": "not_enough_data",
-        "attempts_left": challenge_service.MAX_FAILED_ATTEMPTS,
+        "attempts_left": challenge_service.MAX_FAILED_ATTEMPTS - 1,
         "result": None,
     }
-    assert len(challenge_samples(client)) == 1
+    assert challenge_samples(client) == []
     assert stored_attempts(client) == []
-    assert client.get("/api/challenge").json()["attempts_left"] == 3
+    assert client.get("/api/challenge").json()["attempts_left"] == 2
+
+
+def test_third_not_enough_data_locks_out(client):
+    enroll_and_login_again(client)
+    post_too_little_data(client)
+    post_too_little_data(client)
+
+    outcome = post_too_little_data(client)
+
+    assert outcome == {"status": "locked_out", "attempts_left": 0, "result": None}
+    assert client.get("/api/session").json()["stage"] == "anonymous"
 
 
 def test_posting_a_sentence_that_was_not_issued_is_400(client):
