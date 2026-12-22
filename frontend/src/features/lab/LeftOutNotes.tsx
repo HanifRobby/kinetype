@@ -13,11 +13,20 @@ function missingNote(count: number) {
     : `${count} checks have no stored keystrokes and are left out.`
 }
 
+function beyondLimitNote(count: number) {
+  return count === 1
+    ? 'Your oldest check is past the history limit and is left out.'
+    : `${count} of your oldest checks are past the history limit and are left out.`
+}
+
 export function LeftOutNotes({ replay }: { replay: LabReplay }) {
   return (
     <>
       {replay.older_attempts > 0 && (
         <p className={styles.note}>{olderNote(replay.older_attempts)}</p>
+      )}
+      {replay.beyond_limit > 0 && (
+        <p className={styles.note}>{beyondLimitNote(replay.beyond_limit)}</p>
       )}
       {replay.missing_samples > 0 && (
         <p className={styles.note}>{missingNote(replay.missing_samples)}</p>

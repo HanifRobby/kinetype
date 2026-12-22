@@ -7,6 +7,8 @@ import { genericErrorMessage } from '../../shared/ui/messages'
 import { TextField } from '../../shared/ui/TextField'
 import styles from './TagEditor.module.css'
 
+const maxTags = 5
+
 type TagEditorProps = {
   attemptId: number
   tags: string[]
@@ -85,21 +87,27 @@ export function TagEditor({ attemptId, tags, onSaved }: TagEditorProps) {
         </p>
       )}
 
-      <form className={styles.form} onSubmit={(event) => void addTag(event)}>
-        <TextField
-          label="Add a tag"
-          value={draft}
-          disabled={pending}
-          error={refusal ?? undefined}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            setRefusal(null)
-          }}
-        />
-        <Button type="submit" variant="secondary" busy={pending}>
-          Add tag
-        </Button>
-      </form>
+      {tags.length >= maxTags ? (
+        <p className={styles.hint}>
+          A check can have up to {maxTags} tags. Remove one to add another.
+        </p>
+      ) : (
+        <form className={styles.form} onSubmit={(event) => void addTag(event)}>
+          <TextField
+            label="Add a tag"
+            value={draft}
+            disabled={pending}
+            error={refusal ?? undefined}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setRefusal(null)
+            }}
+          />
+          <Button type="submit" variant="secondary" busy={pending}>
+            Add tag
+          </Button>
+        </form>
+      )}
 
       {failed && <Alert>{genericErrorMessage}</Alert>}
     </div>

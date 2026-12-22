@@ -120,6 +120,16 @@ describe('LabPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('notes checks past the history limit', async () => {
+    renderLab({ ...replay, beyond_limit: 3 })
+
+    expect(
+      await screen.findByText(
+        '3 of your oldest checks are past the history limit and are left out.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('notes checks whose keystrokes are missing', async () => {
     renderLab({ ...replay, missing_samples: 2 })
 

@@ -27,6 +27,7 @@ const profile: ProfileSummary = {
   attempts_total: 4,
   week_checks: 3,
   week_verified: 2,
+  history_limit: 2000,
 }
 
 const attempts: AttemptSummary[] = [
@@ -426,6 +427,22 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('heading', { name: 'Enroll' })).toBeInTheDocument()
   })
 
+  it('says the history limit when there are more checks than it holds', async () => {
+    renderProfile({ profileOverrides: { attempts_total: 2001 } })
+
+    expect(
+      await screen.findByText('The trend, the downloads and the lab use your latest 2,000 checks.'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not mention the history limit when every check fits', async () => {
+    renderProfile({ profileOverrides: { attempts_total: 2000 } })
+
+    await screen.findByText('Verified this week')
+
+    expect(screen.queryByText(/use your latest/)).not.toBeInTheDocument()
+  })
+
   it('links to the json and csv data downloads', async () => {
     renderProfile()
 
@@ -469,6 +486,19 @@ describe('ProfilePage', () => {
       await screen.findByRole('button', { name: 'Remove tag laptop-keyboard' }),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Add a tag')).toHaveValue('')
+  })
+
+  it('asks to remove a tag before adding one when a check has five', async () => {
+    renderProfile({
+      attemptList: attempts.map((attempt) =>
+        attempt.id === 9 ? { ...attempt, tags: ['tired', 'cold-hands', 'laptop', 'evening', 'coffee'] } : attempt,
+      ),
+    })
+
+    expect(
+      await screen.findByText('A check can have up to 5 tags. Remove one to add another.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Add a tag')).not.toBeInTheDocument()
   })
 
   it('removes a tag from the selected check', async () => {
