@@ -75,25 +75,11 @@
 }
 
 .table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--line);
+  composes: table from '../../shared/ui/Table.module.css';
 }
 
 .table thead tr {
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
   font: var(--caption);
-}
-
-.table th {
-  font-weight: 500;
 }
 
 .table tbody tr:last-child td {
