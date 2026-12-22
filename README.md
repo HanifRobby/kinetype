@@ -28,7 +28,7 @@ Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret k
 
 ### Existing SQLite database without migrations
 
-This SQLite database has no Alembic version and was not changed. If its data is not needed, rename the database file and start again. To keep the data, start the backend once using commit `f48c934` to bring the file to the current schema, then from `backend` run `uv run alembic -c pyproject.toml stamp 0001_initial_schema`, and start the new version.
+Starting the backend against an existing SQLite database created before migrations were added stops with an error. That error message has the steps to either start fresh or keep your data.
 
 ### Demo data
 
