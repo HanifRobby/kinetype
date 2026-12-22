@@ -74,7 +74,7 @@ You need Docker, nginx, certbot, the user `deploy` (in the `docker` group), Post
    sudo bash <<'EOF'
    set -euo pipefail
    umask 077
-   url="$(/srv/infra/new-database.sh kinetype)"
+   url="$(/srv/infra/new-database.sh kinetype < /dev/null)"
    printf 'KINETYPE_DATABASE_URL=%s\nKINETYPE_SECRET_KEY=%s\nKINETYPE_INVITE_CODE=%s\n' \
      "$url" "$(openssl rand -hex 32)" "$(openssl rand -hex 8)" > /srv/kinetype/kinetype.env
    chown deploy:deploy /srv/kinetype/kinetype.env
