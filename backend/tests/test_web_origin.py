@@ -19,6 +19,7 @@ def learn_one_check(client) -> None:
         {"Origin": "https://other.example.test", "Sec-Fetch-Site": "cross-site"},
         {"Origin": "https://other.example.test"},
         {"Origin": "http://testserver:8080"},
+        {"Origin": "null"},
     ],
 )
 def test_unsafe_request_from_another_origin_is_refused(client, headers):
@@ -40,6 +41,7 @@ def test_unsafe_request_from_another_origin_is_refused(client, headers):
         {"Origin": "http://testserver", "Sec-Fetch-Site": "same-origin"},
         {"Origin": "http://localhost:5173", "Sec-Fetch-Site": "same-origin"},
         {"Origin": "http://testserver"},
+        {"Origin": "https://testserver"},
         {"Sec-Fetch-Site": "none"},
     ],
 )
