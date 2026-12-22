@@ -19,17 +19,26 @@ from sqlmodel import Session, SQLModel, col, update
 from kinetype.database import utc_now
 from kinetype.modules.account import service as account_service
 from kinetype.modules.adaptive import service as adaptive_service
+from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.check_limits.models import CheckLimit
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.tags import service as tags_service
 
 ANONYMOUS = "anonymous"
+NEW_PASSWORD = "new correct horse"
 TABLES_WITHOUT_USER_REFERENCE = {"users", "sentences"}
 
 
 def delete_account(client, password: str = PASSWORD):
     return client.post("/api/account/delete", json={"password": password})
+
+
+def change_password(client, current_password: str = PASSWORD, new_password: str = NEW_PASSWORD):
+    return client.post(
+        "/api/account/password",
+        json={"current_password": current_password, "new_password": new_password},
+    )
 
 
 def end_wait(client, user_id: int) -> None:
@@ -274,3 +283,147 @@ def test_delete_never_waits_for_a_change_that_waits_for_the_delete(
 
     assert change.result().status_code == 401
     assert set(row_counts(client, user_id).values()) == {0}
+
+
+def test_change_password_allows_sign_in_with_new_password_only(client):
+    enroll_and_verify(client)
+
+    assert change_password(client).status_code == 204
+
+    client.post("/api/logout")
+    assert (
+        client.post("/api/login", json={"username": "nadia", "password": PASSWORD}).status_code
+        == 401
+    )
+    assert (
+        client.post("/api/login", json={"username": "nadia", "password": NEW_PASSWORD}).status_code
+        == 200
+    )
+
+
+def test_change_password_ends_other_sessions_and_keeps_caller_verified(client):
+    enroll_and_verify(client)
+    changing_cookie = client.cookies.get("session")
+    client.cookies.clear()
+    client.post("/api/login", json={"username": "nadia", "password": PASSWORD})
+    challenge = client.get("/api/challenge").json()
+    assert (
+        client.post("/api/challenge", json=submission_for(challenge, seed=2)).json()["status"]
+        == "verified"
+    )
+    other_cookie = client.cookies.get("session")
+
+    client.cookies.clear()
+    client.cookies.set("session", changing_cookie)
+    assert change_password(client).status_code == 204
+    assert client.get("/api/session").json()["stage"] == "verified"
+    assert client.get("/api/me").status_code == 200
+
+    client.cookies.clear()
+    client.cookies.set("session", other_cookie)
+    assert client.get("/api/me").status_code == 401
+    assert client.get("/api/session").json()["stage"] == ANONYMOUS
+
+
+@pytest.mark.parametrize("use_public", [False, True])
+def test_change_password_requires_verified_session(client, public_client, use_public):
+    target_client = public_client if use_public else client
+    assert change_password(target_client).status_code == 401
+
+    enroll_and_verify(target_client)
+    target_client.post("/api/logout")
+    target_client.post("/api/login", json={"username": "nadia", "password": PASSWORD})
+    assert target_client.get("/api/session").json()["stage"] == "password_ok"
+
+    assert change_password(target_client).status_code == 401
+    assert (
+        target_client.post(
+            "/api/login", json={"username": "nadia", "password": NEW_PASSWORD}
+        ).status_code
+        == 401
+    )
+    assert (
+        target_client.post(
+            "/api/login", json={"username": "nadia", "password": PASSWORD}
+        ).status_code
+        == 200
+    )
+
+
+def test_wrong_current_password_keeps_password_and_shares_wait_limit(client):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+
+    assert change_password(client, current_password="wrong horse").status_code == 403
+    assert delete_account(client, "wrong horse").status_code == 403
+    third = change_password(client, current_password="wrong horse")
+    refused = change_password(client)
+
+    assert third.status_code == 403
+    assert third.json() == {"detail": "Wrong password"}
+    assert refused.status_code == 429
+    assert refused.json() == {"detail": "Too many tries. Try again in 1 min."}
+    end_wait(client, user_id)
+
+    client.post("/api/logout")
+    assert (
+        client.post("/api/login", json={"username": "nadia", "password": PASSWORD}).status_code
+        == 200
+    )
+
+
+def test_two_wrong_tries_then_right_password_clears_try_count(client):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+
+    assert change_password(client, current_password="wrong horse").status_code == 403
+    assert change_password(client, current_password="wrong horse").status_code == 403
+    assert change_password(client).status_code == 204
+
+    with Session(client.app.state.engine) as db:
+        assert check_limits_service.stored_limit(db, user_id) == (0, None)
+
+    assert (
+        change_password(
+            client, current_password=NEW_PASSWORD, new_password="third horse pw"
+        ).status_code
+        == 204
+    )
+
+
+@pytest.mark.parametrize("bad_password", ["tiny-pw", "x" * 129])
+def test_invalid_new_password_is_422_counts_nothing_and_omits_passwords(client, bad_password):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+
+    response = change_password(client, new_password=bad_password)
+
+    assert response.status_code == 422
+    assert bad_password not in response.text
+    assert PASSWORD not in response.text
+    with Session(client.app.state.engine) as db:
+        assert check_limits_service.stored_limit(db, user_id) == (0, None)
+
+
+def test_change_password_during_ended_session_is_401_and_keeps_old_hash(client, monkeypatch):
+    enroll_and_verify(client)
+    user_id = user_id_of(client)
+    with Session(client.app.state.engine) as db:
+        old_hash = identity_service.get_user(db, user_id).password_hash
+    original_hash_password = identity_service.hash_password
+
+    def end_session_meanwhile(password: str) -> str:
+        with Session(client.app.state.engine) as other:
+            identity_service.next_session_version(other, user_id)
+
+        return original_hash_password(password)
+
+    monkeypatch.setattr(identity_service, "hash_password", end_session_meanwhile)
+
+    assert change_password(client).status_code == 401
+    with Session(client.app.state.engine) as db:
+        assert identity_service.get_user(db, user_id).password_hash == old_hash
+    assert (
+        client.post("/api/login", json={"username": "nadia", "password": PASSWORD}).status_code
+        == 200
+    )

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { fetchAttempts, fetchProfile, fetchTrend } from '../../shared/api/profileApi'
 import type { AdaptiveProfileState } from '../../shared/api/types'
 import { useLoad } from '../../shared/api/useLoad'
@@ -23,6 +23,8 @@ import { ScoreTrend } from './ScoreTrend'
 const enrollmentSentences = 5
 
 export function ProfilePage() {
+  const location = useLocation()
+  const notice = (location.state as { notice?: string } | null)?.notice
   const {
     rebuild: rebuildProfile,
     pending: rebuildPending,
@@ -117,6 +119,12 @@ export function ProfilePage() {
         </div>
       </div>
 
+      {notice && (
+        <p role="status" className={styles.notice}>
+          {notice}
+        </p>
+      )}
+
       {rebuildFailed && <Alert>{genericErrorMessage}</Alert>}
 
       {trend.length === 0 ? (
@@ -161,8 +169,20 @@ export function ProfilePage() {
 
       <SampleList />
 
-      <section className={styles.deleteAccount} aria-labelledby="delete-heading">
-        <h2 id="delete-heading" className={styles.deleteTitle}>
+      <section className={styles.accountSection} aria-labelledby="password-heading">
+        <h2 id="password-heading" className={styles.sectionTitle}>
+          Password
+        </h2>
+        <p className={styles.subtitle}>Change your password and sign out your other devices.</p>
+        <div>
+          <ButtonLink to="/change-password" variant="secondary">
+            Change my password
+          </ButtonLink>
+        </div>
+      </section>
+
+      <section className={styles.accountSection} aria-labelledby="delete-heading">
+        <h2 id="delete-heading" className={styles.sectionTitle}>
           Delete account
         </h2>
         <p className={styles.subtitle}>

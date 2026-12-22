@@ -36,6 +36,10 @@ describe('RebuildProfilePage', () => {
       'href',
       '/profile',
     )
+    expect(screen.getByRole('link', { name: 'change it first' })).toHaveAttribute(
+      'href',
+      '/change-password',
+    )
   })
 
   it('says when the server is busy with another download', async () => {

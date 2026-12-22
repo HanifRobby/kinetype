@@ -17,12 +17,19 @@
   color: var(--ink-muted);
 }
 
-.deleteAccount {
+.accountSection {
   composes: section from './AdaptiveProfileSection.module.css';
 }
 
-.deleteTitle {
+.sectionTitle {
   composes: heading from './AdaptiveProfileSection.module.css';
+}
+
+.notice {
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .rebuild {

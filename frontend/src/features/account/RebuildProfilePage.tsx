@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { useRebuildProfile } from '../../shared/session/useRebuildProfile'
 import { useSession } from '../../shared/session/useSession'
 import { Alert } from '../../shared/ui/Alert'
@@ -34,6 +34,10 @@ export function RebuildProfilePage() {
       <Card>
         <h2 className={styles.title}>Confirm the rebuild</h2>
         <p className={styles.note}>{backupNote}</p>
+        <p className={styles.note}>
+          If somebody else may know your password,{' '}
+          <Link to="/change-password">change it first</Link>.
+        </p>
         {failed && <Alert>{genericErrorMessage}</Alert>}
 
         <div className={styles.actions}>

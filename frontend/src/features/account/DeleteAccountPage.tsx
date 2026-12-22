@@ -1,51 +1,37 @@
 import { startTransition, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { ApiError } from '../../shared/api/client'
 import { useSession } from '../../shared/session/useSession'
 import { Alert } from '../../shared/ui/Alert'
 import { Button } from '../../shared/ui/Button'
 import { ButtonLink } from '../../shared/ui/ButtonLink'
 import { Card } from '../../shared/ui/Card'
 import { DownloadButton } from '../../shared/ui/DownloadButton'
-import { backupNote, genericErrorMessage, serverLogNote } from '../../shared/ui/messages'
+import { backupNote, serverLogNote } from '../../shared/ui/messages'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { PageShell } from '../../shared/ui/PageShell'
 import { TextField } from '../../shared/ui/TextField'
 import { deleteAccount } from './accountApi'
 import styles from './DeleteAccountPage.module.css'
+import { usePasswordAction } from './usePasswordAction'
 
 export function DeleteAccountPage() {
   const { session, verified, pending, signedInPath = '/', forget } = useSession()
   const navigate = useNavigate()
 
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [passwordError, setPasswordError] = useState<string>()
-  const [formError, setFormError] = useState<string>()
+  const { busy, passwordError, formError, run } = usePasswordAction()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
-    setPasswordError(undefined)
-    setFormError(undefined)
-
-    try {
-      await deleteAccount(password)
-      startTransition(() => {
-        forget()
-        navigate('/sign-in', { replace: true, state: { notice: 'Your account is deleted.' } })
-      })
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        setPasswordError(error.detail)
-      } else if (error instanceof ApiError && error.status === 429) {
-        setFormError(error.detail)
-      } else {
-        setFormError(genericErrorMessage)
-      }
-
-      setBusy(false)
-    }
+    await run(
+      () => deleteAccount(password),
+      () => {
+        startTransition(() => {
+          forget()
+          navigate('/sign-in', { replace: true, state: { notice: 'Your account is deleted.' } })
+        })
+      },
+    )
   }
 
   return (

@@ -44,6 +44,11 @@ def mark_verified(request: Request) -> None:
     request.session[STAGE_KEY] = SessionStage.VERIFIED.value
 
 
+def start_verified_session(request: Request, user: User) -> None:
+    start_password_session(request, user)
+    mark_verified(request)
+
+
 def clear_session(request: Request) -> None:
     request.session.clear()
 

@@ -84,6 +84,18 @@ def confirm_password(db: Session, user_id: int, password: str) -> bool:
     return password_matches(password_hash, password)
 
 
+def change_password(db: Session, user_id: int, new_password: str) -> User:
+    db.close()
+    password_hash = hash_password(new_password)
+    user = lock_user(db, user_id)
+    user.password_hash = password_hash
+    user.session_version += 1
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 def expect_session_version(db: Session, session_version: int) -> None:
     db.info[SESSION_VERSION_KEY] = session_version
 
