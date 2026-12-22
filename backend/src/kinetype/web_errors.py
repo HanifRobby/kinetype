@@ -2,27 +2,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import HTTPException, status
-from sqlalchemy.exc import NoResultFound
 
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.keystrokes.events import InvalidEventsError
-from kinetype.web_session import not_authenticated
-
-
-@contextmanager
-def deleted_account_errors() -> Iterator[None]:
-    try:
-        yield
-    except NoResultFound as error:
-        raise not_authenticated() from error
 
 
 @contextmanager
 def typing_check_errors() -> Iterator[None]:
     try:
-        with deleted_account_errors():
-            yield
+        yield
     except challenge_service.NotEnrolledError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Enrollment is not done"

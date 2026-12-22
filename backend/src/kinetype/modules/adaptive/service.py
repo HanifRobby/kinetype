@@ -79,6 +79,7 @@ def learn_from_attempt(
     digraphs = samples_service.digraphs_of(window, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     threshold_after = compute_threshold(digraphs)
 
+    identity_service.lock_user(db, user_id)
     change = LearnedCheck(
         user_id=user_id,
         attempt_id=attempt_id,

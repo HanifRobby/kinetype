@@ -1,7 +1,9 @@
+from collections.abc import Iterator
 from enum import StrEnum
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
 from kinetype.database import DbSessionDep
@@ -89,19 +91,28 @@ def not_authenticated() -> HTTPException:
     return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
 
 
-def require_user_in_stages(request: Request, db: Session, allowed_stages: set[SessionStage]) -> int:
+def user_in_stages(
+    request: Request, db: Session, allowed_stages: set[SessionStage]
+) -> Iterator[int]:
     if current_stage(request) not in allowed_stages or current_user(request, db) is None:
         raise not_authenticated()
 
-    return request.session[USER_ID_KEY]
+    try:
+        yield request.session[USER_ID_KEY]
+    except SQLAlchemyError as error:
+        db.rollback()
+        if current_user(request, db) is None:
+            raise not_authenticated() from error
+
+        raise
 
 
-def get_password_user_id(request: Request, db: DbSessionDep) -> int:
-    return require_user_in_stages(request, db, {SessionStage.PASSWORD_OK, SessionStage.VERIFIED})
+def get_password_user_id(request: Request, db: DbSessionDep) -> Iterator[int]:
+    yield from user_in_stages(request, db, {SessionStage.PASSWORD_OK, SessionStage.VERIFIED})
 
 
-def get_verified_user_id(request: Request, db: DbSessionDep) -> int:
-    return require_user_in_stages(request, db, {SessionStage.VERIFIED})
+def get_verified_user_id(request: Request, db: DbSessionDep) -> Iterator[int]:
+    yield from user_in_stages(request, db, {SessionStage.VERIFIED})
 
 
 PasswordUserIdDep = Annotated[int, Depends(get_password_user_id)]

@@ -1,15 +1,19 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
 from conftest import PASSWORD, enroll_and_verify, register_and_login, submission_for, user_id_of
-from sqlalchemy import Table
+from sqlalchemy import Table, text
 from sqlmodel import Session, SQLModel, col, func, select, update
 
 from kinetype.database import utc_now
 from kinetype.modules.account import service as account_service
+from kinetype.modules.adaptive import service as adaptive_service
 from kinetype.modules.check_limits.models import CheckLimit
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.samples import service as samples_service
+from kinetype.modules.tags import service as tags_service
 
 ANONYMOUS = "anonymous"
 TABLES_WITHOUT_USER_REFERENCE = {"users", "sentences"}
@@ -208,3 +212,99 @@ def test_typing_check_during_a_delete_is_401(client, monkeypatch):
     response = client.post("/api/challenge", json=submission_for(challenge, seed=4))
 
     assert response.status_code == 401
+
+
+def submit_enrollment(client):
+    return client.post(
+        "/api/enroll", json=submission_for(client.get("/api/enroll/next").json(), seed=4)
+    )
+
+
+def submit_check(client):
+    return client.post(
+        "/api/challenge", json=submission_for(client.get("/api/challenge").json(), seed=4)
+    )
+
+
+def change_tags(client):
+    attempt_id = client.get("/api/attempts").json()[0]["id"]
+    return client.put(f"/api/attempts/{attempt_id}/tags", json={"tags": ["laptop"]})
+
+
+def change_setting(client):
+    return client.patch("/api/adaptive/setting", json={"learn_from_verified": True})
+
+
+@pytest.mark.parametrize(
+    ("prepare", "send", "module", "step"),
+    [
+        (register_and_login, submit_enrollment, samples_service, "add_sample"),
+        (enroll_and_verify, submit_check, samples_service, "save_sample"),
+        (enroll_and_verify, change_tags, tags_service, "set_tags"),
+        (enroll_and_verify, change_setting, identity_service, "set_learning_enabled"),
+    ],
+)
+def test_change_that_is_running_during_a_delete_is_401_and_writes_nothing(
+    client, monkeypatch, prepare, send, module, step
+):
+    prepare(client)
+    user_id = user_id_of(client)
+    original_step = getattr(module, step)
+
+    def delete_first(*args, **kwargs):
+        with Session(client.app.state.engine) as other:
+            account_service.delete_account(other, user_id)
+
+        return original_step(*args, **kwargs)
+
+    monkeypatch.setattr(module, step, delete_first)
+
+    assert send(client).status_code == 401
+    assert set(row_counts(client, user_id).values()) == {0}
+
+
+def wait_for_a_blocked_connection(client) -> None:
+    for _ in range(100):
+        with client.app.state.engine.connect() as connection:
+            blocked = connection.scalar(text("SELECT count(*) FROM pg_locks WHERE NOT granted"))
+
+        if blocked:
+            return
+
+        time.sleep(0.05)
+
+    pytest.fail("no connection waits for the delete")
+
+
+@pytest.mark.parametrize(
+    ("send", "module", "step_before_lock"),
+    [
+        (change_tags, tags_service, "normalise_tag"),
+        (submit_check, samples_service, "save_sample"),
+        (submit_check, adaptive_service, "may_learn_check"),
+    ],
+)
+def test_delete_never_waits_for_a_change_that_waits_for_the_delete(
+    client, monkeypatch, send, module, step_before_lock
+):
+    if client.app.state.engine.dialect.name != "postgresql":
+        pytest.skip("needs row locks")
+
+    user_id = fill_every_user_table(client)
+    original_step = getattr(module, step_before_lock)
+
+    with ThreadPoolExecutor() as pool, Session(client.app.state.engine) as db:
+        db.exec(text("SET LOCAL lock_timeout = '500ms'"))
+
+        def lock_after_step(*args, **kwargs):
+            result = original_step(*args, **kwargs)
+            identity_service.lock_user(db, user_id)
+            return result
+
+        monkeypatch.setattr(module, step_before_lock, lock_after_step)
+        change = pool.submit(send, client)
+        wait_for_a_blocked_connection(client)
+        account_service.delete_account(db, user_id)
+
+    assert change.result().status_code == 401
+    assert set(row_counts(client, user_id).values()) == {0}

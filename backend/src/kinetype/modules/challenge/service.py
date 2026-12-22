@@ -111,6 +111,7 @@ def check_attempt(
         db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
 
+    identity_service.lock_user(db, user_id)
     attempt = Attempt(
         user_id=user_id,
         sample_id=sample.id,
