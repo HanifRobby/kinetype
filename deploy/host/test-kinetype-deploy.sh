@@ -9,6 +9,7 @@ mkdir -p "$work/bin"
 
 cat > "$work/bin/docker" <<'EOF'
 #!/usr/bin/env bash
+pwd >> "$PWD_LOG"
 echo "$*" >> "$LOG"
 if [[ -n "${FAIL_ON:-}" && "$*" == *"$FAIL_ON"* ]]; then exit 1; fi
 case "$1" in
@@ -26,8 +27,8 @@ exit "${CURL_EXIT:-0}"
 EOF
 chmod +x "$work/bin/docker" "$work/bin/curl"
 
-mkdir "$work/tmp"
-export PATH="$work/bin:$PATH" LOG="$work/log" TMPDIR="$work/tmp"
+mkdir "$work/tmp" "$work/other"
+export PATH="$work/bin:$PATH" LOG="$work/log" PWD_LOG="$work/pwd" TMPDIR="$work/tmp"
 sha=0123456789abcdef0123456789abcdef01234567
 old=89abcdef0123456789abcdef0123456789abcdef
 failures=0
@@ -36,6 +37,7 @@ fresh() {
   rm -rf "$work/srv" && mkdir -p "$work/srv"
   export KINETYPE_DIR="$work/srv"
   : > "$LOG"
+  : > "$PWD_LOG"
 }
 
 fail() {
@@ -45,12 +47,12 @@ fail() {
 
 run_ssh() {
   code=0
-  printf '%s' "${2:-token}" | SSH_ORIGINAL_COMMAND="$1" bash "$script" > "$work/out" 2>&1 || code=$?
+  (cd "$work/other" && printf '%s' "${2:-token}" | SSH_ORIGINAL_COMMAND="$1" bash "$script") > "$work/out" 2>&1 || code=$?
 }
 
 run_on_server() {
   code=0
-  bash "$script" "$@" > "$work/out" 2>&1 || code=$?
+  (cd "$work/other" && bash "$script" "$@") > "$work/out" 2>&1 || code=$?
 }
 
 refused() {
@@ -98,6 +100,7 @@ else
   [[ "$(cat "$KINETYPE_DIR/current")" == "$sha" ]] || fail "current should be the new commit"
   grep -qx "KINETYPE_TAG=$sha" "$KINETYPE_DIR/.env" || fail ".env should name the new commit"
   [[ -f "$KINETYPE_DIR/compose.yml" ]] || fail "compose.yml should be copied out of the image"
+  if [[ ! -s "$PWD_LOG" ]] || grep -vxFq "$KINETYPE_DIR" "$PWD_LOG"; then fail "deploy ran docker outside $KINETYPE_DIR"; fi
   if grep -q secret-token "$LOG" "$work/out"; then fail "the registry token was printed or passed as an argument"; fi
   if [[ -n "$(ls -A "$TMPDIR")" ]]; then fail "the registry login was left on the server"; fi
   ((failures > before)) || echo "ok   deploys a commit"
@@ -159,6 +162,7 @@ elif [[ "$(cat "$KINETYPE_DIR/current")" != "$old" || "$(cat "$KINETYPE_DIR/prev
   fail "a rollback should swap current and previous"
 elif ! grep -qx "KINETYPE_TAG=$old" "$KINETYPE_DIR/.env"; then fail "a rollback should select the previous commit"
 elif grep -q kinetype-migrate "$LOG"; then fail "a rollback should not migrate"
+elif [[ ! -s "$PWD_LOG" ]] || grep -vxFq "$KINETYPE_DIR" "$PWD_LOG"; then fail "a rollback should run docker in $KINETYPE_DIR"
 else echo "ok   rolls back"; fi
 
 ready_to_roll_back

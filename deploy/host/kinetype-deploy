@@ -48,6 +48,8 @@ case "$action" in
   *) refuse "unknown command" ;;
 esac
 
+cd "$KINETYPE_DIR"
+
 compose() { "$DOCKER" compose --project-directory "$KINETYPE_DIR" -f "$KINETYPE_DIR/compose.yml" "$@"; }
 
 select_version() {
