@@ -35,6 +35,12 @@ def register(
             detail="A valid invite code is required",
         )
 
+    if request.app.state.public and not credentials.consent:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Agree to the stored data to create an account",
+        )
+
     try:
         user = service.register_user(db, credentials.username, credentials.password)
     except service.UsernameTakenError as error:
@@ -74,6 +80,7 @@ def read_session(request: Request, db: DbSessionDep) -> SessionView:
             username=None,
             enrolled=False,
             registration_requires_invite=bool(request.app.state.invite_code),
+            public=request.app.state.public,
         )
 
     return SessionView(
@@ -81,4 +88,5 @@ def read_session(request: Request, db: DbSessionDep) -> SessionView:
         username=user.username,
         enrolled=service.is_enrolled(user),
         registration_requires_invite=bool(request.app.state.invite_code),
+        public=request.app.state.public,
     )
