@@ -1,3 +1,4 @@
+import pytest
 from conftest import (
     RHYTHM_MS,
     enroll_one,
@@ -5,8 +6,6 @@ from conftest import (
     register_and_login,
     submission_for,
 )
-from sqlalchemy import text
-from sqlmodel import Session
 
 from kinetype.modules.keystrokes.verifier import ADAPTIVE_WINDOW_SIZE
 
@@ -145,9 +144,20 @@ def test_checks_from_a_previous_profile_are_left_out(client):
 
 def test_check_without_its_sample_is_left_out(client):
     enroll_and_check_twice(client)
-    with Session(client.app.state.engine) as db:
-        db.exec(text("DELETE FROM samples WHERE id = (SELECT MIN(sample_id) FROM attempts)"))
-        db.commit()
+    engine = client.app.state.engine
+    if engine.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL constraints prevent intentionally orphaned samples")
+
+    connection = engine.raw_connection()
+    try:
+        connection.execute("PRAGMA foreign_keys=OFF")
+        connection.commit()
+        connection.execute("DELETE FROM samples WHERE id = (SELECT MIN(sample_id) FROM attempts)")
+        connection.commit()
+    finally:
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.commit()
+        connection.close()
 
     result = replay(client)
 
