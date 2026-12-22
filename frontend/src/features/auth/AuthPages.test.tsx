@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { jsonResponse } from '../../test/stubApi'
 import { RegisterPage } from './RegisterPage'
 import { SignInPage } from './SignInPage'
 
@@ -12,10 +13,6 @@ const anonymousSession: SessionView = {
   username: null,
   enrolled: false,
   registration_requires_invite: false,
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
 }
 
 function sessionRequests(fetchMock: ReturnType<typeof renderAuth>) {

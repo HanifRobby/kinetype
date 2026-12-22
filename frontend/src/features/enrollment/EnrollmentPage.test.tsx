@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { typeSentence, typingInput } from '../../test/pageHelpers'
+import { jsonResponse } from '../../test/stubApi'
 import { EnrollmentPage } from './EnrollmentPage'
 
 const passwordSession: SessionView = {
@@ -17,10 +19,6 @@ const verifiedSession: SessionView = {
   username: 'ana',
   enrolled: true,
   registration_requires_invite: false,
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
 }
 
 function step(text: string | null, completed: number) {
@@ -69,18 +67,6 @@ function renderEnrollment({ steps, submits = [] }: Responses) {
   )
 
   return fetchMock
-}
-
-function typeSentence(input: HTMLElement, text: string) {
-  for (const [index, character] of [...text].entries()) {
-    fireEvent.keyDown(input, { code: 'KeyA', key: character })
-    fireEvent.change(input, { target: { value: text.slice(0, index + 1) } })
-    fireEvent.keyUp(input, { code: 'KeyA', key: character })
-  }
-}
-
-async function typingInput() {
-  return screen.findByLabelText('Type the sentence shown')
 }
 
 describe('EnrollmentPage', () => {

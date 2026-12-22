@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, SessionView, SomeoneElseOutcome } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { LocationProbe, typeSentence } from '../../test/pageHelpers'
+import { jsonResponse } from '../../test/stubApi'
 import { SomeoneElsePage } from './SomeoneElsePage'
 
 const verifiedSession: SessionView = {
@@ -25,26 +27,12 @@ const result: AttemptResult = {
   pairs: [],
 }
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
-}
-
 function sentence(text: string) {
   return { sentence_id: 4, text, max_typos: 5 }
 }
 
 function outcome(status: SomeoneElseOutcome['status'], attempt: AttemptResult | null) {
   return { status, result: attempt }
-}
-
-function LocationProbe() {
-  const location = useLocation()
-  return (
-    <>
-      <p>Now at {location.pathname}</p>
-      <p>State {JSON.stringify(location.state)}</p>
-    </>
-  )
 }
 
 function renderPage(sentences: Response[], submits: Response[] = []) {
@@ -73,14 +61,6 @@ function renderPage(sentences: Response[], submits: Response[] = []) {
   )
 
   return fetchMock
-}
-
-function typeSentence(input: HTMLElement, text: string) {
-  for (const [index, character] of [...text].entries()) {
-    fireEvent.keyDown(input, { code: 'KeyA', key: character })
-    fireEvent.change(input, { target: { value: text.slice(0, index + 1) } })
-    fireEvent.keyUp(input, { code: 'KeyA', key: character })
-  }
 }
 
 function score() {

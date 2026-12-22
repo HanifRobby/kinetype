@@ -11,6 +11,7 @@ import type {
   SampleSummary,
 } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { jsonResponse } from '../../test/stubApi'
 import { ProfilePage } from './ProfilePage'
 
 const dayMs = 24 * 60 * 60 * 1000
@@ -102,10 +103,6 @@ const defaultAdaptive: AdaptiveProfileState = {
   current_threshold: 0.712,
   profile_pairs: 312,
   changes: [],
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
 }
 
 type Setup = {

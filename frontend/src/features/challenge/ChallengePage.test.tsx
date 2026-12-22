@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, ChallengeOutcome, SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { LocationProbe, typeSentence, typingInput } from '../../test/pageHelpers'
+import { jsonResponse } from '../../test/stubApi'
 import { RequireStage } from '../../app/RequireStage'
 import { ChallengePage } from './ChallengePage'
 
@@ -38,10 +40,6 @@ const result: AttemptResult = {
   pairs: [],
 }
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
-}
-
 function sentence(text: string, attemptsLeft = 3, waitSeconds = 0) {
   return {
     sentence_id: 1,
@@ -66,16 +64,6 @@ function outcome(
     attempt_id: attemptId,
     result: attempt,
   }
-}
-
-function LocationProbe() {
-  const location = useLocation()
-  return (
-    <>
-      <p>Now at {location.pathname}</p>
-      <p>State {JSON.stringify(location.state)}</p>
-    </>
-  )
 }
 
 type Responses = {
@@ -121,18 +109,6 @@ function renderChallenge({
   )
 
   return fetchMock
-}
-
-function typeSentence(input: HTMLElement, text: string) {
-  for (const [index, character] of [...text].entries()) {
-    fireEvent.keyDown(input, { code: 'KeyA', key: character })
-    fireEvent.change(input, { target: { value: text.slice(0, index + 1) } })
-    fireEvent.keyUp(input, { code: 'KeyA', key: character })
-  }
-}
-
-async function typingInput() {
-  return screen.findByLabelText('Type the sentence shown')
 }
 
 function verify() {

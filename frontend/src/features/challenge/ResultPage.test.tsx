@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttemptResult, SessionView } from '../../shared/api/types'
 import { SessionProvider } from '../../shared/session/SessionProvider'
+import { jsonResponse } from '../../test/stubApi'
 import { ResultPage } from './ResultPage'
 
 const passwordSession: SessionView = {
@@ -71,10 +72,6 @@ const rejected: AttemptResult = {
   shared_pairs: 36,
   pairs_within_range: 14,
   pace_ratio: 1.35,
-}
-
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
 }
 
 function PathProbe() {
