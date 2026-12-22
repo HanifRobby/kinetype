@@ -459,3 +459,17 @@ def test_stored_timings_with_many_unscored_keys_are_refused(client):
     detail = refused_check(client, first, submission["events"] + shifts)
 
     assert detail == "These key timings were already sent."
+
+
+def test_refused_key_presses_do_not_use_a_try(client):
+    enroll_and_login_again(client)
+    typed, _ = max(stored_events(client, "enroll"), key=lambda sample: len(sample[0]))
+    challenge = challenge_not_covered_by(client, typed)
+    submission = {
+        "sentence_id": challenge["sentence_id"],
+        "typed_text": challenge["text"],
+        "events": typed_events_for(typed, RHYTHM_MS, 999),
+    }
+
+    assert client.post("/api/challenge", json=submission).status_code == 422
+    assert client.get("/api/challenge").json()["attempts_left"] == check_limits_service.MAX_TRIES

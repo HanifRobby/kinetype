@@ -88,12 +88,12 @@ def check_attempt(
     if count_typos(submission.typed_text, sentence.text) > max_typos:
         return "too_many_typos", None
 
-    if count_try:
-        check_limits_service.start_try(db, user_id)
-
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
     if scored.score is None:
+        if count_try:
+            check_limits_service.start_try(db, user_id)
+
         return "not_enough_data", None
 
     scored_pairs = {
@@ -101,6 +101,9 @@ def check_attempt(
     }
     validate_scored_pairs(submission.events, submission.typed_text, max_typos, scored_pairs)
     samples_service.refuse_stored_timings(db, user_id, scored_pairs)
+    if count_try:
+        check_limits_service.start_try(db, user_id)
+
     sample = samples_service.save_sample(
         db, user_id, sentence.id, "challenge", submission.typed_text, submission.events, created_at
     )
