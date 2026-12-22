@@ -10,7 +10,9 @@ PLACEHOLDER_KEYS = {"change-me", "ci-only-not-secret", "test", "migration-test"}
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="KINETYPE_", env_file=".env")
+    model_config = SettingsConfigDict(
+        env_prefix="KINETYPE_", env_file=".env", hide_input_in_errors=True
+    )
 
     secret_key: str = Field(min_length=1)
     database_url: str = "sqlite:///./kinetype.db"

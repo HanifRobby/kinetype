@@ -41,3 +41,12 @@ def test_public_mode_refuses_a_short_or_placeholder_key(secret_key):
 
 def test_public_mode_accepts_a_long_own_key():
     assert Settings(secret_key=PUBLIC_KEY, public=True).public is True
+
+
+def test_refused_settings_do_not_show_their_values():
+    with pytest.raises(ValidationError) as error:
+        Settings(secret_key="short-key", database_url="postgresql://ana:pw@db/app", public=True)
+
+    assert "KINETYPE_SECRET_KEY" in str(error.value)
+    assert "short-key" not in str(error.value)
+    assert "db/app" not in str(error.value)
