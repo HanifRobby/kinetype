@@ -50,7 +50,7 @@ export function ChangePasswordPage() {
     <PageShell headerMode="app">
       <PageHeading
         title="Change your password"
-        intro="This signs you out on your other devices. There is no password recovery, so keep the new password in a safe place."
+        intro="This signs you out on your other devices. You cannot recover a forgotten password on this site, so keep the new one in a safe place."
       />
 
       <Card>

@@ -59,6 +59,23 @@ uv run kinetype-seed
 
 Sign in as `demo` with password `demo-typing`. The command stops if the user exists. Run `uv run kinetype-seed --reset` to replace the demo user. Other users stay untouched.
 
+### Reset a password
+
+Set a new random password for a user who forgot theirs and end all of their sessions:
+
+```bash
+cd backend
+uv run kinetype-reset-password <username>
+```
+
+On the server:
+
+```bash
+sudo docker exec kinetype-kinetype-1 kinetype-reset-password <username>
+```
+
+The command shows the new password one time; give it to the person in a private message.
+
 ### Your data
 
 In Settings, "Download data" saves your enrollment samples and checks with raw key events, scores, decisions, tags and the verifier settings (JSON). "Download summary" saves one row per check (CSV). Both files hold all your checks. The server runs one download or lab replay at a time. Tag checks in the check details on the profile page (for example `tired` or `laptop-keyboard`) to compare conditions.

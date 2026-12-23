@@ -2,6 +2,7 @@ import os
 import random
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,7 +15,7 @@ from kinetype.app import create_app
 from kinetype.database import build_engine
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
-from kinetype.settings import Settings
+from kinetype.settings import Settings, get_settings
 
 RHYTHM_MS = 150.0
 PASSWORD = "correct horse"
@@ -44,6 +45,18 @@ def database_url() -> str:
 
     engine.dispose()
     return database_url
+
+
+@pytest.fixture
+def command_database_url(
+    database_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[str]:
+    url = database_url if database_url != "sqlite://" else f"sqlite:///{tmp_path / 'command.db'}"
+    monkeypatch.setenv("KINETYPE_SECRET_KEY", "test")
+    monkeypatch.setenv("KINETYPE_DATABASE_URL", url)
+    get_settings.cache_clear()
+    yield url
+    get_settings.cache_clear()
 
 
 @pytest.fixture
