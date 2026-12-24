@@ -43,7 +43,7 @@ uv run pytest -q
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
-Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. The sign-up page links to what is stored, and the server refuses a sign-up without consent. The time and version of the agreement are stored. An account without the current version is asked once after the password, and nothing new is stored until it agrees. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
+Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. The sign-up page links to what is stored, and the server refuses a sign-up without consent. The time and version of the agreement are stored. An account without the current version is asked once after the password, and no new typing data is stored until it agrees. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
 
 ### Existing SQLite database without migrations
 
