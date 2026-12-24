@@ -7,6 +7,7 @@ const routeTitles: Array<{ path: string; title: string | null }> = [
   { path: '/sign-in', title: 'Sign in' },
   { path: '/register', title: 'Create your account' },
   { path: '/privacy', title: 'How your data is used' },
+  { path: '/consent', title: 'Agree to the stored data' },
   { path: '/enroll', title: 'Build your typing profile' },
   { path: '/challenge', title: "Confirm it's you" },
   { path: '/result/:attemptId', title: 'Check result' },

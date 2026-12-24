@@ -211,4 +211,19 @@ def profile_window[T](
     learned: list[T],
     window_size: int = ADAPTIVE_WINDOW_SIZE,
 ) -> list[T]:
-    return [*enrollment, *learned][-window_size:]
+    room = max(window_size - len(enrollment), 0)
+    return [*enrollment, *learned[max(len(learned) - room, 0) :]]
+
+
+def learning_scores(
+    enrollment: list[Sample],
+    learned: list[Sample],
+    settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS,
+) -> list[float | None]:
+    return max(
+        (
+            leave_one_out_scores(samples, settings)
+            for samples in (profile_window(enrollment, learned), enrollment)
+        ),
+        key=lambda scores: threshold_from(scores, settings),
+    )

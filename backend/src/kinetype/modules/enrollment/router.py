@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.enrollment import service
 from kinetype.modules.enrollment.schemas import EnrollmentProgress, EnrollmentStep, TypingSubmission
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.events import InvalidEventsError
+from kinetype.web_errors import require_consent
 from kinetype.web_session import (
     PasswordUserIdDep,
     VerifiedUserIdDep,
@@ -20,7 +21,7 @@ def read_next_step(user_id: PasswordUserIdDep, db: DbSessionDep) -> EnrollmentSt
     return service.next_step(db, user_id)
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(require_consent)])
 def submit_sample(
     submission: TypingSubmission, request: Request, user_id: PasswordUserIdDep, db: DbSessionDep
 ) -> EnrollmentProgress:

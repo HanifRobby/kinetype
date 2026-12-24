@@ -1,49 +1,33 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 
 from kinetype.database import DbSessionDep
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.challenge.schemas import IssuedSentence
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.someone_else.schemas import SomeoneElseOutcome
-from kinetype.web_errors import require_daily_checks_left, typing_check_errors
-from kinetype.web_session import (
-    SOMEONE_ELSE_SENTENCE_KEY,
-    VerifiedUserIdDep,
-    forget_challenge_sentence,
-    issued_challenge_sentence,
-    remember_challenge_sentence,
-)
+from kinetype.web_errors import require_consent, require_daily_checks_left, typing_check_errors
+from kinetype.web_session import VerifiedUserIdDep
 
 router = APIRouter(
     prefix="/api/someone-else",
     tags=["someone-else"],
-    dependencies=[Depends(require_daily_checks_left)],
+    dependencies=[Depends(require_consent), Depends(require_daily_checks_left)],
 )
 
 
 @router.get("")
-def read_sentence(request: Request, user_id: VerifiedUserIdDep, db: DbSessionDep) -> IssuedSentence:
+def read_sentence(user_id: VerifiedUserIdDep, db: DbSessionDep) -> IssuedSentence:
     with typing_check_errors():
-        sentence = challenge_service.issue_sentence(db, user_id)
-
-    remember_challenge_sentence(request, sentence.sentence_id, SOMEONE_ELSE_SENTENCE_KEY)
-    return sentence
+        return challenge_service.issue_sentence(db, user_id, "someone_else")
 
 
 @router.post("")
 def submit_attempt(
-    submission: TypingSubmission, request: Request, user_id: VerifiedUserIdDep, db: DbSessionDep
+    submission: TypingSubmission, user_id: VerifiedUserIdDep, db: DbSessionDep
 ) -> SomeoneElseOutcome:
     with typing_check_errors():
         verdict, result = challenge_service.check_attempt(
-            db,
-            user_id,
-            submission,
-            issued_challenge_sentence(request, SOMEONE_ELSE_SENTENCE_KEY),
-            label="someone_else",
+            db, user_id, submission, label="someone_else"
         )
-
-    if verdict != "too_many_typos":
-        forget_challenge_sentence(request, SOMEONE_ELSE_SENTENCE_KEY)
 
     return SomeoneElseOutcome(status=verdict, result=result)

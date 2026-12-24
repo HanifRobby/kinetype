@@ -14,8 +14,6 @@ STAGE_KEY = "stage"
 USER_ID_KEY = "user_id"
 SESSION_VERSION_KEY = "session_version"
 USER_CREATED_KEY = "user_created_at"
-CHALLENGE_SENTENCE_KEY = "challenge_sentence_id"
-SOMEONE_ELSE_SENTENCE_KEY = "someone_else_sentence_id"
 
 
 class SessionStage(StrEnum):
@@ -76,20 +74,6 @@ def sign_out(request: Request, db: Session) -> None:
         identity_service.next_session_version(db, user.id)
 
     clear_session(request)
-
-
-def remember_challenge_sentence(
-    request: Request, sentence_id: int, key: str = CHALLENGE_SENTENCE_KEY
-) -> None:
-    request.session[key] = sentence_id
-
-
-def forget_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KEY) -> None:
-    request.session.pop(key, None)
-
-
-def issued_challenge_sentence(request: Request, key: str = CHALLENGE_SENTENCE_KEY) -> int | None:
-    return request.session.get(key)
 
 
 def not_authenticated() -> HTTPException:

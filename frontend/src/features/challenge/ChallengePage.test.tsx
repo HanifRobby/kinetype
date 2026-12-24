@@ -149,6 +149,21 @@ describe('ChallengePage', () => {
     expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
   })
 
+  it('says that the sentence expired and shows a new one', async () => {
+    const expired = 'The sentence expired. Type this new one.'
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat')), jsonResponse(sentence('a dog'))],
+      submits: [jsonResponse({ detail: expired }, 410)],
+    })
+    typeSentence(await typingInput(), 'the cat')
+
+    verify()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(expired)
+    typeSentence(await typingInput(), 'a dog')
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled()
+  })
+
   it('rejected without details goes to the result with the attempt id', async () => {
     renderChallenge({
       sentences: [jsonResponse(sentence('the cat'))],

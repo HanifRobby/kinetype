@@ -12,6 +12,7 @@ import { TextField } from '../../shared/ui/TextField'
 import { passwordRule, repeatPasswordRule, useFormFields } from '../../shared/ui/useFormFields'
 import { register } from './authApi'
 import { AuthPanel } from './AuthPanel'
+import { PRIVACY_VERSION } from './privacyVersion'
 import styles from './RegisterPage.module.css'
 
 const usernamePattern = /^[a-z0-9_]{3,32}$/
@@ -50,7 +51,7 @@ export function RegisterPage() {
         username: form.values.username,
         password: form.values.password,
         invite_code: session.registration_requires_invite ? form.values.inviteCode : undefined,
-        consent: session.public ? consent : undefined,
+        consent_version: session.public ? PRIVACY_VERSION : undefined,
       })
       await refresh()
     } catch (error) {

@@ -90,12 +90,13 @@ def enroll(db: Session, user_id: int, started_at: datetime, rng: random.Random) 
 
 def attempt_days(db: Session, user_id: int, now: datetime, rng: random.Random) -> None:
     for days_ago, typist in ATTEMPT_PLAN:
-        challenge = challenge_service.issue_sentence(db, user_id, rng)
+        challenge = challenge_service.issue_sentence(
+            db, user_id, "check" if typist == OWNER else "someone_else", rng
+        )
         challenge_service.check_attempt(
             db,
             user_id,
             typed_submission(challenge.sentence_id, challenge.text, typist, rng),
-            challenge.sentence_id,
             created_at=now - timedelta(days=days_ago, minutes=rng.randint(0, 240)),
             label=LABELS[typist],
         )

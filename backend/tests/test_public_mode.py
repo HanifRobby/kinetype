@@ -9,9 +9,12 @@ from kinetype.app import create_app
 from kinetype.database import utc_now
 from kinetype.modules.challenge.models import Attempt
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.identity.consent import CONSENT_VERSION
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.modules.samples.models import Sample
 from kinetype.settings import Settings
+
+OUTDATED_CONSENT = "Reload the page, read the new text about your data, then agree."
 
 
 def enroll_and_sign_in_again(client: TestClient, username: str = "nadia") -> None:
@@ -21,7 +24,7 @@ def enroll_and_sign_in_again(client: TestClient, username: str = "nadia") -> Non
             "username": username,
             "password": PASSWORD,
             "invite_code": "friends-only",
-            "consent": True,
+            "consent_version": CONSENT_VERSION,
         },
     )
     assert registration.status_code == 201
@@ -52,14 +55,14 @@ def test_session_cookie_is_secure_even_when_the_server_sees_http(public_client):
             "username": "nadia",
             "password": PASSWORD,
             "invite_code": "friends-only",
-            "consent": True,
+            "consent_version": CONSENT_VERSION,
         },
     )
 
     assert "secure" in response.headers["set-cookie"].lower()
 
 
-@pytest.mark.parametrize("consent", [{}, {"consent": False}])
+@pytest.mark.parametrize("consent", [{}, {"consent": True}, {"consent_version": "2020-01-01"}])
 def test_sign_up_without_consent_is_refused_before_any_hash(public_client, monkeypatch, consent):
     def refuse_hash(password: str) -> str:
         raise AssertionError("no hash before consent")
@@ -77,7 +80,7 @@ def test_sign_up_without_consent_is_refused_before_any_hash(public_client, monke
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "Agree to the stored data to create an account"}
+    assert response.json() == {"detail": OUTDATED_CONSENT}
 
 
 def test_sign_up_with_a_wrong_invite_is_refused_before_the_consent_check(public_client):
@@ -146,6 +149,7 @@ PASSWORD_SESSION_ROUTES = {
     ("GET", "/api/challenge"),
     ("POST", "/api/challenge"),
     ("POST", "/api/account/delete"),
+    ("POST", "/api/consent"),
 }
 
 

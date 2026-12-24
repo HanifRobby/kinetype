@@ -26,8 +26,11 @@ describe('PrivacyPage', () => {
     ).toBeInTheDocument()
 
     const list = screen.getByRole('list')
-    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
     expect(screen.getByText('Your username and a hash of your password')).toBeInTheDocument()
+    expect(
+      screen.getByText('The time you agreed to this text, and its version'),
+    ).toBeInTheDocument()
     expect(screen.getByText(/not used for research and not shared/)).toBeInTheDocument()
     expect(screen.getByText('The person who runs this server.')).toBeInTheDocument()
     expect(

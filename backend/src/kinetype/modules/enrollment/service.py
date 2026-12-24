@@ -107,5 +107,6 @@ def reset_enrollment(db: Session, user_id: int, delete_history: bool) -> None:
     else:
         adaptive_service.clear_learned(db, user_id)
         samples_service.delete_enrollment_samples(db, user_id)
+        sentences_service.forget_issued(db, user_id)
 
     identity_service.clear_enrollment(db, user_id)

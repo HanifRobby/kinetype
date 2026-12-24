@@ -15,7 +15,11 @@ class Credentials(BaseModel):
 
 class RegistrationCredentials(Credentials):
     invite_code: str | None = Field(default=None, max_length=INVITE_CODE_MAX_LENGTH)
-    consent: bool = False
+    consent_version: str | None = Field(default=None, max_length=32)
+
+
+class ConsentAgreement(BaseModel):
+    consent_version: str = Field(max_length=32)
 
 
 class SessionView(BaseModel):
@@ -24,6 +28,7 @@ class SessionView(BaseModel):
     enrolled: bool
     registration_requires_invite: bool
     public: bool
+    consent_required: bool
 
 
 class LoginResult(BaseModel):

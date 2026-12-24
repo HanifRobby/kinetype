@@ -135,7 +135,7 @@ describe('SettingsPage', () => {
     ).toBeInTheDocument()
     expect(
       within(profile).getByText(
-        'Your profile follows your latest 15 samples. If someone else is verified by mistake, their typing changes it too.',
+        'Your profile keeps your first sentences and your latest 10 checks. If someone else is verified by mistake, their typing changes it too.',
       ),
     ).toBeInTheDocument()
     expect(within(profile).getByText('Learned checks')).toBeInTheDocument()
@@ -281,7 +281,7 @@ describe('SettingsPage', () => {
 
     resolvePatch(jsonResponse({ ...defaultAdaptive, learn_from_verified: true, window_size: 20 }))
 
-    expect(await screen.findByText(/latest 20 samples/)).toBeInTheDocument()
+    expect(await screen.findByText(/latest 15 checks/)).toBeInTheDocument()
     expect(checkbox).toBeChecked()
     expect(checkbox).toBeEnabled()
   })

@@ -72,6 +72,8 @@ def account_fields(db: Session, user_id: int) -> dict[str, Any]:
             "username": user.username,
             "created_at": user.created_at,
             "threshold": user.threshold,
+            "consented_at": user.consented_at,
+            "consent_version": user.consent_version,
         },
         "verifier_settings": asdict(DEFAULT_VERIFIER_SETTINGS)
         | {"features": sorted(DEFAULT_VERIFIER_SETTINGS.features), "threshold": user.threshold},

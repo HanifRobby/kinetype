@@ -5,6 +5,8 @@ from argon2.exceptions import VerificationError
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select, update
 
+from kinetype.database import utc_now
+from kinetype.modules.identity.consent import CONSENT_VERSION
 from kinetype.modules.identity.models import User
 
 password_hasher = PasswordHasher()
@@ -18,6 +20,10 @@ class UsernameTakenError(Exception):
 
 
 class SessionEndedError(Exception):
+    pass
+
+
+class OutdatedConsentError(Exception):
     pass
 
 
@@ -37,8 +43,33 @@ def password_matches(password_hash: str, password: str) -> bool:
 UNKNOWN_USER_HASH = hash_password("unknown-user-placeholder")
 
 
-def register_user(db: Session, username: str, password: str) -> User:
+def require_current_text(consent_version: str | None) -> None:
+    if consent_version != CONSENT_VERSION:
+        raise OutdatedConsentError
+
+
+def has_current_consent(user: User) -> bool:
+    return user.consent_version == CONSENT_VERSION
+
+
+def mark_consent(user: User) -> None:
+    user.consented_at = utc_now()
+    user.consent_version = CONSENT_VERSION
+
+
+def record_consent(db: Session, user_id: int, consent_version: str) -> None:
+    require_current_text(consent_version)
+    user = lock_user(db, user_id)
+    mark_consent(user)
+    db.add(user)
+    db.commit()
+
+
+def register_user(db: Session, username: str, password: str, agreed: bool = False) -> User:
     user = User(username=username, password_hash=hash_password(password))
+    if agreed:
+        mark_consent(user)
+
     db.add(user)
     try:
         db.commit()

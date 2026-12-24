@@ -20,7 +20,11 @@ from kinetype.modules.challenge.schemas import (
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.enrollment.schemas import TypingSubmission
 from kinetype.modules.identity import service as identity_service
-from kinetype.modules.keystrokes.events import validate_events, validate_scored_pairs
+from kinetype.modules.keystrokes.events import (
+    InvalidEventsError,
+    validate_events,
+    validate_scored_pairs,
+)
 from kinetype.modules.keystrokes.features import extract_digraphs
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, count_typos, max_typos_for
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS, score_attempt
@@ -30,13 +34,13 @@ from kinetype.modules.sentences import service as sentences_service
 HISTORY_LIMIT = 2000
 DAILY_CHECKS = 500
 DAILY_WINDOW = timedelta(hours=24)
+PURPOSES: dict[AttemptLabel, sentences_service.SentencePurpose] = {
+    "owner": "check",
+    "someone_else": "someone_else",
+}
 
 
 class NotEnrolledError(Exception):
-    pass
-
-
-class SentenceNotIssuedError(Exception):
     pass
 
 
@@ -70,10 +74,16 @@ def require_threshold(db: Session, user_id: int) -> float:
     return user.threshold
 
 
-def issue_sentence(db: Session, user_id: int, rng: random.Random | None = None) -> IssuedSentence:
+def issue_sentence(
+    db: Session,
+    user_id: int,
+    purpose: sentences_service.SentencePurpose,
+    rng: random.Random | None = None,
+) -> IssuedSentence:
     require_threshold(db, user_id)
     enrollment_ids = samples_service.sentence_ids_used(db, user_id, "enroll")
-    sentence = sentences_service.pick_sentence(db, excluded_ids=enrollment_ids, rng=rng)
+    identity_service.lock_user(db, user_id)
+    sentence = sentences_service.present_sentence(db, user_id, purpose, enrollment_ids, rng)
     return IssuedSentence(
         sentence_id=sentence.id,
         text=sentence.text,
@@ -85,17 +95,23 @@ def issue_challenge(
     db: Session, user_id: int, tries: check_limits_service.TryState
 ) -> ChallengeSentence:
     return ChallengeSentence(
-        **issue_sentence(db, user_id).model_dump(),
+        **issue_sentence(db, user_id, "check").model_dump(),
         attempts_left=tries.attempts_left,
         wait_seconds=tries.wait_seconds,
     )
+
+
+def use_up_sentence(
+    db: Session, user_id: int, purpose: sentences_service.SentencePurpose, sentence_id: int
+) -> None:
+    identity_service.lock_user(db, user_id)
+    sentences_service.use_up(db, user_id, purpose, sentence_id)
 
 
 def check_attempt(
     db: Session,
     user_id: int,
     submission: TypingSubmission,
-    issued_sentence_id: int | None,
     created_at: datetime | None = None,
     label: AttemptLabel = "owner",
     count_try: bool = False,
@@ -104,13 +120,8 @@ def check_attempt(
     if count_try:
         check_limits_service.refuse_during_wait(db, user_id)
 
-    if issued_sentence_id is None or submission.sentence_id != issued_sentence_id:
-        raise SentenceNotIssuedError
-
-    sentence = sentences_service.get_sentence(db, issued_sentence_id)
-    if sentence is None:
-        raise SentenceNotIssuedError
-
+    purpose = PURPOSES[label]
+    sentence = sentences_service.issued_sentence(db, user_id, purpose, submission.sentence_id)
     validate_events(submission.events, submission.typed_text, sentence.text)
     max_typos = max_typos_for(sentence.text, TYPO_RATIO)
     if count_typos(submission.typed_text, sentence.text) > max_typos:
@@ -119,6 +130,7 @@ def check_attempt(
     digraphs = extract_digraphs(submission.events, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
     scored = score_attempt(digraphs, adaptive_service.active_profile(db, user_id))
     if scored.score is None:
+        use_up_sentence(db, user_id, purpose, sentence.id)
         if count_try:
             check_limits_service.start_try(db, user_id)
 
@@ -127,8 +139,14 @@ def check_attempt(
     scored_pairs = {
         comparison.pair_code: digraphs[comparison.pair_code] for comparison in scored.comparisons
     }
-    validate_scored_pairs(submission.events, submission.typed_text, max_typos, scored_pairs)
-    samples_service.refuse_stored_timings(db, user_id, scored_pairs)
+    try:
+        validate_scored_pairs(submission.events, submission.typed_text, max_typos, scored_pairs)
+        samples_service.refuse_stored_timings(db, user_id, scored_pairs)
+    except InvalidEventsError:
+        sentences_service.issued_sentence(db, user_id, purpose, sentence.id)
+        raise
+
+    use_up_sentence(db, user_id, purpose, sentence.id)
     if count_try:
         check_limits_service.start_try(db, user_id)
 

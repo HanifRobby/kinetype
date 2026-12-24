@@ -2,6 +2,7 @@ import os
 import random
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,9 @@ from typing_factory import typed_events_for
 from kinetype.app import create_app
 from kinetype.database import build_engine
 from kinetype.modules.identity import service as identity_service
+from kinetype.modules.identity.consent import CONSENT_VERSION
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
+from kinetype.modules.sentences import service as sentences_service
 from kinetype.settings import Settings, get_settings
 
 RHYTHM_MS = 150.0
@@ -89,7 +92,7 @@ def register_and_login(
             "username": username,
             "password": password,
             "invite_code": INVITE_CODE,
-            "consent": True,
+            "consent_version": CONSENT_VERSION,
         },
     )
     assert response.status_code == 201
@@ -169,6 +172,7 @@ def fill_every_user_table(client, username: str = "nadia") -> int:
     outcome = client.post("/api/challenge", json=submission_for(challenge, seed=3)).json()
     assert outcome["status"] == "verified"
     client.put(f"/api/attempts/{outcome['attempt_id']}/tags", json={"tags": ["tired"]})
+    client.get("/api/challenge")
     return user_id_of(client, username)
 
 
@@ -187,3 +191,21 @@ def wait_for_a_blocked_connection(client) -> None:
         time.sleep(0.05)
 
     pytest.fail("no connection waits for a lock")
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **duration: float) -> None:
+        self.now += timedelta(**duration)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    clock = Clock()
+    monkeypatch.setattr(sentences_service, "utc_now", clock)
+    return clock

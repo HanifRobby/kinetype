@@ -14,4 +14,6 @@ class User(SQLModel, table=True):
     threshold: float | None = None
     learn_from_verified: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
     session_version: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
+    consented_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
+    consent_version: str | None = None
     created_at: datetime = Field(default_factory=utc_now, sa_type=UtcDateTime)
