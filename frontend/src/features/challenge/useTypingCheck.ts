@@ -5,6 +5,9 @@ import { countTypos } from '../../shared/typing/countTypos'
 import { useKeystrokeCapture } from '../../shared/typing/useKeystrokeCapture'
 import { genericErrorMessage } from '../../shared/ui/messages'
 
+const notIssuedDetail = 'Sentence was not issued'
+const notIssuedMessage = 'This sentence is no longer valid. Type this new one.'
+
 type IssuedSentence = {
   sentence_id: number
   text: string
@@ -95,6 +98,12 @@ export function useTypingCheck<Sentence extends IssuedSentence>(
         restart(error.detail)
       } else if (error instanceof ApiError && error.status === 410) {
         await loadNewSentence(error.detail)
+      } else if (
+        error instanceof ApiError &&
+        error.status === 400 &&
+        error.detail === notIssuedDetail
+      ) {
+        await loadNewSentence(notIssuedMessage)
       } else if (error instanceof ApiError && error.status === 429) {
         retryLoad()
       } else {
