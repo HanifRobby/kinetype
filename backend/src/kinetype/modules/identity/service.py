@@ -60,9 +60,10 @@ def mark_consent(user: User) -> None:
 def record_consent(db: Session, user_id: int, consent_version: str) -> None:
     require_current_text(consent_version)
     user = lock_user(db, user_id)
-    mark_consent(user)
-    db.add(user)
-    db.commit()
+    if not has_current_consent(user):
+        mark_consent(user)
+        db.add(user)
+        db.commit()
 
 
 def register_user(db: Session, username: str, password: str, agreed: bool = False) -> User:

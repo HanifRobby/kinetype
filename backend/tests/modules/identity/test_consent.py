@@ -104,6 +104,15 @@ def test_an_older_agreed_version_is_asked_again(public_client):
     assert public_client.get("/api/session").json()["consent_required"] is True
 
 
+def test_agreeing_again_keeps_the_first_time(public_client):
+    register_and_login(public_client)
+    first = stored_consent(public_client)
+
+    assert agree(public_client).status_code == 204
+
+    assert stored_consent(public_client) == first
+
+
 def test_agreeing_to_an_old_text_is_refused(public_client):
     register_and_login(public_client)
     forget_consent(public_client)
