@@ -219,11 +219,10 @@ def learning_scores(
     enrollment: list[Sample],
     learned: list[Sample],
     settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS,
+    enrollment_scores: list[float | None] | None = None,
 ) -> list[float | None]:
     return max(
-        (
-            leave_one_out_scores(samples, settings)
-            for samples in (profile_window(enrollment, learned), enrollment)
-        ),
+        leave_one_out_scores(profile_window(enrollment, learned), settings),
+        enrollment_scores or leave_one_out_scores(enrollment, settings),
         key=lambda scores: threshold_from(scores, settings),
     )

@@ -20,6 +20,7 @@ from kinetype.modules.keystrokes.verifier import (
     VerifierSettings,
     build_profile,
     learning_scores,
+    leave_one_out_scores,
     profile_window,
     score_attempt,
     threshold_from,
@@ -140,12 +141,15 @@ class AdaptiveRun:
         self.attempts: dict[int, MethodAttempt] = {}
         self.enrollment = enrollment
         self.learned: list[Sample] = []
+        self.enrollment_scores = leave_one_out_scores(enrollment, settings)
         self.rebuild()
         self.initial_threshold = self.threshold
 
     def rebuild(self) -> None:
         self.profile = build_profile(profile_window(self.enrollment, self.learned))
-        self.scores = learning_scores(self.enrollment, self.learned, self.settings)
+        self.scores = learning_scores(
+            self.enrollment, self.learned, self.settings, self.enrollment_scores
+        )
         self.threshold = threshold_from(self.scores, self.settings)
 
     def add(self, attempt: ReplayableAttempt, digraphs: Sample) -> None:
