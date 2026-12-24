@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '../features/account/ChangePasswordPage'
 import { DeleteAccountPage } from '../features/account/DeleteAccountPage'
 import { RebuildProfilePage } from '../features/account/RebuildProfilePage'
+import { ConsentPage } from '../features/auth/ConsentPage'
 import { PrivacyPage } from '../features/auth/PrivacyPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { SignInPage } from '../features/auth/SignInPage'
@@ -34,6 +35,7 @@ export function AppRoutes() {
         </Route>
 
         <Route element={<RequireStage stage="password_ok" />}>
+          <Route path="/consent" element={<ConsentPage />} />
           <Route path="/enroll" element={<EnrollmentPage />} />
           <Route path="/challenge" element={<ChallengePage />} />
           <Route path="/result/:attemptId" element={<ResultPage />} />

@@ -16,6 +16,7 @@ from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.check_limits import service as check_limits_service
 from kinetype.modules.keystrokes.typos import TYPO_RATIO, max_typos_for
 from kinetype.modules.samples import service as samples_service
+from kinetype.modules.sentences import service as sentences_service
 
 USER_ID = 1
 PAUSE_MS = 1600.0
@@ -337,16 +338,24 @@ def stored_events(client, purpose: str) -> list[tuple[str, list[dict]]]:
 
 def challenge_not_covered_by(client, typed: str) -> dict:
     while True:
-        challenge = client.get("/api/challenge").json()
+        challenge = new_challenge(client)
         missing = Counter(challenge["text"]) - Counter(typed)
         allowance = max_typos_for(challenge["text"], TYPO_RATIO)
         if len(challenge["text"]) <= len(typed) and missing.total() > allowance:
             return challenge
 
 
+def new_challenge(client) -> dict:
+    with Session(client.app.state.engine) as db:
+        sentences_service.forget_issued(db, USER_ID)
+        db.commit()
+
+    return client.get("/api/challenge").json()
+
+
 def challenge_for_sentence(client, sentence_id: int) -> dict:
     while True:
-        challenge = client.get("/api/challenge").json()
+        challenge = new_challenge(client)
         if challenge["sentence_id"] == sentence_id:
             return challenge
 

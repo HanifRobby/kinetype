@@ -61,6 +61,22 @@ function score() {
 }
 
 describe('SomeoneElsePage', () => {
+  it('loads a new sentence when the sentence was not issued', async () => {
+    renderPage(
+      [jsonResponse(sentence('the cat')), jsonResponse(sentence('a dog'))],
+      [jsonResponse({ detail: 'Sentence was not issued' }, 400)],
+    )
+    typeSentence(await screen.findByLabelText('Type the sentence shown'), 'the cat')
+
+    score()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This sentence is no longer valid. Type this new one.',
+    )
+    typeSentence(screen.getByLabelText('Type the sentence shown'), 'a dog')
+    expect(screen.getByRole('button', { name: 'Score this attempt' })).toBeEnabled()
+  })
+
   it('says who types now and keeps the typing rules', async () => {
     renderPage([jsonResponse(sentence('the cat'))])
     const input = await screen.findByLabelText('Type the sentence shown')

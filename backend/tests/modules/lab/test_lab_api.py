@@ -333,7 +333,7 @@ def test_poisoning_demo_learns_chosen_someone_else_check_and_reports_drift(clien
     poison = result["poison"]
     assert poison is not None
     assert poison["poison_attempt_id"] == poison_id
-    assert poison["threshold_after"] < poison["threshold_before"]
+    assert poison["threshold_after"] >= result["adaptive"]["initial_threshold"]
     assert poison["threshold_delta"] == round(
         poison["threshold_after"] - poison["threshold_before"], 2
     )

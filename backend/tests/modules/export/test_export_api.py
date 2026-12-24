@@ -167,6 +167,8 @@ def test_json_export_keeps_its_structure_and_field_order(client):
                 "username": "nadia",
                 "created_at": user.created_at.isoformat(),
                 "threshold": user.threshold,
+                "consented_at": None,
+                "consent_version": None,
             },
             "verifier_settings": asdict(DEFAULT_VERIFIER_SETTINGS)
             | {"features": ["down_down", "hold", "up_down"], "threshold": user.threshold},

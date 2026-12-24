@@ -149,6 +149,52 @@ describe('ChallengePage', () => {
     expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
   })
 
+  it('says that the sentence expired and shows a new one', async () => {
+    const expired = 'The sentence expired. Type this new one.'
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat')), jsonResponse(sentence('a dog'))],
+      submits: [jsonResponse({ detail: expired }, 410)],
+    })
+    typeSentence(await typingInput(), 'the cat')
+
+    verify()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(expired)
+    typeSentence(await typingInput(), 'a dog')
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled()
+  })
+
+  it('loads a new sentence when the sentence was not issued', async () => {
+    renderChallenge({
+      sentences: [jsonResponse(sentence('the cat')), jsonResponse(sentence('a dog'))],
+      submits: [jsonResponse({ detail: 'Sentence was not issued' }, 400)],
+    })
+    typeSentence(await typingInput(), 'the cat')
+
+    verify()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This sentence is no longer valid. Type this new one.',
+    )
+    typeSentence(await typingInput(), 'a dog')
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled()
+  })
+
+  it('keeps the sentence after another refused request', async () => {
+    const fetchMock = renderChallenge({
+      sentences: [jsonResponse(sentence('the cat'))],
+      submits: [jsonResponse({ detail: 'There was an error parsing the body' }, 400)],
+    })
+    typeSentence(await typingInput(), 'the cat')
+
+    verify()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.')
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => !init?.method || init.method === 'GET'),
+    ).toHaveLength(2)
+  })
+
   it('rejected without details goes to the result with the attempt id', async () => {
     renderChallenge({
       sentences: [jsonResponse(sentence('the cat'))],

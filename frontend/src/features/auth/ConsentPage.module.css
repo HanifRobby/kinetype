@@ -1,0 +1,14 @@
+.dataLink {
+  align-self: flex-start;
+  text-underline-offset: 2px;
+}
+
+.srOnly {
+  composes: visuallyHidden from '../../shared/ui/VisuallyHidden.module.css';
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

@@ -13,7 +13,8 @@ The demo user signs in. A script types the sentence, shown at twice the speed.
 ![App flow: a new user creates an account and types 5 sentences. Each later sign-in asks for the password and a random sentence. A match signs you in. After three failed tries you are signed out and must wait.](docs/images/app-flow.svg)
 
 - Your profile holds how long you usually hold a key and pause before the next one. The server compares the new sentence with it and gives a score.
-- The check passes when the score reaches your threshold. The threshold comes from your own five sentences. If learning is on in Settings, passed checks update your profile and the threshold.
+- The check passes when the score reaches your threshold. The threshold comes from your own five sentences. If learning is on in Settings, passed checks update your profile and the threshold. Your five sentences always stay in the profile, and the threshold never goes below the one they give.
+- A sentence works once. A reload within 5 minutes shows the same one, and it counts until 10 minutes after it was shown first.
 - A sentence with too many typos must be typed again. This does not count as a try.
 - After the third failed try you must wait: 1 minute the first time, then 5, 15 and 60 minutes. A passed check resets this.
 
@@ -42,7 +43,7 @@ uv run pytest -q
 
 Set `KINETYPE_SECRET_KEY` in `backend/.env` to your own value. The file is git-ignored. A variable set in the environment wins over the file.
 
-Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. The sign-up page links to what is stored, and the server refuses a sign-up without consent. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
+Set `KINETYPE_PUBLIC=true` for a public deploy. The server then needs a secret key of 32 or more characters and an invite code in `KINETYPE_INVITE_CODE`, sends the session cookie only over HTTPS, turns off the API docs and refuses the demo seed. The sign-up page links to what is stored, and the server refuses a sign-up without consent. The time and version of the agreement are stored. An account without the current version is asked once after the password, and no new typing data is stored until it agrees. A session that has only passed the password step sees the verdict, the tries left and the wait, but no scores. The details are in the profile after sign-in.
 
 ### Existing SQLite database without migrations
 

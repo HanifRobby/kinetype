@@ -6,6 +6,7 @@ export type SessionView = {
   enrolled: boolean
   registration_requires_invite: boolean
   public: boolean
+  consent_required: boolean
 }
 
 export type LoginResult = {

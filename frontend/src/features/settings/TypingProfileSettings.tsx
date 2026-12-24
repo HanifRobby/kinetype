@@ -89,7 +89,7 @@ export function TypingProfileSettings({ isPublic }: TypingProfileSettingsProps) 
         <>
           <SettingsRow
             title="Learn from verified checks"
-            description={`Your profile follows your latest ${adaptive.window_size} samples. If someone else is verified by mistake, their typing changes it too.`}
+            description={`Your profile keeps your first sentences and your latest ${adaptive.window_size - adaptive.enrollment_count} checks. If someone else is verified by mistake, their typing changes it too.`}
             htmlFor={learnId}
             keepInline
             control={

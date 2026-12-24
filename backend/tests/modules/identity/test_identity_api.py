@@ -24,6 +24,7 @@ ANONYMOUS_SESSION = {
     "enrolled": False,
     "registration_requires_invite": False,
     "public": False,
+    "consent_required": False,
 }
 WRONG_CREDENTIALS = {"detail": "Wrong username or password"}
 INVALID_INVITE = {"detail": "A valid invite code is required"}
@@ -44,6 +45,7 @@ def test_register_starts_password_session_and_asks_for_enrollment(client):
         "enrolled": False,
         "registration_requires_invite": False,
         "public": False,
+        "consent_required": False,
     }
 
 

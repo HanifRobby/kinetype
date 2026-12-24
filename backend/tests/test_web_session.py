@@ -8,9 +8,7 @@ from kinetype.web_session import (
     PasswordUserIdDep,
     VerifiedUserIdDep,
     clear_session,
-    issued_challenge_sentence,
     mark_verified,
-    remember_challenge_sentence,
     session_user_id,
     start_password_session,
 )
@@ -34,11 +32,6 @@ def add_session_routes(client: TestClient) -> None:
     @app.post("/test/logout")
     def logout(request: Request) -> None:
         clear_session(request)
-
-    @app.post("/test/challenge/{sentence_id}")
-    def challenge(request: Request, sentence_id: int) -> int | None:
-        remember_challenge_sentence(request, sentence_id)
-        return issued_challenge_sentence(request)
 
     @app.get("/test/user-id")
     def user_id_route(request: Request) -> int | None:
@@ -79,13 +72,6 @@ def test_verified_session_reaches_both_routes_until_cleared(client):
     client.post("/test/logout")
 
     assert client.get("/test/password").status_code == 401
-
-
-def test_challenge_sentence_is_remembered(client):
-    add_session_routes(client)
-    client.post("/test/login")
-
-    assert client.post("/test/challenge/42").json() == 42
 
 
 def test_new_password_session_resets_previous_state(client):

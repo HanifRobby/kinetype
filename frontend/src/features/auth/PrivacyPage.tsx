@@ -20,6 +20,7 @@ export function PrivacyPage() {
             <li>The text you type</li>
             <li>Your scores, tags and profile settings</li>
             <li>The number of failed tries, and the time of each sample and check</li>
+            <li>The time you agreed to this text, and its version</li>
           </ul>
         </dd>
         {showNotes && <dd>{serverLogNote}</dd>}

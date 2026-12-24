@@ -19,7 +19,7 @@ from kinetype.modules.keystrokes.verifier import (
     Sample,
     VerifierSettings,
     build_profile,
-    compute_threshold,
+    learning_scores,
     leave_one_out_scores,
     profile_window,
     score_attempt,
@@ -139,13 +139,18 @@ class AdaptiveRun:
         self.poison_attempt_id = poison_attempt_id
         self.steps: list[AdaptiveStepReplay] = []
         self.attempts: dict[int, MethodAttempt] = {}
-        self.use_window(profile_window(enrollment, []))
+        self.enrollment = enrollment
+        self.learned: list[Sample] = []
+        self.enrollment_scores = leave_one_out_scores(enrollment, settings)
+        self.rebuild()
         self.initial_threshold = self.threshold
 
-    def use_window(self, window: list[Sample]) -> None:
-        self.window = window
-        self.profile = build_profile(window)
-        self.threshold = compute_threshold(window, self.settings)
+    def rebuild(self) -> None:
+        self.profile = build_profile(profile_window(self.enrollment, self.learned))
+        self.scores = learning_scores(
+            self.enrollment, self.learned, self.settings, self.enrollment_scores
+        )
+        self.threshold = threshold_from(self.scores, self.settings)
 
     def add(self, attempt: ReplayableAttempt, digraphs: Sample) -> None:
         is_poisoned = attempt.id == self.poison_attempt_id
@@ -162,7 +167,8 @@ class AdaptiveRun:
             and adaptive_service.may_learn_check(new_accepted is True, attempt.label)
         )
         if should_learn:
-            self.use_window(profile_window(self.window, [digraphs]))
+            self.learned.append(digraphs)
+            self.rebuild()
 
         self.steps.append(
             AdaptiveStepReplay(
@@ -179,9 +185,7 @@ class AdaptiveRun:
     def result(self) -> MethodReplay:
         return MethodReplay(
             name="median_mad",
-            threshold=threshold_for_scores(
-                leave_one_out_scores(self.window, self.settings), self.settings
-            ),
+            threshold=threshold_for_scores(self.scores, self.settings),
             attempts=list(self.attempts.values()),
             disagreements=[],
         )

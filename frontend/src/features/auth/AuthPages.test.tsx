@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../../shared/session/SessionProvider'
 import { anonymousSession } from '../../shared/session/useSession'
 import { jsonResponse } from '../../test/stubApi'
+import { PRIVACY_VERSION } from './privacyVersion'
 import { RegisterPage } from './RegisterPage'
 import { SignInPage } from './SignInPage'
 
@@ -80,6 +81,7 @@ describe('SignInPage', () => {
       enrolled: true,
       registration_requires_invite: false,
       public: false,
+      consent_required: false,
     })
 
     await fillSignInAndSubmit('ana', 'correct horse')
@@ -260,7 +262,7 @@ describe('RegisterPage', () => {
           username: 'new_user',
           password: 'long enough pw',
           invite_code: 'friends-only',
-          consent: true,
+          consent_version: PRIVACY_VERSION,
         }),
       }),
     )
@@ -381,6 +383,7 @@ describe('RegisterPage', () => {
         enrolled: false,
         registration_requires_invite: false,
         public: false,
+        consent_required: false,
       },
     )
 

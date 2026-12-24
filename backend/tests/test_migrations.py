@@ -49,7 +49,7 @@ def test_repeated_startup_keeps_the_same_migration_version_and_sentence_count() 
                 text("SELECT count(*) FROM sentences")
             ).scalar_one()
 
-        assert version == "0002_server_side_sessions"
+        assert version == "0003_consent_and_sentences"
         assert repeated_sentence_count == sentence_count
     finally:
         engine.dispose()
@@ -83,13 +83,43 @@ def test_unversioned_sqlite_database_is_unchanged_and_gives_recovery_steps(tmp_p
         engine.dispose()
 
 
-def create_first_schema_without_version(engine: Engine) -> None:
+def upgrade_to(engine: Engine, revision: str) -> None:
     config = Config()
     config.set_main_option("script_location", str(Path(migrations.__file__).parent))
     with engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "0001_initial_schema")
+        command.upgrade(config, revision)
+
+
+def create_first_schema_without_version(engine: Engine) -> None:
+    upgrade_to(engine, "0001_initial_schema")
+    with engine.begin() as connection:
         connection.execute(text("DROP TABLE alembic_version"))
+
+
+def test_existing_users_have_no_consent_after_the_upgrade(database_url: str, tmp_path) -> None:
+    url = database_url if database_url != "sqlite://" else f"sqlite:///{tmp_path / 'old.db'}"
+    engine = build_engine(url)
+    try:
+        upgrade_to(engine, "0002_server_side_sessions")
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users (username, password_hash, learn_from_verified, created_at) "
+                    "VALUES ('older', 'hash', false, CURRENT_TIMESTAMP)"
+                )
+            )
+
+        upgrade_to(engine, "head")
+
+        with engine.connect() as connection:
+            row = connection.execute(
+                text("SELECT username, consented_at, consent_version FROM users")
+            ).one()
+
+        assert tuple(row) == ("older", None, None)
+    finally:
+        engine.dispose()
 
 
 def test_database_from_the_first_schema_can_be_stamped_from_the_cli(tmp_path) -> None:
@@ -135,7 +165,7 @@ def test_database_from_the_first_schema_can_be_stamped_from_the_cli(tmp_path) ->
             ).scalar_one()
             username = connection.execute(text("SELECT username FROM users")).scalar_one()
 
-        assert version == "0002_server_side_sessions"
+        assert version == "0003_consent_and_sentences"
         assert username == "preserved"
     finally:
         engine.dispose()
@@ -162,11 +192,20 @@ def test_previous_app_version_can_still_add_and_delete_users(database_url: str) 
                 text("INSERT INTO check_limits (user_id, failed_checks) VALUES (:id, 2)"),
                 {"id": user_id},
             )
+            connection.execute(
+                text(
+                    "INSERT INTO issued_sentences (user_id, purpose, sentence_id, issued_at) "
+                    "SELECT :id, 'check', min(id), CURRENT_TIMESTAMP FROM sentences"
+                ),
+                {"id": user_id},
+            )
 
         with engine.begin() as connection:
             connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
             limits = connection.execute(text("SELECT count(*) FROM check_limits")).scalar_one()
+            issued = connection.execute(text("SELECT count(*) FROM issued_sentences")).scalar_one()
 
+        assert issued == 0
         assert version == 0
         assert limits == 0
     finally:

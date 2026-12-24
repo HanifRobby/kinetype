@@ -13,8 +13,9 @@ from kinetype.modules.keystrokes.verifier import (
     Sample,
     VerifierSettings,
     build_profile,
-    compute_threshold,
+    learning_scores,
     profile_window,
+    threshold_from,
 )
 from kinetype.modules.samples import service as samples_service
 from kinetype.modules.sentences import service as sentences_service
@@ -31,15 +32,29 @@ def learned_checks(db: Session, user_id: int) -> list[LearnedCheck]:
     return list(db.exec(query).all())
 
 
+def learned_ids_in_use(db: Session, user_id: int) -> list[int]:
+    if not identity_service.is_learning_enabled(db, user_id):
+        return []
+
+    return [row.sample_id for row in learned_checks(db, user_id)]
+
+
+def threshold_with_learned(db: Session, user_id: int, learned_ids: list[int]) -> float:
+    enrollment = samples_service.enrollment_samples(db, user_id)
+    learned = samples_service.samples_by_ids(db, user_id, learned_ids[-ADAPTIVE_WINDOW_SIZE:])
+    gap_ms = DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms
+    scores = learning_scores(
+        samples_service.digraphs_of(enrollment, gap_ms),
+        samples_service.digraphs_of(learned, gap_ms),
+    )
+    return threshold_from(scores, DEFAULT_VERIFIER_SETTINGS)
+
+
 def active_digraphs(
     db: Session, user_id: int, settings: VerifierSettings = DEFAULT_VERIFIER_SETTINGS
 ) -> list[Sample]:
     enrollment = samples_service.enrollment_samples(db, user_id)
-    learned_ids = (
-        [row.sample_id for row in learned_checks(db, user_id)][-ADAPTIVE_WINDOW_SIZE:]
-        if identity_service.is_learning_enabled(db, user_id)
-        else []
-    )
+    learned_ids = learned_ids_in_use(db, user_id)[-ADAPTIVE_WINDOW_SIZE:]
     learned = samples_service.samples_by_ids(db, user_id, learned_ids)
     window = profile_window(enrollment, learned)
     return samples_service.digraphs_of(window, settings.outlier_gap_ms)
@@ -71,13 +86,8 @@ def learn_from_attempt(
         return None
 
     threshold_before = user.threshold
-    enrollment = samples_service.enrollment_samples(db, user_id)
     learned_ids = [row.sample_id for row in learned_checks(db, user_id)]
-    learned_ids.append(sample_id)
-    learned = samples_service.samples_by_ids(db, user_id, learned_ids[-ADAPTIVE_WINDOW_SIZE:])
-    window = profile_window(enrollment, learned)
-    digraphs = samples_service.digraphs_of(window, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
-    threshold_after = compute_threshold(digraphs)
+    threshold_after = threshold_with_learned(db, user_id, [*learned_ids, sample_id])
 
     identity_service.lock_user(db, user_id)
     change = LearnedCheck(
@@ -101,11 +111,10 @@ def clear_learned(db: Session, user_id: int) -> None:
 def reset_to_enrollment(db: Session, user_id: int) -> AdaptiveProfileState:
     identity_service.lock_user(db, user_id)
     clear_learned(db, user_id)
+    sentences_service.forget_issued(db, user_id)
     db.commit()
-    enrollment = samples_service.enrollment_samples(db, user_id)
-    if enrollment:
-        digraphs = samples_service.digraphs_of(enrollment, DEFAULT_VERIFIER_SETTINGS.outlier_gap_ms)
-        identity_service.set_threshold(db, user_id, compute_threshold(digraphs))
+    if samples_service.enrollment_samples(db, user_id):
+        identity_service.set_threshold(db, user_id, threshold_with_learned(db, user_id, []))
 
     return profile_state(db, user_id)
 
@@ -113,7 +122,10 @@ def reset_to_enrollment(db: Session, user_id: int) -> AdaptiveProfileState:
 def set_learning_enabled(db: Session, user_id: int, enabled: bool) -> AdaptiveProfileState:
     identity_service.set_learning_enabled(db, user_id, enabled)
     if identity_service.get_user(db, user_id).threshold is not None:
-        identity_service.set_threshold(db, user_id, compute_threshold(active_digraphs(db, user_id)))
+        learned_ids = learned_ids_in_use(db, user_id)
+        identity_service.set_threshold(
+            db, user_id, threshold_with_learned(db, user_id, learned_ids)
+        )
 
     return profile_state(db, user_id)
 

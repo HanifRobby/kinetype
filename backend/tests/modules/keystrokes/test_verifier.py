@@ -151,7 +151,7 @@ def test_threshold_uses_lowest_leave_one_out_score() -> None:
     assert compute_threshold(samples) == round(min(scores) - 0.05, 2)
 
 
-def test_profile_window_keeps_most_recent_n_samples() -> None:
+def test_profile_window_keeps_enrollment_and_the_most_recent_learned_samples() -> None:
     enrollment = [make_sample(shifted(BASE_PAIRS, index), 0) for index in range(5)]
     learned = [make_sample(shifted(BASE_PAIRS, 10 + index), 0) for index in range(15)]
 
@@ -159,15 +159,15 @@ def test_profile_window_keeps_most_recent_n_samples() -> None:
 
     assert ADAPTIVE_WINDOW_SIZE == 15
     assert len(window) == ADAPTIVE_WINDOW_SIZE
-    assert window == learned
+    assert window == enrollment + learned[5:]
 
 
-def test_profile_window_keeps_enrollment_samples_until_window_fills() -> None:
+def test_profile_window_drops_the_oldest_learned_samples_first() -> None:
     enrollment = [make_sample(shifted(BASE_PAIRS, index), 0) for index in range(5)]
     learned = [make_sample(shifted(BASE_PAIRS, 10 + index), 0) for index in range(12)]
 
     window = profile_window(enrollment, learned)
 
     assert len(window) == ADAPTIVE_WINDOW_SIZE
-    assert window[:3] == enrollment[2:]
-    assert window[3:] == learned
+    assert window[:5] == enrollment
+    assert window[5:] == learned[2:]

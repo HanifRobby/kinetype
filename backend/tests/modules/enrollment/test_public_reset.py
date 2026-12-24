@@ -20,6 +20,7 @@ from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.keystrokes.verifier import DEFAULT_VERIFIER_SETTINGS
 from kinetype.modules.samples import service as samples_service
+from kinetype.modules.sentences import service as sentences_service
 from kinetype.modules.tags import service as tags_service
 
 REQUIRED = DEFAULT_VERIFIER_SETTINGS.enrollment_samples
@@ -111,9 +112,16 @@ def test_public_reset_that_fails_changes_nothing(public_client, monkeypatch, mod
     assert public_client.get("/api/session").json()["stage"] == "verified"
 
 
+def present_check_sentence(client) -> dict:
+    with Session(client.app.state.engine) as db:
+        issued = sentences_service.find_issued(db, user_id_of(client), "check")
+        sentence = sentences_service.get_sentence(db, issued.sentence_id)
+        return {"sentence_id": sentence.id, "text": sentence.text}
+
+
 def submit_check(client):
     return client.post(
-        "/api/challenge", json=submission_for(client.get("/api/challenge").json(), seed=4)
+        "/api/challenge", json=submission_for(present_check_sentence(client), seed=4)
     )
 
 
