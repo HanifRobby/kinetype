@@ -62,8 +62,9 @@ export function DeleteAccountPage() {
           <DownloadButton path="/api/export.json">Download my data (JSON)</DownloadButton>
         ) : (
           <p className={styles.note}>
-            To download your data, pass the typing check first. You can delete the account without
-            it.
+            {session.consent_required
+              ? 'To download your data, agree to the stored data and then pass the typing check. You can delete the account without doing either.'
+              : 'To download your data, pass the typing check first. You can delete the account without it.'}
           </p>
         )}
       </Card>

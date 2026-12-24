@@ -8,6 +8,9 @@ import { SessionProvider } from '../../shared/session/SessionProvider'
 import { verifiedSession } from '../../test/pageHelpers'
 import { jsonResponse } from '../../test/stubApi'
 
+const bothStepsNote =
+  'To download your data, agree to the stored data and then pass the typing check. You can delete the account without doing either.'
+
 function renderPage(
   session: Partial<SessionView> = {},
   deleteResponse = new Response(null, { status: 204 }),
@@ -221,5 +224,11 @@ describe('DeleteAccountPage', () => {
         body: JSON.stringify({ password: longPassword }),
       }),
     )
+  })
+
+  it('names both steps before a download for a person without consent', async () => {
+    renderPage({ stage: 'password_ok', consent_required: true })
+
+    expect(await screen.findByText(bothStepsNote)).toBeInTheDocument()
   })
 })
