@@ -17,6 +17,7 @@ from kinetype.compare_methods import main
 from kinetype.database import build_engine, utc_now
 from kinetype.modules.challenge import service as challenge_service
 from kinetype.modules.demo import service as demo_service
+from kinetype.modules.enrollment import service as enrollment_service
 from kinetype.modules.identity import service as identity_service
 from kinetype.modules.identity.consent import CONSENT_VERSION
 from kinetype.settings import get_settings
@@ -37,13 +38,9 @@ def weights_path(tmp_path):
     return write_weights(tmp_path / "weights.npz")
 
 
-def add_account(engine, username, checks=(), agreed=False, seed=1):
-    rng = random.Random(seed)
+def add_checks(engine, user_id, checks, rng):
     now = utc_now()
     with Session(engine) as db:
-        user = identity_service.register_user(db, username, PASSWORD, agreed=agreed)
-        user_id = user.id
-        demo_service.enroll(db, user_id, now - timedelta(days=6), rng)
         for days_ago, typist in checks:
             purpose = "check" if typist == demo_service.OWNER else "someone_else"
             challenge = challenge_service.issue_sentence(db, user_id, purpose, rng)
@@ -55,6 +52,15 @@ def add_account(engine, username, checks=(), agreed=False, seed=1):
                 label=demo_service.LABELS[typist],
             )
 
+
+def add_account(engine, username, checks=(), agreed=False, seed=1):
+    rng = random.Random(seed)
+    now = utc_now()
+    with Session(engine) as db:
+        user = identity_service.register_user(db, username, PASSWORD, agreed=agreed)
+        user_id = user.id
+        demo_service.enroll(db, user_id, now - timedelta(days=6), rng)
+    add_checks(engine, user_id, checks, rng)
     return user_id
 
 
@@ -113,7 +119,7 @@ def test_two_people_are_compared_with_both_methods(engine, weights_path, capsys)
         assert numbers["same day, global EER, strangers B"].endswith(
             "(people 2, owner checks 4, strangers 10)"
         )
-        assert numbers["later days, global EER, strangers A"].endswith(
+        assert numbers["other days, global EER, strangers A"].endswith(
             "(people 2, owner checks 6, strangers 2)"
         )
         assert all("%" in value for value in numbers.values() if NOT_ENOUGH not in value)
@@ -179,6 +185,30 @@ def test_a_person_with_fewer_than_five_owner_checks_has_no_own_eer(engine, weigh
         "(people 1, owner checks 5, strangers 4)"
     )
     assert f"EER network {NOT_ENOUGH}" in section(output, "Each person")["person 1"]
+
+
+def test_checks_more_than_a_day_before_or_after_the_enrollment_are_of_other_days(
+    engine, weights_path, capsys
+):
+    user_id = add_account(engine, "nadia", [(36, demo_service.OWNER)])
+    rng = random.Random(2)
+    with Session(engine) as db:
+        enrollment_service.reset_enrollment(db, user_id, delete_history=False)
+        demo_service.enroll(db, user_id, utc_now() - timedelta(days=6), rng)
+
+    add_checks(engine, user_id, [(5.9, demo_service.OWNER), (4, demo_service.OWNER)], rng)
+
+    output = report(weights_path, capsys)
+
+    assert "owner checks: 3\n" in output
+    for title in ("Trained network", "Present method"):
+        numbers = section(output, title)
+        assert numbers["same day, global EER, strangers B"].endswith(
+            "(people 1, owner checks 1, strangers 0)"
+        )
+        assert numbers["other days, global EER, strangers B"].endswith(
+            "(people 1, owner checks 2, strangers 0)"
+        )
 
 
 def test_public_mode_leaves_out_people_without_the_present_consent(

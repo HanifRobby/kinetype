@@ -43,7 +43,7 @@ class Checks:
 class Scored:
     owner: np.ndarray
     same_day: np.ndarray
-    later: np.ndarray
+    other_days: np.ndarray
     strangers_a: np.ndarray
     strangers_b: np.ndarray
 
@@ -76,7 +76,7 @@ def read_people(db: Session, weights: Weights, public: bool) -> tuple[list[Perso
                 ),
             )
         )
-        day_ends = max(sample.created_at for sample in enrollment) + SAME_DAY
+        enrolled_at = max(sample.created_at for sample in enrollment)
         attempts = [
             (attempt.sample_id, attempt.label, attempt.created_at)
             for attempt in challenge_service.list_attempts(db, user.id, None, oldest_first=True)
@@ -94,7 +94,7 @@ def read_people(db: Session, weights: Weights, public: bool) -> tuple[list[Perso
             for _, label, created_at in group:
                 person_of_check.append(number)
                 is_owner.append(label == "owner")
-                same_day.append(created_at <= day_ends)
+                same_day.append(abs(created_at - enrolled_at) <= SAME_DAY)
 
     checks = Checks(
         person=np.array(person_of_check, int),
@@ -112,7 +112,7 @@ def split_scores(scores: np.ndarray, checks: Checks, number: int) -> Scored:
     return Scored(
         owner=scores[genuine],
         same_day=scores[genuine & checks.same_day],
-        later=scores[genuine & ~checks.same_day],
+        other_days=scores[genuine & ~checks.same_day],
         strangers_a=scores[own & ~checks.is_owner],
         strangers_b=scores[~own & checks.is_owner],
     )
@@ -156,7 +156,7 @@ def method_lines(people: list[Scored]) -> list[str]:
         f"  global EER, strangers B: {global_eer(people, 'owner', 'strangers_b')}",
         f"  global EER, strangers A: {global_eer(people, 'owner', 'strangers_a')}",
     ]
-    for title, owner in (("same day", "same_day"), ("later days", "later")):
+    for title, owner in (("same day", "same_day"), ("other days", "other_days")):
         lines += [
             f"  {title}, global EER, strangers B: {global_eer(people, owner, 'strangers_b')}",
             f"  {title}, global EER, strangers A: {global_eer(people, owner, 'strangers_a')}",
