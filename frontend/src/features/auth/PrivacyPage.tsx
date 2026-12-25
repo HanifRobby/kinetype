@@ -30,6 +30,11 @@ export function PrivacyPage() {
           Only to try keystroke verification in KineType. It is not used for research and not
           shared.
         </dd>
+        <dd>
+          A second, trained method also scores your checks, to measure how often it is wrong. For
+          this, practice sentences and checks of different people on this server are compared with
+          each other. It does not decide whether you pass.
+        </dd>
 
         <dt>Who can reach it</dt>
         <dd>The person who runs this server.</dd>

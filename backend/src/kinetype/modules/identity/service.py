@@ -106,6 +106,10 @@ def get_user(db: Session, user_id: int) -> User:
     return db.get_one(User, user_id)
 
 
+def list_users(db: Session) -> list[User]:
+    return list(db.exec(select(User).order_by(col(User.id))).all())
+
+
 def find_user(db: Session, user_id: int) -> User | None:
     return db.get(User, user_id)
 

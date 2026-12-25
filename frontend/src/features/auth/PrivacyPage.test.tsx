@@ -32,6 +32,11 @@ describe('PrivacyPage', () => {
       screen.getByText('The time you agreed to this text, and its version'),
     ).toBeInTheDocument()
     expect(screen.getByText(/not used for research and not shared/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'A second, trained method also scores your checks, to measure how often it is wrong. For this, practice sentences and checks of different people on this server are compared with each other. It does not decide whether you pass.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByText('The person who runs this server.')).toBeInTheDocument()
     expect(
       screen.getByText(

@@ -8,7 +8,7 @@ import { PrivacyPage } from './PrivacyPage'
 import { PRIVACY_VERSION } from './privacyVersion'
 
 const fingerprintOfVersion: Record<string, string> = {
-  '2026-12-25': '8e0c9e2accf7d4ee0b0830966427f52d268ae6e8609dd62785de8d1360120a1f',
+  '2026-12-26': 'e7c2ecd31665fc1de56ba07faade6a4162136fa1879ae2dc11d9c5797a61d8c1',
 }
 
 async function fingerprint(text: string) {

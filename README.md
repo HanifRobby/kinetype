@@ -77,6 +77,17 @@ sudo docker exec kinetype-kinetype-1 kinetype-reset-password <username>
 
 The command shows the new password one time; give it to the person in a private message.
 
+### Compare the typing methods
+
+Score every stored check with the present method and with a trained typing network, and print how often each one is wrong. The command only reads the database. The present method alone decides who passes.
+
+```bash
+cd backend
+uv run kinetype-compare-methods <weights.npz>
+```
+
+The weights file is not part of this repository. In public mode only accounts that agreed to the present text are compared. The report has no usernames, typed text or timings.
+
 ### Your data
 
 In Settings, "Download data" saves your enrollment samples and checks with raw key events, scores, decisions, tags and the verifier settings (JSON). "Download summary" saves one row per check (CSV). Both files hold all your checks. The server runs one download or lab replay at a time. Tag checks in the check details on the profile page (for example `tired` or `laptop-keyboard`) to compare conditions.
